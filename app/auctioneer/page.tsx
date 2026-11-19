@@ -27,6 +27,7 @@ export default function AuctioneerPage() {
   const [showSoldStamp, setShowSoldStamp] = useState(false);
   const [autoCloseTriggered, setAutoCloseTriggered] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
+  const [playerCategories, setPlayerCategories] = useState<{ id: string; name: string; sort_order: number }[]>([]);
   
   const prevPlayerRef = useRef<string | null>(null);
 
@@ -38,12 +39,24 @@ export default function AuctioneerPage() {
   }, [router]);
 
   const fetchUnsoldPlayers = useCallback(async () => {
-    const { data } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .order("queue_order", { ascending: true, nullsFirst: false });
-    if (data) setUnsoldPlayers(data);
+    const [{ data: categories }, { data: players }] = await Promise.all([
+      supabase.from("player_categories").select("id, name, sort_order").order("sort_order", { ascending: true }),
+      supabase.from("players").select("*").eq("status", "unsold").order("queue_order", { ascending: true, nullsFirst: false }),
+    ]);
+
+    if (categories) setPlayerCategories(categories);
+    if (players) {
+      const categoryOrder = new Map((categories ?? []).map((category, index) => [category.name, index]));
+      const sortedPlayers = [...players].sort((a, b) => {
+        const aCategory = a.category || "Category 1";
+        const bCategory = b.category || "Category 1";
+        const aOrder = categoryOrder.get(aCategory) ?? Number.MAX_SAFE_INTEGER;
+        const bOrder = categoryOrder.get(bCategory) ?? Number.MAX_SAFE_INTEGER;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return (a.queue_order ?? Number.MAX_SAFE_INTEGER) - (b.queue_order ?? Number.MAX_SAFE_INTEGER);
+      });
+      setUnsoldPlayers(sortedPlayers);
+    }
   }, []);
 
   // Fetch unsold on mount + poll every 2s
@@ -82,13 +95,39 @@ export default function AuctioneerPage() {
   }, [isExpired, autoCloseTriggered, auctionState?.current_player_id, auctionState?.current_highest_team_id, settings?.timer_enabled]);
 
   const handleNextPlayer = async () => {
-    const { data: nextPlayer } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .order("queue_order", { ascending: true })
-      .limit(1)
-      .single();
+    const { data: categories } = await supabase
+      .from("player_categories")
+      .select("name, sort_order")
+      .order("sort_order", { ascending: true });
+
+    let nextPlayer: Player | null = null;
+    for (const category of categories ?? []) {
+      const { data } = await supabase
+        .from("players")
+        .select("*")
+        .eq("status", "unsold")
+        .eq("category", category.name)
+        .order("queue_order", { ascending: true, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) {
+        nextPlayer = data as Player;
+        break;
+      }
+    }
+
+    // Backward compatibility: players without a category are treated as Category 1.
+    if (!nextPlayer) {
+      const { data } = await supabase
+        .from("players")
+        .select("*")
+        .eq("status", "unsold")
+        .is("category", null)
+        .order("queue_order", { ascending: true, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) nextPlayer = data as Player;
+    }
 
     if (!nextPlayer) {
       toast.error("No more unsold players");
@@ -270,6 +309,7 @@ export default function AuctioneerPage() {
                   </div>
                   <div className="flex items-center gap-4 text-txt-secondary text-sm">
                     <span className="px-3 py-1 bg-surface-secondary rounded-full">{currentPlayer.role}</span>
+                    <span className="px-3 py-1 bg-gold/10 text-gold rounded-full">{currentPlayer.category || "Category 1"}</span>
                     {currentPlayer.country && <span>{currentPlayer.country}</span>}
                     <span className="font-mono">Base: {formatPrice(currentPlayer.base_price)}</span>
                   </div>
@@ -381,7 +421,7 @@ export default function AuctioneerPage() {
           )}
 
           {/* Remaining Players Queue */}
-          <RemainingPlayersPanel players={unsoldPlayers} />
+          <RemainingPlayersPanel players={unsoldPlayers} categories={playerCategories} />
         </div>
 
         {/* Right Sidebar — Teams */}
@@ -465,15 +505,28 @@ function TeamSidebarCard({
   );
 }
 
-function RemainingPlayersPanel({ players }: { players: Player[] }) {
+function RemainingPlayersPanel({
+  players,
+  categories,
+}: {
+  players: Player[];
+  categories: { id: string; name: string; sort_order: number }[];
+}) {
   const [expanded, setExpanded] = useState(false);
 
   if (players.length === 0) return null;
 
-  const byRole = players.reduce<Record<string, number>>((acc, p) => {
-    acc[p.role] = (acc[p.role] ?? 0) + 1;
-    return acc;
-  }, {});
+  const categoryNames = [
+    ...categories.map((category) => category.name),
+    ...Array.from(new Set(players.map((player) => player.category || "Category 1")))
+      .filter((name) => !categories.some((category) => category.name === name)),
+  ];
+  const groupedPlayers = categoryNames
+    .map((name) => ({
+      name,
+      players: players.filter((player) => (player.category || "Category 1") === name),
+    }))
+    .filter((group) => group.players.length > 0);
 
   return (
     <div className="bg-surface-card border border-border rounded-xl overflow-hidden">
@@ -487,30 +540,34 @@ function RemainingPlayersPanel({ players }: { players: Player[] }) {
           <span className="ml-1 px-2.5 py-0.5 bg-gold/20 text-gold text-xs font-semibold rounded-full">
             {players.length}
           </span>
+          <span className="text-xs text-txt-secondary">({groupedPlayers.length} categories)</span>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex gap-2 text-[10px] text-txt-secondary">
-            {Object.entries(byRole).map(([role, count]) => (
-              <span key={role} className="px-2 py-0.5 bg-surface-secondary rounded-full">
-                {role}: {count}
-              </span>
-            ))}
-          </div>
-          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </div>
       </button>
       {expanded && (
         <div className="px-4 pb-4 border-t border-border/50">
-          <div className="max-h-64 overflow-y-auto space-y-1 pt-2">
-            {players.map((p, i) => (
-              <div key={p.id} className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-surface-secondary/30">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[10px] text-txt-secondary font-mono w-5 shrink-0">{i + 1}</span>
-                  <span className="text-sm truncate">{p.name}</span>
-                  <span className="text-[10px] text-txt-secondary px-1.5 py-0.5 bg-surface-secondary rounded-full shrink-0">{p.role}</span>
+          <div className="max-h-96 overflow-y-auto space-y-4 pt-3">
+            {groupedPlayers.map((group) => (
+              <section key={group.name}>
+                <div className="sticky top-0 bg-surface-card py-2 mb-1 flex items-center justify-between border-b border-border/50">
+                  <h4 className="font-display tracking-wider text-gold">{group.name}</h4>
+                  <span className="text-xs text-txt-secondary">{group.players.length} players</span>
                 </div>
-                <span className="font-mono text-xs text-gold shrink-0 ml-2">{formatPrice(p.base_price)}</span>
-              </div>
+                <div className="space-y-1">
+                  {group.players.map((player, index) => (
+                    <div key={player.id} className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-surface-secondary/30">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] text-txt-secondary font-mono w-5 shrink-0">{index + 1}</span>
+                        <span className="text-sm truncate">{player.name}</span>
+                        <span className="text-[10px] text-txt-secondary px-1.5 py-0.5 bg-surface-secondary rounded-full shrink-0">{player.role}</span>
+                      </div>
+                      <span className="font-mono text-xs text-gold shrink-0 ml-2">{formatPrice(player.base_price)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         </div>
