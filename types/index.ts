@@ -19,6 +19,7 @@ export interface Player {
   country?: string | null;
   batting_style?: string | null;
   bowling_style?: string | null;
+  stats?: Record<string, string | number | null> | null;
   status: "unsold" | "on_auction" | "sold";
   sold_to?: string | null;
   sold_price?: number | null;
