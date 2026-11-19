@@ -297,12 +297,14 @@ export default function AuctioneerPage() {
               )}
 
               <div className="flex items-start gap-6">
-                {currentPlayer.photo_url && (
-                  <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-border shrink-0">
-                    <Image src={currentPlayer.photo_url} alt={currentPlayer.name} fill className="object-cover" />
-                  </div>
-                )}
-                <div className="flex-1">
+                <div className="relative w-36 h-40 rounded-xl overflow-hidden border border-border bg-surface-secondary shrink-0">
+                  {currentPlayer.photo_url ? (
+                    <Image src={currentPlayer.photo_url} alt={currentPlayer.name} fill sizes="144px" className="object-cover" />
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-xs text-txt-secondary text-center p-3">PLAYER PHOTO</div>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-3 mb-2">
                     <h2 className="font-display text-5xl tracking-wider">{currentPlayer.name}</h2>
                     <StatusBadge status={currentPlayer.status} size="md" />
@@ -315,6 +317,29 @@ export default function AuctioneerPage() {
                   </div>
                 </div>
               </div>
+
+              {currentPlayer.stats && Object.entries(currentPlayer.stats).some(([, value]) => value !== null && value !== undefined && String(value).trim() !== "") && (
+                <div className="mt-6 border-t border-border pt-5">
+                  <h3 className="font-display text-lg tracking-wider mb-3">PLAYER STATISTICS</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {([
+                      ["matches", "Matches"], ["runs", "Runs"], ["batting_average", "Batting Avg."],
+                      ["strike_rate", "Strike Rate"], ["highest_score", "Highest Score"],
+                      ["fifties", "50s"], ["hundreds", "100s"], ["wickets", "Wickets"],
+                      ["bowling_average", "Bowling Avg."], ["economy", "Economy"],
+                      ["best_bowling", "Best Bowling"], ["catches", "Catches"], ["run_outs", "Run Outs"],
+                    ] as const).filter(([key]) => {
+                      const value = currentPlayer.stats?.[key];
+                      return value !== null && value !== undefined && String(value).trim() !== "";
+                    }).map(([key, label]) => (
+                      <div key={key} className="rounded-lg bg-surface-secondary p-3">
+                        <p className="text-[10px] uppercase tracking-wider text-txt-secondary">{label}</p>
+                        <p className="font-mono text-xl text-gold mt-1">{String(currentPlayer.stats?.[key])}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Current Bid */}
               <div className="mt-8 flex items-center justify-between">
