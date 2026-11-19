@@ -12,6 +12,7 @@ export interface Team {
 export interface Player {
   id: string;
   name: string;
+  category: string;
   role: "Batsman" | "Bowler" | "All-rounder" | "Wicket-keeper";
   base_price: number;
   photo_url?: string | null;
