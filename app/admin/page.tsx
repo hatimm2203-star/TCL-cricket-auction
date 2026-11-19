@@ -454,6 +454,16 @@ function PlayerForm({
   const [country, setCountry] = useState(player?.country ?? "");
   const [battingStyle, setBattingStyle] = useState(player?.batting_style ?? "");
   const [bowlingStyle, setBowlingStyle] = useState(player?.bowling_style ?? "");
+  const STAT_FIELDS = [
+    ["matches", "Matches"], ["runs", "Runs"], ["batting_average", "Batting Average"],
+    ["strike_rate", "Strike Rate"], ["highest_score", "Highest Score"],
+    ["fifties", "50s"], ["hundreds", "100s"], ["wickets", "Wickets"],
+    ["bowling_average", "Bowling Average"], ["economy", "Economy"],
+    ["best_bowling", "Best Bowling"], ["catches", "Catches"], ["run_outs", "Run Outs"],
+  ] as const;
+  const [stats, setStats] = useState<Record<string, string>>(() =>
+    Object.fromEntries(STAT_FIELDS.map(([key]) => [key, String(player?.stats?.[key] ?? "")]))
+  );
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -469,8 +479,7 @@ function PlayerForm({
       photo_url: photoUrl || null,
       country: country || null,
       batting_style: battingStyle || null,
-      bowling_style: bowlingStyle || null,
-    };
+      bowling_style: bowlingStyle || null,\n      stats: Object.fromEntries(Object.entries(stats).filter(([, value]) => value.trim() !== "")),\n    };
 
     if (player) {
       await supabase.from("players").update(payload).eq("id", player.id);
@@ -524,6 +533,23 @@ function PlayerForm({
           <Field label="Bowling Style">
             <input value={bowlingStyle} onChange={(e) => setBowlingStyle(e.target.value)} placeholder="Right-arm fast" className="form-input" />
           </Field>
+
+          <div className="border-t border-border pt-4">
+            <h4 className="font-display text-lg tracking-wider mb-1">PLAYER STATISTICS</h4>
+            <p className="text-xs text-txt-secondary mb-3">Fill in the statistics you have. Leave unavailable fields blank; blank values won't appear during the auction.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {STAT_FIELDS.map(([key, label]) => (
+                <Field key={key} label={label}>
+                  <input
+                    value={stats[key]}
+                    onChange={(e) => setStats((current) => ({ ...current, [key]: e.target.value }))}
+                    placeholder="—"
+                    className="form-input"
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
 
           <button
             type="submit"
