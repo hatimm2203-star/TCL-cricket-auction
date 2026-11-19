@@ -114,6 +114,29 @@ export default function SpectatorPage() {
                 )}
               </div>
 
+              {/* Player Statistics */}
+              {currentPlayer.stats && Object.entries(currentPlayer.stats).some(
+                ([, value]) => value !== null && value !== undefined && value !== ""
+              ) && (
+                <div className="mb-8">
+                  <p className="text-sm text-txt-secondary uppercase tracking-wider mb-3">
+                    Player Statistics
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {Object.entries(currentPlayer.stats)
+                      .filter(([, value]) => value !== null && value !== undefined && value !== "")
+                      .map(([key, value]) => (
+                        <div key={key} className="bg-surface-secondary rounded-xl p-4">
+                          <p className="text-xs text-txt-secondary uppercase tracking-wider mb-1">
+                            {key.replace(/_/g, " ")}
+                          </p>
+                          <p className="font-mono text-xl text-gold">{value}</p>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-6">
                 {/* Current Bid */}
                 <div className="bg-surface-secondary rounded-xl p-6">
