@@ -479,7 +479,11 @@ function PlayerForm({
       photo_url: photoUrl || null,
       country: country || null,
       batting_style: battingStyle || null,
-      bowling_style: bowlingStyle || null,\n      stats: Object.fromEntries(Object.entries(stats).filter(([, value]) => value.trim() !== "")),\n    };
+       bowling_style: bowlingStyle || null,
+      stats: Object.fromEntries(
+        Object.entries(stats).filter(([, value]) => value.trim() !== "")
+      ),
+    };
 
     if (player) {
       await supabase.from("players").update(payload).eq("id", player.id);
