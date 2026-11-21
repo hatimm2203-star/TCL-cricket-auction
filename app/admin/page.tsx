@@ -823,26 +823,39 @@ function SettingsTab({
   };
 
   const handleReset = async () => {
-    if (!confirm("This will reset the entire auction. All bids, sold players, and team budgets will be cleared. Are you sure?")) return;
-    if (!confirm("This action is IRREVERSIBLE. Type of data loss. Continue?")) return;
+   if (!confirm("This will reset the entire auction. All bids, sold players, and team budgets will be cleared. Are you sure?")) return;
+  if (!confirm("This action is IRREVERSIBLE. Continue?")) return;
 
-    await supabase.from("bids").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-    await supabase.from("players").update({ status: "unsold", sold_to: null, sold_price: null }).neq("id", "00000000-0000-0000-0000-000000000000");
-    for (const team of teams) {
-      await supabase.from("teams").update({ budget_remaining: team.budget }).eq("id", team.id);
-    }
-    await supabase.from("auction_state").update({
-      current_player_id: null,
-      status: "setup",
-      current_highest_bid: 0,
-      current_highest_team_id: null,
-      timer_expires_at: null,
-      current_round: 1,
-    }).eq("id", 1);
-    await supabase.from("app_config").update({ value: "false" }).eq("key", "auction_locked");
-    toast.success("Auction has been fully reset");
-    onRefresh();
-  };
+  await supabase.from("bids").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+
+  await supabase.from("players").update({
+    status: "unsold",
+    sold_to: null,
+    sold_price: null,
+    main_auction_done: false,
+  }).neq("id", "00000000-0000-0000-0000-000000000000");
+
+  for (const team of teams) {
+    await supabase.from("teams").update({
+      budget_remaining: team.budget,
+    }).eq("id", team.id);
+  }
+
+  await supabase.from("auction_state").update({
+    current_player_id: null,
+    status: "setup",
+    current_highest_bid: 0,
+    current_highest_team_id: null,
+    timer_expires_at: null,
+    current_round: 1,
+    unsold_round_active: false,
+  }).eq("id", 1);
+
+  await supabase.from("app_config").update({ value: "false" }).eq("key", "auction_locked");
+
+  toast.success("Auction has been fully reset");
+  onRefresh();
+};
 
   const updatePasscode = async (key: string, value: string) => {
     if (!value.trim()) return;
