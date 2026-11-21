@@ -3,14 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #08090d;
-  --bg-secondary: #111318;
-  --bg-card: #16191f;
-  --border: #2a2d35;
-  --gold: #f0b429;
-  --gold-dim: #b88a1a;
-  --text-primary: #f0f0f0;
-  --text-secondary: #8a8f9e;
+  --bg-primary: #102a43;
+  --bg-secondary: #0b2236;
+  --bg-card: #17344d;
+  --border: #2a4862;
+
+  --gold: #16b8a6;
+  --gold-dim: #129f92;
+
+  --amber: #f59e0b;
+
+  --text-primary: #f4f7fa;
+  --text-secondary: #b7c6d5;
+
   --green: #22c55e;
   --red: #ef4444;
   --blue: #3b82f6;
