@@ -94,65 +94,81 @@ export default function AuctioneerPage() {
     }
   }, [isExpired, autoCloseTriggered, auctionState?.current_player_id, auctionState?.current_highest_team_id, settings?.timer_enabled]);
 
-  const handleNextPlayer = async () => {
-    const { data: categories } = await supabase
-      .from("player_categories")
-      .select("name, sort_order")
-      .order("sort_order", { ascending: true });
+ 
+const handleNextPlayer = async () => {
+  const { data: categories } = await supabase
+    .from("player_categories")
+    .select("name, sort_order")
+    .order("sort_order", { ascending: true });
 
-    let nextPlayer: Player | null = null;
-    for (const category of categories ?? []) {
-      const { data } = await supabase
-        .from("players")
-        .select("*")
-        .eq("status", "unsold")
-        .eq("category", category.name)
-        .order("queue_order", { ascending: true, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      if (data) {
-        nextPlayer = data as Player;
-        break;
-      }
+  let nextPlayer: Player | null = null;
+
+  for (const category of categories ?? []) {
+    const { data } = await supabase
+      .from("players")
+      .select("*")
+      .eq("status", "unsold")
+      .eq("main_auction_done", false)
+      .eq("category", category.name)
+      .order("queue_order", { ascending: true, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data) {
+      nextPlayer = data as Player;
+      break;
     }
+  }
 
-    // Backward compatibility: players without a category are treated as Category 1.
-    if (!nextPlayer) {
-      const { data } = await supabase
-        .from("players")
-        .select("*")
-        .eq("status", "unsold")
-        .is("category", null)
-        .order("queue_order", { ascending: true, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      if (data) nextPlayer = data as Player;
-    }
+  // Players without a category are treated as Category 1
+  if (!nextPlayer) {
+    const { data } = await supabase
+      .from("players")
+      .select("*")
+      .eq("status", "unsold")
+      .eq("main_auction_done", false)
+      .is("category", null)
+      .order("queue_order", { ascending: true, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
 
-    if (!nextPlayer) {
-      toast.error("No more unsold players");
-      return;
-    }
+    if (data) nextPlayer = data as Player;
+  }
 
-    await supabase.from("players").update({ status: "on_auction" }).eq("id", nextPlayer.id);
+  if (!nextPlayer) {
+    toast.info("Main auction completed. All remaining players are unsold.");
+    return;
+  }
 
-    const timerExpires = settings?.timer_enabled
-      ? new Date(Date.now() + (settings.timer_duration_seconds * 1000)).toISOString()
-      : null;
+  await supabase
+    .from("players")
+    .update({
+      status: "on_auction",
+      main_auction_done: true,
+    })
+    .eq("id", nextPlayer.id);
 
-    await supabase.from("auction_state").update({
-      current_player_id: nextPlayer.id,
-      current_highest_bid: nextPlayer.base_price,
-      current_highest_team_id: null,
-      timer_expires_at: timerExpires,
-      last_updated: new Date().toISOString(),
-    }).eq("id", 1);
+  const timerExpires = settings?.timer_enabled
+    ? new Date(
+        Date.now() + settings.timer_duration_seconds * 1000
+      ).toISOString()
+    : null;
 
-    setLastSoldPlayer(null);
-    setShowSoldStamp(false);
-    setAutoCloseTriggered(false);
-    toast.success(`${nextPlayer.name} is on the block!`);
-  };
+  await supabase.from("auction_state").update({
+    current_player_id: nextPlayer.id,
+    current_highest_bid: nextPlayer.base_price,
+    current_highest_team_id: null,
+    timer_expires_at: timerExpires,
+    last_updated: new Date().toISOString(),
+  }).eq("id", 1);
+
+  setLastSoldPlayer(null);
+  setShowSoldStamp(false);
+  setAutoCloseTriggered(false);
+
+  toast.success(`${nextPlayer.name} is on the block!`);
+};
+
 
   const handleSell = async () => {
     if (!auctionState?.current_player_id || !auctionState.current_highest_team_id) {
