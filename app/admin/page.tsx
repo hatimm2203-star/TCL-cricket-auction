@@ -97,7 +97,7 @@ export default function AdminPage() {
       <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider">NO RUN</h1>
+            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
             <span className="text-txt-secondary text-sm">/ ADMIN</span>
           </div>
           <button
