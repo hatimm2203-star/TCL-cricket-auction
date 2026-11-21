@@ -97,62 +97,6 @@ export default function AuctioneerPage() {
 
 
 
-ALTER TABLE auction_state
-ADD COLUMN IF NOT EXISTS unsold_round_active BOOLEAN NOT NULL DEFAULT FALSE;
-
-CREATE OR REPLACE FUNCTION start_unsold_round()
-RETURNS jsonb AS $$
-DECLARE
-  v_current auction_state%rowtype;
-  v_unsold_count integer;
-  v_new_round integer;
-BEGIN
-  SELECT * INTO v_current
-  FROM auction_state
-  WHERE id = 1
-  FOR UPDATE;
-
-  IF v_current.current_player_id IS NOT NULL THEN
-    RETURN jsonb_build_object('error', 'Close current player first');
-  END IF;
-
-  SELECT count(*) INTO v_unsold_count
-  FROM players
-  WHERE status = 'unsold';
-
-  IF v_unsold_count = 0 THEN
-    RETURN jsonb_build_object('error', 'No unsold players to re-introduce');
-  END IF;
-
-  v_new_round := v_current.current_round + 1;
-
-  WITH shuffled AS (
-    SELECT id, row_number() OVER (ORDER BY random()) AS new_order
-    FROM players
-    WHERE status = 'unsold'
-  )
-  UPDATE players p
-  SET queue_order = s.new_order
-  FROM shuffled s
-  WHERE p.id = s.id;
-
-  UPDATE auction_state
-  SET
-    current_round = v_new_round,
-    unsold_round_active = TRUE,
-    last_updated = now()
-  WHERE id = 1;
-
-  RETURN jsonb_build_object(
-    'success', true,
-    'round', v_new_round,
-    'players_queued', v_unsold_count
-  );
-END;
-$$ LANGUAGE plpgsql;
-
-
-
   const handleSell = async () => {
     if (!auctionState?.current_player_id || !auctionState.current_highest_team_id) {
       toast.error("No valid bid to close");
@@ -213,6 +157,94 @@ $$ LANGUAGE plpgsql;
     toast.info("Player marked as unsold");
   };
 
+  const handleNextPlayer = async () => {
+  const { data: auctionStage } = await supabase
+    .from("auction_state")
+    .select("unsold_round_active")
+    .eq("id", 1)
+    .single();
+
+  const isUnsoldRound = auctionStage?.unsold_round_active ?? false;
+
+  const mainAuctionDoneFilter = isUnsoldRound;
+
+  const { data: categories } = await supabase
+    .from("player_categories")
+    .select("name, sort_order")
+    .order("sort_order", { ascending: true });
+
+  let nextPlayer: Player | null = null;
+
+  for (const category of categories ?? []) {
+    const { data } = await supabase
+      .from("players")
+      .select("*")
+      .eq("status", "unsold")
+      .eq("main_auction_done", mainAuctionDoneFilter)
+      .eq("category", category.name)
+      .order("queue_order", { ascending: true, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data) {
+      nextPlayer = data as Player;
+      break;
+    }
+  }
+
+  // Players without a category are treated as Category 1
+  if (!nextPlayer) {
+    const { data } = await supabase
+      .from("players")
+      .select("*")
+      .eq("status", "unsold")
+      .eq("main_auction_done", mainAuctionDoneFilter)
+      .is("category", null)
+      .order("queue_order", { ascending: true, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data) nextPlayer = data as Player;
+  }
+
+  if (!nextPlayer) {
+    toast.info(
+      isUnsoldRound
+        ? "No more unsold players in this round"
+        : "Main auction completed. All remaining players are unsold."
+    );
+    return;
+  }
+
+  await supabase
+    .from("players")
+    .update({
+      status: "on_auction",
+      main_auction_done: true,
+    })
+    .eq("id", nextPlayer.id);
+
+  const timerExpires = settings?.timer_enabled
+    ? new Date(
+        Date.now() + settings.timer_duration_seconds * 1000
+      ).toISOString()
+    : null;
+
+  await supabase.from("auction_state").update({
+    current_player_id: nextPlayer.id,
+    current_highest_bid: nextPlayer.base_price,
+    current_highest_team_id: null,
+    timer_expires_at: timerExpires,
+    last_updated: new Date().toISOString(),
+  }).eq("id", 1);
+
+  setLastSoldPlayer(null);
+  setShowSoldStamp(false);
+  setAutoCloseTriggered(false);
+
+  toast.success(`${nextPlayer.name} is on the block!`);
+};
+  
   const handleUndo = async () => {
     if (!lastSoldPlayer) return;
     if (!confirm("Undo last allocation?")) return;
