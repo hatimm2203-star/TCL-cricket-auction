@@ -540,7 +540,7 @@ function PlayerForm({
 
           <div className="border-t border-border pt-4">
             <h4 className="font-display text-lg tracking-wider mb-1">PLAYER STATISTICS</h4>
-            <p className="text-xs text-txt-secondary mb-3">Fill in the statistics you have. Leave unavailable fields blank; blank values won't appear during the auction.</p>
+            <p className="text-xs text-txt-secondary mb-3">Fill in the statistics you have. Leave unavailable fields blank; blank values won&apos;t appear during the auction.</p>
             <div className="grid grid-cols-2 gap-3">
               {STAT_FIELDS.map(([key, label]) => (
                 <Field key={key} label={label}>
