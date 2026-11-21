@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -17,28 +18,24 @@ const MODE_CARDS = [
     label: "ADMIN",
     description: "Manage players, teams & auction settings",
     icon: Shield,
-    color: "from-gold/20 to-gold/5",
   },
   {
     id: "auctioneer" as const,
     label: "AUCTIONEER",
     description: "Control the auction flow & sell players",
     icon: Gavel,
-    color: "from-accent-blue/20 to-accent-blue/5",
   },
   {
     id: "team" as const,
     label: "TEAM",
     description: "Place bids & build your squad",
     icon: Users,
-    color: "from-accent-green/20 to-accent-green/5",
   },
   {
     id: "spectator" as const,
     label: "SPECTATOR",
     description: "Watch the auction live",
     icon: Eye,
-    color: "from-purple-500/20 to-purple-500/5",
   },
 ];
 
@@ -55,10 +52,12 @@ export default function Home() {
       router.push("/spectator");
       return;
     }
+
     if (mode === "team") {
       setGateMode("team_step1");
       return;
     }
+
     setGateMode(mode as GateMode);
   };
 
@@ -68,6 +67,7 @@ export default function Home() {
       .select("value")
       .eq("key", "admin_passcode")
       .single();
+
     return data?.value === passcode;
   };
 
@@ -77,6 +77,7 @@ export default function Home() {
       .select("value")
       .eq("key", "auctioneer_passcode")
       .single();
+
     return data?.value === passcode;
   };
 
@@ -103,66 +104,93 @@ export default function Home() {
 
   const handleTeamSelect = () => {
     const team = teams.find((t) => t.id === selectedTeamId);
-    if (team) {
-      setSelectedTeam(team);
-    }
+    if (team) setSelectedTeam(team);
   };
 
   const handleTeamPasscodeSuccess = () => {
     if (!selectedTeam) return;
+
     setSession({
       role: "team",
       teamId: selectedTeam.id,
       teamName: selectedTeam.name,
     });
+
     router.push("/team");
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center p-6 z-10">
-      {/* Title */}
-      <div className="text-center mb-16">
-        <h1 className="font-display text-8xl md:text-9xl tracking-wider text-gold leading-none">
-          NO RUN
+    <div className="relative min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-[#0B1711] text-[#F1F5EE] z-10">
+
+      {/* TCL BRANDING */}
+      <div className="text-center mb-12 sm:mb-16">
+        <h1 className="font-display text-7xl sm:text-8xl md:text-9xl tracking-wider text-[#D6F36A] leading-none">
+          TCL
         </h1>
-        <p className="text-txt-secondary text-lg mt-2 tracking-widest uppercase font-body">
+
+        <p className="text-[#A8B5AA] text-sm sm:text-lg mt-4 tracking-[0.25em] uppercase font-body">
           Cricket Auction Platform
         </p>
+
+        <div className="w-20 h-1 bg-[#D6F36A] mx-auto mt-6 rounded-full" />
       </div>
 
-      {/* Mode cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-2xl w-full">
+      {/* MODE CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-3xl w-full">
         {MODE_CARDS.map((card) => (
           <button
             key={card.id}
             onClick={() => handleModeClick(card.id)}
             className={clsx(
-              "group relative flex flex-col items-center gap-4 p-8 rounded-2xl border border-border bg-surface-card",
-              "hover:border-gold/50 hover:scale-[1.02] transition-all duration-300",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              "group relative overflow-hidden flex flex-col items-center gap-5",
+              "p-7 sm:p-9 rounded-2xl border border-[#294535]",
+              "bg-[#14251B] hover:bg-[#1B3022]",
+              "hover:border-[#D6F36A]/60 hover:-translate-y-1",
+              "transition-all duration-300",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F36A]"
             )}
           >
-            <div
-              className={clsx(
-                "absolute inset-0 rounded-2xl bg-gradient-to-b opacity-0 group-hover:opacity-100 transition-opacity",
-                card.color
-              )}
-            />
-            <div className="relative z-10 w-16 h-16 rounded-2xl bg-surface-secondary flex items-center justify-center group-hover:bg-gold/10 transition-colors">
+            {/* Hover accent */}
+            <div className="absolute top-0 left-0 w-full h-1 bg-[#D6F36A] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+
+            {/* Icon */}
+            <div className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0D1912] border border-[#294535] flex items-center justify-center group-hover:bg-[#D6F36A]/10 transition-colors">
               <card.icon
                 size={32}
-                className="text-txt-secondary group-hover:text-gold transition-colors"
+                className="text-[#A8B5AA] group-hover:text-[#D6F36A] transition-colors"
               />
             </div>
+
+            {/* Text */}
             <div className="relative z-10 text-center">
-              <h2 className="font-display text-3xl tracking-wider mb-1">{card.label}</h2>
-              <p className="text-txt-secondary text-sm">{card.description}</p>
+              <h2 className="font-display text-2xl sm:text-3xl tracking-wider mb-2 text-[#F1F5EE] group-hover:text-[#D6F36A] transition-colors">
+                {card.label}
+              </h2>
+
+              <p className="text-[#A8B5AA] text-sm leading-relaxed">
+                {card.description}
+              </p>
             </div>
           </button>
         ))}
       </div>
 
-      {/* Passcode Gates */}
+      {/* ORGANIZER FOOTER */}
+      <footer className="mt-16 sm:mt-20 text-center">
+        <p className="text-[#718176] text-xs tracking-[0.25em] uppercase mb-2">
+          Organized By
+        </p>
+
+        <p className="font-display text-lg sm:text-xl tracking-[0.15em] text-[#D6F36A]">
+          TKM ALIRAJPUR
+        </p>
+
+        <p className="text-[#506357] text-xs mt-4">
+          TCL · Cricket Auction
+        </p>
+      </footer>
+
+      {/* ADMIN PASSCODE */}
       {gateMode === "admin" && (
         <PasscodeGate
           title="ADMIN ACCESS"
@@ -172,6 +200,7 @@ export default function Home() {
         />
       )}
 
+      {/* AUCTIONEER PASSCODE */}
       {gateMode === "auctioneer" && (
         <PasscodeGate
           title="AUCTIONEER ACCESS"
@@ -181,6 +210,7 @@ export default function Home() {
         />
       )}
 
+      {/* TEAM FIRST PASSCODE */}
       {gateMode === "team_step1" && (
         <PasscodeGate
           title="TEAM ACCESS"
@@ -190,10 +220,12 @@ export default function Home() {
         />
       )}
 
+      {/* TEAM SELECTION */}
       {gateMode === "team_step2" && !selectedTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm mx-4 bg-surface-card border border-border rounded-2xl p-8 animate-slide-up">
-            <h2 className="font-display text-2xl tracking-wide text-center mb-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in">
+          <div className="w-full max-w-sm mx-4 bg-[#14251B] border border-[#294535] rounded-2xl p-8 animate-slide-up">
+
+            <h2 className="font-display text-2xl tracking-wide text-center mb-6 text-[#F1F5EE]">
               SELECT YOUR TEAM
             </h2>
 
@@ -205,19 +237,25 @@ export default function Home() {
                   className={clsx(
                     "w-full flex items-center gap-3 px-4 py-3 rounded-lg border transition-all",
                     selectedTeamId === team.id
-                      ? "border-gold bg-gold/10"
-                      : "border-border bg-surface-secondary hover:border-txt-secondary"
+                      ? "border-[#D6F36A] bg-[#D6F36A]/10"
+                      : "border-[#294535] bg-[#0D1912] hover:border-[#A8B5AA]"
                   )}
                 >
                   <div
                     className="w-4 h-4 rounded-full shrink-0"
                     style={{ backgroundColor: team.primary_color }}
                   />
-                  <span className="font-body">{team.name}</span>
+
+                  <span className="font-body text-[#F1F5EE]">
+                    {team.name}
+                  </span>
                 </button>
               ))}
+
               {teams.length === 0 && (
-                <p className="text-txt-secondary text-center py-4">No teams available</p>
+                <p className="text-[#A8B5AA] text-center py-4">
+                  No teams available
+                </p>
               )}
             </div>
 
@@ -227,14 +265,15 @@ export default function Home() {
                   setGateMode(null);
                   setSelectedTeamId("");
                 }}
-                className="flex-1 py-3 border border-border rounded-lg text-txt-secondary hover:text-txt-primary transition-colors"
+                className="flex-1 py-3 border border-[#294535] rounded-lg text-[#A8B5AA] hover:text-[#F1F5EE] transition-colors"
               >
                 CANCEL
               </button>
+
               <button
                 onClick={handleTeamSelect}
                 disabled={!selectedTeamId}
-                className="flex-1 py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display text-lg tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-3 bg-[#D6F36A] hover:bg-[#C5E452] text-[#14251B] font-display text-lg tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 NEXT
               </button>
@@ -243,6 +282,7 @@ export default function Home() {
         </div>
       )}
 
+      {/* TEAM PASSCODE */}
       {gateMode === "team_step2" && selectedTeam && (
         <PasscodeGate
           title={`${selectedTeam.name.toUpperCase()} PASSCODE`}
