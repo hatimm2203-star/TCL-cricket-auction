@@ -94,80 +94,63 @@ export default function AuctioneerPage() {
     }
   }, [isExpired, autoCloseTriggered, auctionState?.current_player_id, auctionState?.current_highest_team_id, settings?.timer_enabled]);
 
- 
-const handleNextPlayer = async () => {
-  const { data: categories } = await supabase
-    .from("player_categories")
-    .select("name, sort_order")
-    .order("sort_order", { ascending: true });
 
-  let nextPlayer: Player | null = null;
 
-  for (const category of categories ?? []) {
-    const { data } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .eq("main_auction_done", false)
-      .eq("category", category.name)
-      .order("queue_order", { ascending: true, nullsFirst: false })
-      .limit(1)
-      .maybeSingle();
 
-    if (data) {
-      nextPlayer = data as Player;
-      break;
-    }
-  }
+ALTER TABLE auction_state
+ADD COLUMN IF NOT EXISTS unsold_round_active BOOLEAN NOT NULL DEFAULT FALSE;
 
-  // Players without a category are treated as Category 1
-  if (!nextPlayer) {
-    const { data } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .eq("main_auction_done", false)
-      .is("category", null)
-      .order("queue_order", { ascending: true, nullsFirst: false })
-      .limit(1)
-      .maybeSingle();
+CREATE OR REPLACE FUNCTION start_unsold_round()
+RETURNS jsonb AS $$
+DECLARE
+  v_current auction_state%rowtype;
+  v_unsold_count integer;
+  v_new_round integer;
+BEGIN
+  SELECT * INTO v_current
+  FROM auction_state
+  WHERE id = 1
+  FOR UPDATE;
 
-    if (data) nextPlayer = data as Player;
-  }
+  IF v_current.current_player_id IS NOT NULL THEN
+    RETURN jsonb_build_object('error', 'Close current player first');
+  END IF;
 
-  if (!nextPlayer) {
-    toast.info("Main auction completed. All remaining players are unsold.");
-    return;
-  }
+  SELECT count(*) INTO v_unsold_count
+  FROM players
+  WHERE status = 'unsold';
 
-  await supabase
-    .from("players")
-    .update({
-      status: "on_auction",
-      main_auction_done: true,
-    })
-    .eq("id", nextPlayer.id);
+  IF v_unsold_count = 0 THEN
+    RETURN jsonb_build_object('error', 'No unsold players to re-introduce');
+  END IF;
 
-  const timerExpires = settings?.timer_enabled
-    ? new Date(
-        Date.now() + settings.timer_duration_seconds * 1000
-      ).toISOString()
-    : null;
+  v_new_round := v_current.current_round + 1;
 
-  await supabase.from("auction_state").update({
-    current_player_id: nextPlayer.id,
-    current_highest_bid: nextPlayer.base_price,
-    current_highest_team_id: null,
-    timer_expires_at: timerExpires,
-    last_updated: new Date().toISOString(),
-  }).eq("id", 1);
+  WITH shuffled AS (
+    SELECT id, row_number() OVER (ORDER BY random()) AS new_order
+    FROM players
+    WHERE status = 'unsold'
+  )
+  UPDATE players p
+  SET queue_order = s.new_order
+  FROM shuffled s
+  WHERE p.id = s.id;
 
-  setLastSoldPlayer(null);
-  setShowSoldStamp(false);
-  setAutoCloseTriggered(false);
+  UPDATE auction_state
+  SET
+    current_round = v_new_round,
+    unsold_round_active = TRUE,
+    last_updated = now()
+  WHERE id = 1;
 
-  toast.success(`${nextPlayer.name} is on the block!`);
-};
+  RETURN jsonb_build_object(
+    'success', true,
+    'round', v_new_round,
+    'players_queued', v_unsold_count
+  );
+END;
+$$ LANGUAGE plpgsql;
+
 
 
   const handleSell = async () => {
