@@ -157,7 +157,8 @@ export default function AuctioneerPage() {
     toast.info("Player marked as unsold");
   };
 
-  const handleNextPlayer = async () => {
+  
+const handleNextPlayer = async () => {
   const { data: auctionStage } = await supabase
     .from("auction_state")
     .select("unsold_round_active")
@@ -166,46 +167,14 @@ export default function AuctioneerPage() {
 
   const isUnsoldRound = auctionStage?.unsold_round_active ?? false;
 
-  const mainAuctionDoneFilter = isUnsoldRound;
-
-  const { data: categories } = await supabase
-    .from("player_categories")
-    .select("name, sort_order")
-    .order("sort_order", { ascending: true });
-
-  let nextPlayer: Player | null = null;
-
-  for (const category of categories ?? []) {
-    const { data } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .eq("main_auction_done", mainAuctionDoneFilter)
-      .eq("category", category.name)
-      .order("queue_order", { ascending: true, nullsFirst: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (data) {
-      nextPlayer = data as Player;
-      break;
-    }
-  }
-
-  // Players without a category are treated as Category 1
-  if (!nextPlayer) {
-    const { data } = await supabase
-      .from("players")
-      .select("*")
-      .eq("status", "unsold")
-      .eq("main_auction_done", mainAuctionDoneFilter)
-      .is("category", null)
-      .order("queue_order", { ascending: true, nullsFirst: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (data) nextPlayer = data as Player;
-  }
+  const { data: nextPlayer } = await supabase
+    .from("players")
+    .select("*")
+    .eq("status", "unsold")
+    .eq("main_auction_done", isUnsoldRound)
+    .order("queue_order", { ascending: true, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
 
   if (!nextPlayer) {
     toast.info(
@@ -230,13 +199,16 @@ export default function AuctioneerPage() {
       ).toISOString()
     : null;
 
-  await supabase.from("auction_state").update({
-    current_player_id: nextPlayer.id,
-    current_highest_bid: nextPlayer.base_price,
-    current_highest_team_id: null,
-    timer_expires_at: timerExpires,
-    last_updated: new Date().toISOString(),
-  }).eq("id", 1);
+  await supabase
+    .from("auction_state")
+    .update({
+      current_player_id: nextPlayer.id,
+      current_highest_bid: nextPlayer.base_price,
+      current_highest_team_id: null,
+      timer_expires_at: timerExpires,
+      last_updated: new Date().toISOString(),
+    })
+    .eq("id", 1);
 
   setLastSoldPlayer(null);
   setShowSoldStamp(false);
@@ -244,6 +216,7 @@ export default function AuctioneerPage() {
 
   toast.success(`${nextPlayer.name} is on the block!`);
 };
+
   
   const handleUndo = async () => {
     if (!lastSoldPlayer) return;
