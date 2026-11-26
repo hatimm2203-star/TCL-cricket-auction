@@ -16,14 +16,13 @@ import clsx from "clsx";
 import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
 
-type Tab = "players" | "categories" | "teams" | "settings" | "overview";
+type Tab = "players" | "teams" | "settings" | "overview";
 type PlayerCategory = { id: string; name: string; sort_order: number; created_at?: string };
 
 export default function AdminPage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("players");
   const [players, setPlayers] = useState<Player[]>([]);
-  const [categories, setCategories] = useState<PlayerCategory[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [settings, setSettings] = useState<AuctionSettings | null>(null);
   const [auctionState, setAuctionState] = useState<AuctionState | null>(null);
@@ -138,9 +137,7 @@ export default function AdminPage() {
             onRefresh={fetchPlayers}
           />
         )}
-        {tab === "categories" && (
-          <CategoriesTab categories={categories} players={players} locked={locked} onRefresh={() => { fetchCategories(); fetchPlayers(); }} />
-        )}
+       
         {tab === "teams" && (
           <TeamsTab
             teams={teams}
@@ -167,101 +164,6 @@ export default function AdminPage() {
   );
 }
 
-// ─── Categories Tab ─────────────────────────────────────────────────────────
-function CategoriesTab({ categories, players, locked, onRefresh }: {
-  categories: PlayerCategory[];
-  players: Player[];
-  locked: boolean;
-  onRefresh: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const addCategory = async () => {
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    setSaving(true);
-    const { error } = await supabase.from("player_categories").insert({ name: cleanName, sort_order: categories.length + 1 });
-    setSaving(false);
-    if (error) { toast.error(error.message.includes("duplicate") ? "That category already exists" : "Could not add category"); return; }
-    setName("");
-    toast.success("Category added");
-    onRefresh();
-  };
-
-  const saveRename = async (category: PlayerCategory) => {
-    const cleanName = editName.trim();
-    if (!cleanName) return;
-    setSaving(true);
-    const { error } = await supabase.from("player_categories").update({ name: cleanName }).eq("id", category.id);
-    if (!error && category.name !== cleanName) {
-      const { error: playerError } = await supabase.from("players").update({ category: cleanName }).eq("category", category.name);
-      if (playerError) { toast.error("Category renamed, but some player assignments could not be updated"); }
-    }
-    setSaving(false);
-    if (error) { toast.error(error.message.includes("duplicate") ? "That category already exists" : "Could not rename category"); return; }
-    setEditingId(null);
-    toast.success("Category renamed");
-    onRefresh();
-  };
-
-  const deleteCategory = async (category: PlayerCategory) => {
-    const assigned = players.filter((p) => (p.category || "Category 1") === category.name).length;
-    if (assigned > 0) { toast.error(`Move the ${assigned} assigned player(s) to another category before deleting this one`); return; }
-    if (!confirm(`Delete category “${category.name}”?`)) return;
-    const { error } = await supabase.from("player_categories").delete().eq("id", category.id);
-    if (error) { toast.error("Could not delete category"); return; }
-    toast.success("Category deleted");
-    onRefresh();
-  };
-
-  return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h2 className="font-display text-2xl tracking-wider mb-2">PLAYER CATEGORIES</h2>
-        <p className="text-sm text-txt-secondary">Create and name the groups that players will be assigned to. You can change a player’s category from the Add/Edit Player form.</p>
-      </div>
-      {!locked && (
-        <section className="bg-surface-card border border-border rounded-xl p-5">
-          <Field label="New category name">
-            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } }} placeholder="e.g. Marquee Players" className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold" />
-          </Field>
-          <button onClick={addCategory} disabled={saving || !name.trim()} className="mt-3 flex items-center gap-2 px-4 py-2 bg-gold hover:bg-gold-dim text-surface-primary rounded-lg text-sm font-medium disabled:opacity-50"><Plus size={14} /> Add Category</button>
-        </section>
-      )}
-      <div className="space-y-3">
-        {categories.map((category, index) => {
-          const count = players.filter((p) => (p.category || "Category 1") === category.name).length;
-          return (
-            <div key={category.id} className="flex flex-wrap items-center gap-3 p-4 bg-surface-card border border-border rounded-xl">
-              <span className="text-sm text-txt-secondary w-8">{index + 1}.</span>
-              {editingId === category.id ? (
-                <input value={editName} onChange={(e) => setEditName(e.target.value)} className="flex-1 min-w-40 px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary" autoFocus />
-              ) : (
-                <span className="flex-1 font-medium">{category.name}</span>
-              )}
-              <span className="text-xs text-txt-secondary">{count} players</span>
-              {!locked && (editingId === category.id ? (
-                <div className="flex gap-2">
-                  <button onClick={() => saveRename(category)} disabled={saving || !editName.trim()} className="px-3 py-2 text-sm bg-gold text-surface-primary rounded-lg">Save</button>
-                  <button onClick={() => setEditingId(null)} className="px-3 py-2 text-sm border border-border rounded-lg">Cancel</button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <button onClick={() => { setEditingId(category.id); setEditName(category.name); }} className="p-2 hover:text-gold" title="Rename"><Pencil size={15} /></button>
-                  <button onClick={() => deleteCategory(category)} className="p-2 hover:text-accent-red" title="Delete"><Trash2 size={15} /></button>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-        {categories.length === 0 && <p className="text-sm text-txt-secondary p-4">No categories yet. Add your first category above.</p>}
-      </div>
-    </div>
-  );
-}
 
 // ─── Players Tab ────────────────────────────────────────────────────────────
 function PlayersTab({
