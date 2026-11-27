@@ -76,7 +76,6 @@ export default function AdminPage() {
 
   const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
     { id: "players", label: "Players", icon: UserCircle },
-    { id: "categories", label: "Categories", icon: LayoutDashboard },
     { id: "teams", label: "Teams", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
     { id: "overview", label: "Overview", icon: LayoutDashboard },
