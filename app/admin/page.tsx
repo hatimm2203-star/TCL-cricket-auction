@@ -567,7 +567,7 @@ function TeamForm({
   const [captain, setCaptain] = useState(team?.captain_name ?? "");
   const [passcode, setPasscode] = useState(team?.passcode ?? "");
   const [saving, setSaving] = useState(false);
-  const [logoUrl, setLogoUrl] = useState(team?.logo_url ?? "");
+  const [logoUrl] = useState(team?.logo_url ?? "");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState(team?.logo_url ?? "");
   const handleSubmit = async (e: React.FormEvent) => {
