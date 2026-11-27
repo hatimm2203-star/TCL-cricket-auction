@@ -581,7 +581,7 @@ if (logoFile) {
   const filePath = `${team?.id ?? crypto.randomUUID()}.${fileExt}`;
 
   const { error: uploadError } = await supabase.storage
-    .from("team-logos")
+    .from("team logo")
     .upload(filePath, logoFile, { upsert: true });
 
   if (uploadError) {
@@ -591,7 +591,7 @@ if (logoFile) {
   }
 
   const { data } = supabase.storage
-    .from("team-logos")
+    .from("team logo")
     .getPublicUrl(filePath);
 
   finalLogoUrl = data.publicUrl;
