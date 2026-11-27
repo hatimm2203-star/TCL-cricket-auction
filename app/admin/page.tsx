@@ -41,12 +41,6 @@ export default function AdminPage() {
     if (data) setPlayers(data);
   }, []);
 
-  const fetchCategories = useCallback(async () => {
-    const { data, error } = await supabase.from("player_categories").select("*").order("sort_order", { ascending: true }).order("name");
-    if (error) { toast.error("Could not load player categories"); return; }
-    if (data) setCategories(data as PlayerCategory[]);
-  }, []);
-
   const fetchTeams = useCallback(async () => {
     const { data } = await supabase.from("teams").select("*").order("name");
     if (data) setTeams(data);
@@ -69,15 +63,13 @@ export default function AdminPage() {
 
   useEffect(() => {
     fetchPlayers();
-    fetchCategories();
     fetchTeams();
     fetchSettings();
     fetchAuctionState();
     fetchLocked();
-  }, [fetchPlayers, fetchCategories, fetchTeams, fetchSettings, fetchAuctionState, fetchLocked]);
+  }, [fetchPlayers, fetchTeams, fetchSettings, fetchAuctionState, fetchLocked]);
 
   useRealtime("players", fetchPlayers);
-  useRealtime("player_categories", fetchCategories);
   useRealtime("teams", fetchTeams);
   useRealtime("auction_settings", fetchSettings);
   useRealtime("auction_state", fetchAuctionState);
