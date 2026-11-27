@@ -585,7 +585,7 @@ if (logoFile) {
     .upload(filePath, logoFile, { upsert: true });
 
   if (uploadError) {
-    toast.error("Logo upload failed");
+    toast.error(`Logo upload failed: ${uploadError.message}`);
     setSaving(false);
     return;
   }
