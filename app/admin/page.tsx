@@ -350,12 +350,11 @@ function PlayerForm({
     Object.fromEntries(STAT_FIELDS.map(([key]) => [key, String(player?.stats?.[key] ?? "")]))
   );
   const [saving, setSaving] = useState(false);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
-
+  
     const payload = {
       name: name.trim(),
       role,
@@ -575,6 +574,28 @@ function TeamForm({
     e.preventDefault();
     if (!name.trim() || !passcode.trim()) return;
     setSaving(true);
+    let finalLogoUrl = logoUrl;
+
+if (logoFile) {
+  const fileExt = logoFile.name.split(".").pop() || "png";
+  const filePath = `${team?.id ?? crypto.randomUUID()}.${fileExt}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("team-logos")
+    .upload(filePath, logoFile, { upsert: true });
+
+  if (uploadError) {
+    toast.error("Logo upload failed");
+    setSaving(false);
+    return;
+  }
+
+  const { data } = supabase.storage
+    .from("team-logos")
+    .getPublicUrl(filePath);
+
+  finalLogoUrl = data.publicUrl;
+}
 
     const payload = {
       name: name.trim(),
@@ -583,6 +604,7 @@ function TeamForm({
       budget_remaining: team ? team.budget_remaining + (budget - team.budget) : budget,
       captain_name: captain || null,
       passcode: passcode.trim(),
+      logo_url: finalLogoUrl || null,
     };
 
     if (team) {
@@ -604,9 +626,33 @@ function TeamForm({
           <button onClick={onClose} className="text-txt-secondary hover:text-txt-primary"><X size={20} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-5">
+  <Field label="Team Logo">
+    <div className="space-y-3">
+      {logoPreview && (
+        <img
+          src={logoPreview}
+          alt="Team logo preview"
+          className="w-20 h-20 object-contain rounded-lg bg-surface-secondary p-2"
+        />
+      )}
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            setLogoFile(file);
+            setLogoPreview(URL.createObjectURL(file));
+          }
+        }}
+        className="w-full text-sm text-txt-secondary"
+      />
+    </div>
+  </Field>
+        
           <Field label="Team Name *">
-            <input value={name} onChange={(e) => setName(e.target.value)} required className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-lg text-txt-primary text-sm focus:outline-none focus:border-gold" />
+             <input value={name} onChange={(e) => setName(e.target.value)} required className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-lg text-txt-primary text-sm focus:outline-none focus:border-gold" />
           </Field>
           <Field label="Primary Color">
             <div className="flex items-center gap-3">
