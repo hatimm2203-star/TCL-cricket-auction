@@ -17,7 +17,6 @@ import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
 
 type Tab = "players" | "teams" | "settings" | "overview";
-type PlayerCategory = { id: string; name: string; sort_order: number; created_at?: string };
 
 export default function AdminPage() {
   const router = useRouter();
@@ -275,7 +274,6 @@ function PlayersTab({
             <tr className="border-b border-border text-txt-secondary text-left">
               <th className="pb-3 pr-4">#</th>
               <th className="pb-3 pr-4">Name</th>
-              <th className="pb-3 pr-4">Category</th>
               <th className="pb-3 pr-4">Role</th>
               <th className="pb-3 pr-4">Base Price</th>
               <th className="pb-3 pr-4">Status</th>
@@ -289,7 +287,6 @@ function PlayersTab({
               <tr key={player.id} className="border-b border-border/50 hover:bg-surface-secondary/50">
                 <td className="py-3 pr-4 text-txt-secondary">{player.queue_order ?? i + 1}</td>
                 <td className="py-3 pr-4 font-medium">{player.name}</td>
-                <td className="py-3 pr-4 text-txt-secondary">{player.category || "Category 1"}</td>
                 <td className="py-3 pr-4 text-txt-secondary">{player.role}</td>
                 <td className="py-3 pr-4 font-mono text-gold">{formatPrice(player.base_price)}</td>
                 <td className="py-3 pr-4"><StatusBadge status={player.status} /></td>
@@ -362,7 +359,6 @@ function PlayerForm({
     const payload = {
       name: name.trim(),
       role,
-      category,
       base_price: basePrice,
       photo_url: photoUrl || null,
       country: country || null,
@@ -396,16 +392,15 @@ function PlayerForm({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <Field label="Name *">
-            <input value={name} onChange={(e) => setName(e.target.value)} required className="form-input" />
-          </Field>
-          <Field label="Player Category *">
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="form-input" required>
-          <Field label="Role">
-            <select value={role} onChange={(e) => setRole(e.target.value as Player["role"])} className="form-input">
-              {PLAYER_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </Field>
+         <Field label="Name *">
+  <input value={name} onChange={(e) => setName(e.target.value)} required className="form-input" />
+</Field>
+
+<Field label="Role">
+  <select value={role} onChange={(e) => setRole(e.target.value as Player["role"])} className="form-input">
+    {PLAYER_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+  </select>
+</Field>
           <Field label="Base Price">
             <input type="number" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} min={0} step={1} className="form-input font-mono" />
           </Field>
