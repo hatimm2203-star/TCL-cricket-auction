@@ -6,6 +6,7 @@ export interface Team {
   budget_remaining: number;
   captain_name: string | null;
   passcode: string;
+  logo_url?: string | null;
   created_at?: string;
 }
 
