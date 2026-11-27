@@ -121,7 +121,6 @@ export default function AdminPage() {
         {tab === "players" && (
           <PlayersTab
             players={players}
-            categories={categories}
             teams={teams}
             settings={settings}
             locked={locked}
@@ -158,10 +157,9 @@ export default function AdminPage() {
 
 // ─── Players Tab ────────────────────────────────────────────────────────────
 function PlayersTab({
-  players, categories, teams, settings, locked, onRefresh,
+  players, teams, settings, locked, onRefresh,
 }: {
   players: Player[];
-  categories: PlayerCategory[];
   teams: Team[];
   settings: AuctionSettings | null;
   locked: boolean;
@@ -319,7 +317,6 @@ function PlayersTab({
       {showForm && (
         <PlayerForm
           player={editPlayer}
-          categories={categories}
           defaultBasePrice={settings?.default_base_price ?? 100000}
           onClose={() => { setShowForm(false); setEditPlayer(null); }}
           onSaved={() => { setShowForm(false); setEditPlayer(null); onRefresh(); }}
@@ -331,17 +328,15 @@ function PlayersTab({
 
 // ─── Player Form ────────────────────────────────────────────────────────────
 function PlayerForm({
-  player, categories, defaultBasePrice, onClose, onSaved,
+  player, defaultBasePrice, onClose, onSaved,
 }: {
   player: Player | null;
-  categories: PlayerCategory[];
   defaultBasePrice: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [name, setName] = useState(player?.name ?? "");
   const [role, setRole] = useState(player?.role ?? "Batsman");
-  const [category, setCategory] = useState(player?.category ?? categories[0]?.name ?? "Category 1");
   const [basePrice, setBasePrice] = useState(player?.base_price ?? defaultBasePrice);
   const [photoUrl, setPhotoUrl] = useState(player?.photo_url ?? "");
   const [country, setCountry] = useState(player?.country ?? "");
@@ -406,10 +401,6 @@ function PlayerForm({
           </Field>
           <Field label="Player Category *">
             <select value={category} onChange={(e) => setCategory(e.target.value)} className="form-input" required>
-              {categories.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-            </select>
-            {categories.length === 0 && <p className="text-xs text-accent-red mt-1">Add a category in the Categories tab first.</p>}
-          </Field>
           <Field label="Role">
             <select value={role} onChange={(e) => setRole(e.target.value as Player["role"])} className="form-input">
               {PLAYER_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -450,7 +441,7 @@ function PlayerForm({
 
           <button
             type="submit"
-            disabled={saving || !name.trim() || categories.length === 0}
+            disabled={saving || !name.trim()}
             className="w-full py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display text-lg tracking-wider rounded-lg transition-colors disabled:opacity-50"
           >
             {saving ? "SAVING..." : player ? "UPDATE PLAYER" : "ADD PLAYER"}
