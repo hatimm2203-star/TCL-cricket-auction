@@ -204,7 +204,7 @@ export default function TeamPage() {
       <div className="max-w-4xl mx-auto px-6 py-6 space-y-6">
         {/* Auction Hero */}
         {currentPlayer ? (
-          <div className="bg-surface-card border border-border rounded-2xl p-6 animate-slide-up">
+          <div className="bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-6 animate-slide-up">
             {/* Bid Status Banner */}
             {isMyBidHighest ? (
               <div className="mb-4 px-4 py-3 rounded-xl bg-accent-green/10 border border-accent-green/30 text-accent-green flex items-center gap-2">

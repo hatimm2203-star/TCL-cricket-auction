@@ -120,19 +120,19 @@ export default function Home() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-[#102A43] text-[#F4F7FA] z-10">
+    <div className="relative min-h-screen flex flex-col items-center justify-center px-5 py-10 bg-surface-primary text-txt-primary z-10">
 
       {/* TCL BRANDING */}
       <div className="text-center mb-12 sm:mb-16">
-        <h1 className="font-display text-7xl sm:text-8xl md:text-9xl tracking-wider text-[#16B8A6] leading-none">
+        <h1 className="font-display text-7xl sm:text-8xl md:text-9xl tracking-wider text-gold leading-none">
           TCL
         </h1>
 
-        <p className="text-[#B7C6D5] text-sm sm:text-lg mt-4 tracking-[0.25em] uppercase font-body">
+        <p className="text-txt-secondary text-sm sm:text-lg mt-4 tracking-[0.25em] uppercase font-body">
           Cricket Auction Platform
         </p>
 
-        <div className="w-20 h-1 bg-[#16B8A6] mx-auto mt-6 rounded-full" />
+        <div className="w-20 h-1 bg-gold mx-auto mt-6 rounded-full" />
       </div>
 
       {/* MODE CARDS */}
@@ -143,31 +143,31 @@ export default function Home() {
             onClick={() => handleModeClick(card.id)}
             className={clsx(
               "group relative overflow-hidden flex flex-col items-center gap-5",
-              "p-7 sm:p-9 rounded-2xl border border-[#2A4862]",
-              "bg-[#17344D] hover:bg-[#1A3A54]",
-              "hover:border-[#16B8A6]/60 hover:-translate-y-1",
+              "p-7 sm:p-9 rounded-2xl border border-border",
+              "bg-surface-card hover:bg-surface-card/90",
+              "hover:border-gold/60 hover:-translate-y-1",
               "transition-all duration-300",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16B8A6]"
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             )}
           >
             {/* Hover accent */}
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#16B8A6] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gold scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
 
             {/* Icon */}
-            <div className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#0B2236] border border-[#2A4862] flex items-center justify-center group-hover:bg-[#16B8A6]/10 transition-colors">
+            <div className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors">
               <card.icon
                 size={32}
-                className="text-[#B7C6D5] group-hover:text-[#16B8A6] transition-colors"
+                className="text-txt-secondary group-hover:text-gold transition-colors"
               />
             </div>
 
             {/* Text */}
             <div className="relative z-10 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl tracking-wider mb-2 text-[#F4F7FA] group-hover:text-[#16B8A6] transition-colors">
+              <h2 className="font-display text-2xl sm:text-3xl tracking-wider mb-2 text-txt-primary group-hover:text-gold transition-colors">
                 {card.label}
               </h2>
 
-              <p className="text-[#B7C6D5] text-sm leading-relaxed">
+              <p className="text-txt-secondary text-sm leading-relaxed">
                 {card.description}
               </p>
             </div>
@@ -177,15 +177,15 @@ export default function Home() {
 
       {/* ORGANIZER FOOTER */}
       <footer className="mt-16 sm:mt-20 text-center">
-        <p className="text-[#8A9BAE] text-xs tracking-[0.25em] uppercase mb-2">
+        <p className="text-txt-secondary text-xs tracking-[0.25em] uppercase mb-2">
           Organized By
         </p>
 
-        <p className="font-display text-lg sm:text-xl tracking-[0.15em] text-[#16B8A6]">
+        <p className="font-display text-lg sm:text-xl tracking-[0.15em] text-gold">
           TKM ALIRAJPUR
         </p>
 
-        <p className="text-[#627A90] text-xs mt-4">
+        <p className="text-txt-secondary/60 text-xs mt-4">
           TCL · Cricket Auction
         </p>
       </footer>
@@ -223,9 +223,9 @@ export default function Home() {
       {/* TEAM SELECTION */}
       {gateMode === "team_step2" && !selectedTeam && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-sm mx-4 bg-[	#17344D] border border-[#2A4862] rounded-2xl p-8 animate-slide-up">
+          <div className="w-full max-w-sm mx-4 bg-surface-card border border-border rounded-2xl p-8 animate-slide-up">
 
-            <h2 className="font-display text-2xl tracking-wide text-center mb-6 text-[#F4F7FA]">
+            <h2 className="font-display text-2xl tracking-wide text-center mb-6 text-txt-primary">
               SELECT YOUR TEAM
             </h2>
 
@@ -237,8 +237,8 @@ export default function Home() {
                   className={clsx(
                     "w-full flex items-center gap-3 px-4 py-3 rounded-lg border transition-all",
                     selectedTeamId === team.id
-                      ? "border-[#16B8A6] bg-[#16B8A6]/10"
-                      : "border-[#2A4862] bg-[#0B2236] hover:border-[#B7C6D5]"
+                      ? "border-gold bg-gold/10"
+                      : "border-border bg-surface-secondary hover:border-txt-secondary"
                   )}
                 >
                   <div
@@ -246,14 +246,14 @@ export default function Home() {
                     style={{ backgroundColor: team.primary_color }}
                   />
 
-                  <span className="font-body text-[#F4F7FA]">
+                  <span className="font-body text-txt-primary">
                     {team.name}
                   </span>
                 </button>
               ))}
 
               {teams.length === 0 && (
-                <p className="text-[#B7C6D5] text-center py-4">
+                <p className="text-txt-secondary text-center py-4">
                   No teams available
                 </p>
               )}
@@ -265,7 +265,7 @@ export default function Home() {
                   setGateMode(null);
                   setSelectedTeamId("");
                 }}
-                className="flex-1 py-3 border border-[#2A4862] rounded-lg text-[#B7C6D5] hover:text-[#F4F7FA] transition-colors"
+                className="flex-1 py-3 border border-border rounded-lg text-txt-secondary hover:text-txt-primary transition-colors"
               >
                 CANCEL
               </button>
@@ -273,7 +273,7 @@ export default function Home() {
               <button
                 onClick={handleTeamSelect}
                 disabled={!selectedTeamId}
-                className="flex-1 py-3 bg-[#16B8A6] hover:bg-[#129F92] text-[	#17344D] font-display text-lg tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display text-lg tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 NEXT
               </button>

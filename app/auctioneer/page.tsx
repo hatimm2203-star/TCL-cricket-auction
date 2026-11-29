@@ -392,7 +392,7 @@ const handleNextPlayer = async () => {
         <div className="flex-1 min-w-0 space-y-6">
           {/* Auction Hero */}
           {currentPlayer ? (
-            <div className="relative bg-surface-card border border-border rounded-2xl p-8 animate-slide-up">
+            <div className="relative bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-8 animate-slide-up">
               {showSoldStamp && (
                 <div className="absolute inset-0 flex items-center justify-center z-10">
                   <div className="animate-stamp font-display text-7xl text-accent-green border-4 border-accent-green px-8 py-2 rotate-[-15deg] opacity-80">
@@ -435,10 +435,16 @@ const handleNextPlayer = async () => {
                     ] as const).filter(([key]) => {
                       const value = currentPlayer.stats?.[key];
                       return value !== null && value !== undefined && String(value).trim() !== "";
-                    }).map(([key, label]) => (
-                      <div key={key} className="rounded-lg bg-surface-secondary p-3">
+                    }).map(([key, label], idx) => (
+                      <div
+                        key={key}
+                        className={clsx(
+                          "rounded-lg bg-surface-secondary border border-border p-3 border-l-4",
+                          idx % 2 === 0 ? "border-l-accent-blue" : "border-l-gold"
+                        )}
+                      >
                         <p className="text-[10px] uppercase tracking-wider text-txt-secondary">{label}</p>
-                        <p className="font-mono text-xl text-gold mt-1">{String(currentPlayer.stats?.[key])}</p>
+                        <p className="font-mono text-xl text-txt-primary font-bold mt-1">{String(currentPlayer.stats?.[key])}</p>
                       </div>
                     ))}
                   </div>

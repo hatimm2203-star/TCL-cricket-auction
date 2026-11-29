@@ -128,27 +128,49 @@ export default function SpectatorPage() {
         {/* Section 1: Auction Hero */}
         <section>
           {currentPlayer ? (
-            <div className="bg-surface-card border border-border rounded-2xl p-8 animate-slide-up">
-              <div className="flex items-start gap-6 mb-8">
-                <PlayerPhoto
-                  src={currentPlayer.photo_url}
-                  alt={currentPlayer.name}
-                  fallbackText="PLAYER PHOTO"
-                  className="w-32 h-32 rounded-xl border border-border shrink-0"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h2 className="font-display text-6xl tracking-wider">{currentPlayer.name}</h2>
-                  </div>
-                  <div className="flex items-center gap-4 text-txt-secondary">
-                    <span className="px-3 py-1 bg-surface-secondary rounded-full text-sm">{currentPlayer.role}</span>
-                    {currentPlayer.country && <span>{currentPlayer.country}</span>}
-                    <span className="font-mono">Base: {formatPrice(currentPlayer.base_price)}</span>
+            <div className="bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-8 animate-slide-up">
+              <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-gold mb-6">
+                <span>TCL • PLAYER AUCTION</span>
+                <span className="text-txt-secondary font-mono">
+                  {currentPlayer.queue_order != null ? `PLAYER #${currentPlayer.queue_order}` : "LIVE"}
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-6 mb-8 flex-wrap">
+                <div className="flex items-start gap-6 flex-1 min-w-0">
+                  <PlayerPhoto
+                    src={currentPlayer.photo_url}
+                    alt={currentPlayer.name}
+                    fallbackText="PLAYER PHOTO"
+                    className="w-32 h-32 rounded-xl border border-border shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h2 className="font-display text-5xl sm:text-6xl tracking-wider text-txt-primary mb-2">
+                      {currentPlayer.name}
+                    </h2>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="font-display tracking-wider text-lg text-gold uppercase">
+                        {currentPlayer.role}
+                      </span>
+                      {currentPlayer.country && (
+                        <span className="text-sm text-txt-secondary">• {currentPlayer.country}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-                {settings?.timer_enabled && (
-                  <CountdownTimer timerExpiresAt={auctionState?.timer_expires_at} />
-                )}
+                <div className="flex items-center gap-4 shrink-0">
+                  <div className="bg-surface-secondary border border-border rounded-xl px-5 py-3.5 min-w-[170px]">
+                    <p className="text-[11px] uppercase tracking-wider text-txt-secondary">Base Price</p>
+                    <p className="font-mono text-3xl text-gold font-bold mt-0.5">
+                      {formatPrice(currentPlayer.base_price)}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-wider text-accent-red font-semibold mt-1">
+                      Status: {currentPlayer.status.replace("_", " ")}
+                    </p>
+                  </div>
+                  {settings?.timer_enabled && (
+                    <CountdownTimer timerExpiresAt={auctionState?.timer_expires_at} />
+                  )}
+                </div>
               </div>
 
               {/* Player Statistics */}
@@ -162,22 +184,28 @@ export default function SpectatorPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                     {Object.entries(currentPlayer.stats)
                       .filter(([, value]) => value !== null && value !== undefined && value !== "")
-                      .map(([key, value]) => (
-                        <div key={key} className="bg-surface-secondary rounded-xl p-4">
+                      .map(([key, value], idx) => (
+                        <div
+                          key={key}
+                          className={clsx(
+                            "bg-surface-secondary border border-border rounded-xl p-4 border-l-4",
+                            idx % 2 === 0 ? "border-l-accent-blue" : "border-l-gold"
+                          )}
+                        >
                           <p className="text-xs text-txt-secondary uppercase tracking-wider mb-1">
                             {key.replace(/_/g, " ")}
                           </p>
-                          <p className="font-mono text-xl text-gold">{value}</p>
+                          <p className="font-mono text-2xl font-bold text-txt-primary">{value}</p>
                         </div>
                       ))}
                   </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Current Bid */}
-                <div className="bg-surface-secondary rounded-xl p-6">
-                  <p className="text-sm text-txt-secondary uppercase tracking-wider mb-2">Highest Bid</p>
+                <div className="bg-surface-secondary border border-border border-l-4 border-l-gold rounded-xl p-6">
+                  <p className="text-sm text-txt-secondary uppercase tracking-wider mb-2">Current Bid</p>
                   <p className="font-mono text-5xl text-gold animate-bid-pulse" key={auctionState?.current_highest_bid}>
                     {formatPrice(auctionState?.current_highest_bid ?? 0)}
                   </p>

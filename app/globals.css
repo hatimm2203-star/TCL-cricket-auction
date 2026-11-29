@@ -3,18 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #102a43;
-  --bg-secondary: #0b2236;
-  --bg-card: #17344d;
-  --border: #2a4862;
+  --bg-primary: #090e1a;
+  --bg-secondary: #0d1526;
+  --bg-card: #141d31;
+  --border: #1f2c47;
 
-  --gold: #16b8a6;
-  --gold-dim: #129f92;
+  --gold: #f5b400;
+  --gold-dim: #d99e00;
 
-  --amber: #f59e0b;
+  --amber: #f5b400;
 
-  --text-primary: #f4f7fa;
-  --text-secondary: #b7c6d5;
+  --text-primary: #f8fafc;
+  --text-secondary: #8a9bb8;
 
   --green: #22c55e;
   --red: #ef4444;
@@ -104,16 +104,16 @@ body::before {
 /* Gold glow */
 @keyframes goldGlow {
   0%, 100% {
-    box-shadow: 0 0 5px rgba(240, 180, 41, 0.2);
+    box-shadow: 0 0 5px rgba(245, 180, 0, 0.25);
   }
   50% {
-    box-shadow: 0 0 20px rgba(240, 180, 41, 0.4);
+    box-shadow: 0 0 20px rgba(245, 180, 0, 0.45);
   }
 }
 
 /* Flash for team win highlight */
 @keyframes flashHighlight {
-  0% { background-color: rgba(240, 180, 41, 0.3); }
+  0% { background-color: rgba(245, 180, 0, 0.3); }
   100% { background-color: transparent; }
 }
 
