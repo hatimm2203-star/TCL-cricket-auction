@@ -402,12 +402,16 @@ function TeamAccordion({ team, isMyTeam }: { team: Team; isMyTeam: boolean }) {
   const [squad, setSquad] = useState<Player[]>([]);
 
   useEffect(() => {
-    if (expanded) {
+    if (!expanded) return;
+    const fetchSquad = () => {
       supabase.from("players").select("*").eq("sold_to", team.id).then(({ data }) => {
         if (data) setSquad(data);
       });
-    }
-  }, [expanded, team.id]);
+    };
+    fetchSquad();
+    const interval = setInterval(fetchSquad, 2000);
+    return () => clearInterval(interval);
+  }, [expanded, team.id, team.budget_remaining]);
 
   return (
     <div className={clsx("border rounded-xl overflow-hidden", isMyTeam ? "border-gold/50" : "border-border/50")}>

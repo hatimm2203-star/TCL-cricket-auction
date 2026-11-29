@@ -1078,6 +1078,20 @@ function TeamManagementTab({
   onRefresh: () => void;
 }) {
   const [releasingPlayerId, setReleasingPlayerId] = useState<string | null>(null);
+  const [assignPlayerId, setAssignPlayerId] = useState("");
+  const [assignPrice, setAssignPrice] = useState<number>(0);
+  const [assigning, setAssigning] = useState(false);
+
+  const [budgetDelta, setBudgetDelta] = useState<number>(0);
+  const [adjustingBudget, setAdjustingBudget] = useState(false);
+
+  const [editingRosterId, setEditingRosterId] = useState<string | null>(null);
+  const [reassignTeamId, setReassignTeamId] = useState("");
+  const [reassignPrice, setReassignPrice] = useState<number>(0);
+  const [savingReassign, setSavingReassign] = useState(false);
+
+  const isAnyActionBusy =
+    releasingPlayerId !== null || assigning || adjustingBudget || savingReassign;
 
   const isUnsoldRound = Boolean(auctionState?.unsold_round_active);
   const currentPlayer =
@@ -1098,6 +1112,10 @@ function TeamManagementTab({
     );
   const nextUpPlayers = upcomingQueue.slice(0, 5);
 
+  const unsoldAssignablePlayers = players
+    .filter((p) => p.status === "unsold")
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const selectedTeam = teams.find((t) => t.id === selectedTeamId);
   const teamRoster = selectedTeam
     ? players
@@ -1108,8 +1126,16 @@ function TeamManagementTab({
     ? selectedTeam.budget - selectedTeam.budget_remaining
     : 0;
 
+  // Clear inline forms when switching teams
+  useEffect(() => {
+    setEditingRosterId(null);
+    setAssignPlayerId("");
+    setAssignPrice(0);
+    setBudgetDelta(0);
+  }, [selectedTeamId]);
+
   const handleReleasePlayer = async (player: Player) => {
-    if (!selectedTeam || releasingPlayerId) return;
+    if (!selectedTeam || isAnyActionBusy) return;
 
     const soldPrice = player.sold_price ?? 0;
     const expectedRefund = Math.round(soldPrice * 0.7);
@@ -1146,6 +1172,352 @@ function TeamManagementTab({
       onRefresh();
     } finally {
       setReleasingPlayerId(null);
+    }
+  };
+
+  const handleAssignUnsoldPlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTeam || !assignPlayerId || isAnyActionBusy) return;
+
+    if (!Number.isFinite(assignPrice) || assignPrice < 0) {
+      toast.error("Enter a valid non-negative price");
+      return;
+    }
+
+    const price = Math.round(assignPrice);
+    if (
+      settings &&
+      teamRoster.length >= settings.max_players_per_team
+    ) {
+      toast.error(
+        `${selectedTeam.name} has reached the max squad size (${settings.max_players_per_team})`
+      );
+      return;
+    }
+
+    const targetPlayer = unsoldAssignablePlayers.find((p) => p.id === assignPlayerId);
+    if (!targetPlayer) {
+      toast.error("Selected player is no longer unsold");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Assign ${targetPlayer.name} to ${selectedTeam.name} for ${formatPrice(price)}?\n\n` +
+        `Remaining budget will change from ${formatPrice(selectedTeam.budget_remaining)} to ${formatPrice(selectedTeam.budget_remaining - price)}.`
+    );
+    if (!confirmed) return;
+
+    setAssigning(true);
+    try {
+      const [{ data: freshTeam, error: teamErr }, { data: freshPlayer, error: playerErr }] =
+        await Promise.all([
+          supabase.from("teams").select("id, budget_remaining").eq("id", selectedTeam.id).single(),
+          supabase.from("players").select("id, status").eq("id", targetPlayer.id).single(),
+        ]);
+
+      if (teamErr || !freshTeam) {
+        toast.error(teamErr?.message ?? "Could not load team");
+        return;
+      }
+      if (playerErr || !freshPlayer) {
+        toast.error(playerErr?.message ?? "Could not load player");
+        return;
+      }
+      if (freshPlayer.status !== "unsold") {
+        toast.error("This player is no longer unsold");
+        onRefresh();
+        return;
+      }
+      if (freshTeam.budget_remaining < price) {
+        toast.error(
+          `Insufficient remaining budget (${formatPrice(freshTeam.budget_remaining)})`
+        );
+        return;
+      }
+
+      const { data: updatedPlayer, error: updatePlayerErr } = await supabase
+        .from("players")
+        .update({
+          status: "sold",
+          sold_to: selectedTeam.id,
+          sold_price: price,
+        })
+        .eq("id", targetPlayer.id)
+        .eq("status", "unsold")
+        .select();
+
+      if (updatePlayerErr || !updatedPlayer || updatedPlayer.length === 0) {
+        toast.error(updatePlayerErr?.message ?? "Player assignment failed");
+        onRefresh();
+        return;
+      }
+
+      const { error: updateTeamErr } = await supabase
+        .from("teams")
+        .update({ budget_remaining: freshTeam.budget_remaining - price })
+        .eq("id", selectedTeam.id);
+
+      if (updateTeamErr) {
+        // Roll back player update if team budget update fails
+        await supabase
+          .from("players")
+          .update({ status: "unsold", sold_to: null, sold_price: null })
+          .eq("id", targetPlayer.id);
+        toast.error(updateTeamErr.message);
+        return;
+      }
+
+      toast.success(
+        `${targetPlayer.name} assigned to ${selectedTeam.name} for ${formatPrice(price)}`
+      );
+      setAssignPlayerId("");
+      setAssignPrice(0);
+      onRefresh();
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const handleAdjustBudget = async (direction: 1 | -1) => {
+    if (!selectedTeam || isAnyActionBusy) return;
+    if (!Number.isFinite(budgetDelta) || budgetDelta <= 0) {
+      toast.error("Enter a positive adjustment amount");
+      return;
+    }
+
+    const amount = Math.round(budgetDelta);
+    const delta = direction * amount;
+    const label = direction > 0 ? "Increase" : "Decrease";
+    const previewNext = selectedTeam.budget_remaining + delta;
+    if (previewNext < 0) {
+      toast.error("Remaining budget cannot go below ₹0");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `${label} ${selectedTeam.name}'s remaining budget by ${formatPrice(amount)}?\n\n` +
+        `Current: ${formatPrice(selectedTeam.budget_remaining)}\n` +
+        `New: ${formatPrice(previewNext)}`
+    );
+    if (!confirmed) return;
+
+    setAdjustingBudget(true);
+    try {
+      const { data: freshTeam, error: fetchErr } = await supabase
+        .from("teams")
+        .select("budget_remaining")
+        .eq("id", selectedTeam.id)
+        .single();
+
+      if (fetchErr || !freshTeam) {
+        toast.error(fetchErr?.message ?? "Failed to read current team budget");
+        return;
+      }
+
+      const nextRemaining = freshTeam.budget_remaining + delta;
+      if (nextRemaining < 0) {
+        toast.error("Remaining budget cannot go below ₹0");
+        return;
+      }
+
+      const { error: updateErr } = await supabase
+        .from("teams")
+        .update({ budget_remaining: nextRemaining })
+        .eq("id", selectedTeam.id);
+
+      if (updateErr) {
+        toast.error(updateErr.message);
+        return;
+      }
+
+      toast.success(
+        `Remaining budget updated to ${formatPrice(nextRemaining)}`
+      );
+      setBudgetDelta(0);
+      onRefresh();
+    } finally {
+      setAdjustingBudget(false);
+    }
+  };
+
+  const startEditingAssignment = (player: Player) => {
+    if (editingRosterId === player.id) {
+      setEditingRosterId(null);
+      return;
+    }
+    setEditingRosterId(player.id);
+    setReassignTeamId(player.sold_to ?? selectedTeamId);
+    setReassignPrice(player.sold_price ?? 0);
+  };
+
+  const handleSaveReassignment = async (player: Player) => {
+    if (!selectedTeam || !reassignTeamId || isAnyActionBusy) return;
+    if (!Number.isFinite(reassignPrice) || reassignPrice < 0) {
+      toast.error("Enter a valid non-negative price");
+      return;
+    }
+
+    const oldPrice = player.sold_price ?? 0;
+    const newPrice = Math.round(reassignPrice);
+    const targetTeam = teams.find((t) => t.id === reassignTeamId);
+    if (!targetTeam) {
+      toast.error("Select a valid target team");
+      return;
+    }
+
+    if (reassignTeamId === selectedTeam.id && newPrice === oldPrice) {
+      setEditingRosterId(null);
+      return;
+    }
+
+    if (reassignTeamId !== selectedTeam.id && settings) {
+      const targetSquadCount = players.filter((p) => p.sold_to === reassignTeamId).length;
+      if (targetSquadCount >= settings.max_players_per_team) {
+        toast.error(
+          `${targetTeam.name} has reached the max squad size (${settings.max_players_per_team})`
+        );
+        return;
+      }
+    }
+
+    const confirmMsg =
+      reassignTeamId === selectedTeam.id
+        ? `Update ${player.name}'s sold price from ${formatPrice(oldPrice)} to ${formatPrice(newPrice)} for ${selectedTeam.name}?`
+        : `Move ${player.name} from ${selectedTeam.name} to ${targetTeam.name} for ${formatPrice(newPrice)}?\n\n` +
+          `${selectedTeam.name} will be refunded 100% of ${formatPrice(oldPrice)} (mistake correction), and ${targetTeam.name} will be charged ${formatPrice(newPrice)}.`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    setSavingReassign(true);
+    try {
+      const { data: freshPlayer, error: pErr } = await supabase
+        .from("players")
+        .select("id, status, sold_to, sold_price")
+        .eq("id", player.id)
+        .single();
+
+      if (pErr || !freshPlayer || freshPlayer.status !== "sold" || freshPlayer.sold_to !== selectedTeam.id) {
+        toast.error(pErr?.message ?? "Player assignment changed externally — refreshing");
+        onRefresh();
+        return;
+      }
+
+      const freshOldPrice = freshPlayer.sold_price ?? 0;
+
+      if (reassignTeamId === selectedTeam.id) {
+        const { data: freshTeam, error: tErr } = await supabase
+          .from("teams")
+          .select("budget_remaining")
+          .eq("id", selectedTeam.id)
+          .single();
+
+        if (tErr || !freshTeam) {
+          toast.error(tErr?.message ?? "Could not load team");
+          return;
+        }
+
+        const nextBudget = freshTeam.budget_remaining + freshOldPrice - newPrice;
+        if (nextBudget < 0) {
+          toast.error("Insufficient remaining budget for updated price");
+          return;
+        }
+
+        const { error: uPlayerErr } = await supabase
+          .from("players")
+          .update({ sold_price: newPrice })
+          .eq("id", player.id);
+
+        if (uPlayerErr) {
+          toast.error(uPlayerErr.message);
+          return;
+        }
+
+        const { error: uTeamErr } = await supabase
+          .from("teams")
+          .update({ budget_remaining: nextBudget })
+          .eq("id", selectedTeam.id);
+
+        if (uTeamErr) {
+          await supabase
+            .from("players")
+            .update({ sold_price: freshOldPrice })
+            .eq("id", player.id);
+          toast.error(uTeamErr.message);
+          return;
+        }
+
+        toast.success(`Updated ${player.name}'s price to ${formatPrice(newPrice)}`);
+      } else {
+        const [{ data: freshSource, error: sErr }, { data: freshTarget, error: tErr }] =
+          await Promise.all([
+            supabase.from("teams").select("budget_remaining").eq("id", selectedTeam.id).single(),
+            supabase.from("teams").select("budget_remaining").eq("id", reassignTeamId).single(),
+          ]);
+
+        if (sErr || !freshSource || tErr || !freshTarget) {
+          toast.error(sErr?.message ?? tErr?.message ?? "Could not load team budgets");
+          return;
+        }
+
+        if (freshTarget.budget_remaining < newPrice) {
+          toast.error(
+            `${targetTeam.name} has insufficient remaining budget (${formatPrice(freshTarget.budget_remaining)})`
+          );
+          return;
+        }
+
+        const { error: uPlayerErr } = await supabase
+          .from("players")
+          .update({ sold_to: reassignTeamId, sold_price: newPrice })
+          .eq("id", player.id)
+          .eq("sold_to", selectedTeam.id);
+
+        if (uPlayerErr) {
+          toast.error(uPlayerErr.message);
+          return;
+        }
+
+        const { error: uSourceErr } = await supabase
+          .from("teams")
+          .update({ budget_remaining: freshSource.budget_remaining + freshOldPrice })
+          .eq("id", selectedTeam.id);
+
+        if (uSourceErr) {
+          await supabase
+            .from("players")
+            .update({ sold_to: selectedTeam.id, sold_price: freshOldPrice })
+            .eq("id", player.id);
+          toast.error(uSourceErr.message);
+          return;
+        }
+
+        const { error: uTargetErr } = await supabase
+          .from("teams")
+          .update({ budget_remaining: freshTarget.budget_remaining - newPrice })
+          .eq("id", reassignTeamId);
+
+        if (uTargetErr) {
+          await supabase
+            .from("teams")
+            .update({ budget_remaining: freshSource.budget_remaining })
+            .eq("id", selectedTeam.id);
+          await supabase
+            .from("players")
+            .update({ sold_to: selectedTeam.id, sold_price: freshOldPrice })
+            .eq("id", player.id);
+          toast.error(uTargetErr.message);
+          return;
+        }
+
+        toast.success(
+          `Moved ${player.name} to ${targetTeam.name} for ${formatPrice(newPrice)}`
+        );
+      }
+
+      setEditingRosterId(null);
+      onRefresh();
+    } finally {
+      setSavingReassign(false);
     }
   };
 
@@ -1275,7 +1647,7 @@ function TeamManagementTab({
           TEAM MANAGEMENT
         </h2>
         <p className="text-sm text-txt-secondary mb-4">
-          Inspect team squads, remaining budgets, and release players with a 70% refund.
+          Inspect squads, adjust remaining budgets, assign unsold players, correct mistakes, or release players with a 70% refund. Changes sync automatically to live screens.
         </p>
 
         <label className="block text-sm text-txt-secondary mb-2">
@@ -1326,7 +1698,7 @@ function TeamManagementTab({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
               <div className="p-4 rounded-lg bg-surface-secondary/60 border border-border">
                 <p className="text-xs uppercase tracking-wider text-txt-secondary">
                   Remaining Budget
@@ -1352,6 +1724,118 @@ function TeamManagementTab({
                 </p>
               </div>
             </div>
+
+            {/* Adjust Remaining Budget */}
+            <div className="border-t border-border pt-5">
+              <h4 className="font-display text-lg tracking-wider mb-1">
+                ADJUST REMAINING BUDGET
+              </h4>
+              <p className="text-xs text-txt-secondary mb-3">
+                Increase or decrease {selectedTeam.name}&apos;s remaining purse directly.
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex-1 min-w-[180px]">
+                  <label className="block text-xs text-txt-secondary mb-1">
+                    Adjustment Amount
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={budgetDelta || ""}
+                    onChange={(e) => setBudgetDelta(Number(e.target.value))}
+                    placeholder="Enter amount (e.g. 10000)"
+                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={isAnyActionBusy || !budgetDelta || budgetDelta <= 0}
+                  onClick={() => handleAdjustBudget(1)}
+                  className="px-4 py-2 text-sm bg-accent-green/15 text-accent-green border border-accent-green/40 rounded-lg hover:bg-accent-green/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  + Increase Budget
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    isAnyActionBusy ||
+                    !budgetDelta ||
+                    budgetDelta <= 0 ||
+                    selectedTeam.budget_remaining - Math.round(budgetDelta) < 0
+                  }
+                  onClick={() => handleAdjustBudget(-1)}
+                  className="px-4 py-2 text-sm bg-red-500/10 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  - Decrease Budget
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Add Unsold Player Manually */}
+          <section className="bg-surface-card border border-border rounded-xl p-6">
+            <h3 className="font-display text-xl tracking-wider mb-1">
+              ADD UNSOLD PLAYER TO TEAM
+            </h3>
+            <p className="text-sm text-txt-secondary mb-4">
+              Manually assign an unsold player to {selectedTeam.name} and deduct the assigned price from their remaining budget.
+            </p>
+
+            {unsoldAssignablePlayers.length === 0 ? (
+              <p className="text-sm text-txt-secondary">
+                No unsold players available to assign.
+              </p>
+            ) : (
+              <form onSubmit={handleAssignUnsoldPlayer} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-xs text-txt-secondary mb-1.5">
+                    Unsold Player
+                  </label>
+                  <select
+                    value={assignPlayerId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setAssignPlayerId(nextId);
+                      const chosen = unsoldAssignablePlayers.find((p) => p.id === nextId);
+                      setAssignPrice(chosen?.base_price ?? 0);
+                    }}
+                    className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                  >
+                    <option value="">Select an unsold player</option>
+                    {unsoldAssignablePlayers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.role}) — Base {formatPrice(p.base_price)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-txt-secondary mb-1.5">
+                    Assigned Price
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={assignPlayerId ? assignPrice : ""}
+                    onChange={(e) => setAssignPrice(Number(e.target.value))}
+                    placeholder="Price"
+                    disabled={!assignPlayerId}
+                    className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold disabled:opacity-50"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!assignPlayerId || isAnyActionBusy}
+                  className="px-4 py-2.5 bg-gold hover:bg-gold-dim text-surface-primary font-display tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {assigning ? "ASSIGNING..." : "ASSIGN PLAYER"}
+                </button>
+              </form>
+            )}
           </section>
 
           <section className="bg-surface-card border border-border rounded-xl p-6">
@@ -1369,49 +1853,106 @@ function TeamManagementTab({
                   const soldPrice = player.sold_price ?? 0;
                   const refundPreview = Math.round(soldPrice * 0.7);
                   const isReleasing = releasingPlayerId === player.id;
+                  const isEditing = editingRosterId === player.id;
 
                   return (
                     <div
                       key={player.id}
-                      className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
+                      className="border border-border rounded-lg p-3 space-y-3"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <PlayerPhoto
-                          src={player.photo_url}
-                          alt={player.name}
-                          className="w-10 h-10 rounded-lg border border-border shrink-0"
-                          iconSize={18}
-                        />
-                        <div className="min-w-0">
-                          <p className="font-medium text-txt-primary truncate">
-                            {player.name}
-                          </p>
-                          <p className="text-xs text-txt-secondary">
-                            {player.role}
-                            {player.country ? ` · ${player.country}` : ""}
-                          </p>
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <PlayerPhoto
+                            src={player.photo_url}
+                            alt={player.name}
+                            className="w-10 h-10 rounded-lg border border-border shrink-0"
+                            iconSize={18}
+                          />
+                          <div className="min-w-0">
+                            <p className="font-medium text-txt-primary truncate">
+                              {player.name}
+                            </p>
+                            <p className="text-xs text-txt-secondary">
+                              {player.role}
+                              {player.country ? ` · ${player.country}` : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0 flex-wrap">
+                          <div className="text-right">
+                            <p className="font-mono text-gold text-sm">
+                              {formatPrice(soldPrice)}
+                            </p>
+                            <p className="text-[11px] text-txt-secondary">
+                              70% refund: {formatPrice(refundPreview)}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isAnyActionBusy}
+                            onClick={() => startEditingAssignment(player)}
+                            className="px-3 py-1.5 text-sm border border-border text-txt-secondary hover:border-gold hover:text-gold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isEditing ? "Cancel" : "Correct / Reassign"}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isAnyActionBusy}
+                            onClick={() => handleReleasePlayer(player)}
+                            className="px-3 py-1.5 text-sm bg-red-500/10 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isReleasing ? "Releasing..." : "Remove"}
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4 shrink-0">
-                        <div className="text-right">
-                          <p className="font-mono text-gold text-sm">
-                            {formatPrice(soldPrice)}
-                          </p>
-                          <p className="text-[11px] text-txt-secondary">
-                            70% refund: {formatPrice(refundPreview)}
+                      {isEditing && (
+                        <div className="pt-3 border-t border-border/60 grid grid-cols-1 md:grid-cols-3 gap-3 items-end bg-surface-secondary/30 p-3 rounded-lg">
+                          <div>
+                            <label className="block text-xs text-txt-secondary mb-1">
+                              Assign to Team
+                            </label>
+                            <select
+                              value={reassignTeamId}
+                              onChange={(e) => setReassignTeamId(e.target.value)}
+                              className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                            >
+                              {teams.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name} ({formatPrice(t.budget_remaining)} left)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs text-txt-secondary mb-1">
+                              Corrected Sold Price
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={reassignPrice}
+                              onChange={(e) => setReassignPrice(Number(e.target.value))}
+                              className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isAnyActionBusy}
+                            onClick={() => handleSaveReassignment(player)}
+                            className="px-4 py-2 bg-gold hover:bg-gold-dim text-surface-primary font-display tracking-wider rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {savingReassign ? "SAVING..." : "SAVE CORRECTION"}
+                          </button>
+                          <p className="md:col-span-3 text-xs text-txt-secondary">
+                            Mistake correction refunds 100% ({formatPrice(soldPrice)}) back to {selectedTeam.name} and charges {formatPrice(Math.max(0, Math.round(Number.isFinite(reassignPrice) ? reassignPrice : 0)))} to the assigned team.
                           </p>
                         </div>
-
-                        <button
-                          type="button"
-                          disabled={releasingPlayerId !== null}
-                          onClick={() => handleReleasePlayer(player)}
-                          className="px-3 py-1.5 text-sm bg-red-500/10 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {isReleasing ? "Releasing..." : "Remove"}
-                        </button>
-                      </div>
+                      )}
                     </div>
                   );
                 })}

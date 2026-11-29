@@ -586,13 +586,18 @@ function TeamSidebarCard({
   const [squad, setSquad] = useState<Player[]>([]);
 
   useEffect(() => {
-    supabase
-      .from("players")
-      .select("*")
-      .eq("sold_to", team.id)
-      .then(({ data }) => {
-        if (data) setSquad(data);
-      });
+    const fetchSquad = () => {
+      supabase
+        .from("players")
+        .select("*")
+        .eq("sold_to", team.id)
+        .then(({ data }) => {
+          if (data) setSquad(data);
+        });
+    };
+    fetchSquad();
+    const interval = setInterval(fetchSquad, 2000);
+    return () => clearInterval(interval);
   }, [team.id, team.budget_remaining]);
 
   const maxBid = settings ? calculateMaxBid(team, squad.length, settings) : team.budget_remaining;
