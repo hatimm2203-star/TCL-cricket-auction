@@ -503,18 +503,27 @@ function PlayerForm({
                   </button>
                 </div>
               )}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    setPhotoFile(file);
-                    setPhotoPreview(URL.createObjectURL(file));
-                  }
-                }}
-                className="w-full text-sm text-txt-secondary"
-              />
+              <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface-secondary border border-gold/50 text-gold hover:bg-gold/10 rounded-lg text-sm font-medium cursor-pointer transition-colors">
+                <Upload size={16} />
+                <span>{photoFile ? "Change Selected Photo" : "Upload Player Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setPhotoFile(file);
+                      setPhotoPreview(URL.createObjectURL(file));
+                    }
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {photoFile && (
+                <p className="text-xs text-txt-secondary truncate">
+                  Selected: {photoFile.name}
+                </p>
+              )}
               <div>
                 <p className="text-xs text-txt-secondary mb-1">Or paste Photo URL (supports Google Drive links)</p>
                 <input
