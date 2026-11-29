@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
+import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
+import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import type { Player, Team } from "@/types";
-import { Gavel, Search, ArrowUpDown } from "lucide-react";
+import { Gavel, Search, ArrowUpDown, Monitor } from "lucide-react";
+import Link from "next/link";
 import clsx from "clsx";
 
 export default function SpectatorPage() {
@@ -41,54 +44,7 @@ export default function SpectatorPage() {
   }, [allPlayers]);
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
-  const [soldOutcome, setSoldOutcome] = useState<{
-    playerName: string;
-    teamName: string;
-    price: number;
-  } | null>(null);
-  const prevActivePlayerIdRef = useRef<string | null>(null);
-
-  // Only show the SOLD stamp when the previously active player actually transitioned to "sold"
-  useEffect(() => {
-    const currentId = auctionState?.current_player_id ?? null;
-    const prevId = prevActivePlayerIdRef.current;
-
-    if (currentId) {
-      prevActivePlayerIdRef.current = currentId;
-      setSoldOutcome(null);
-      return;
-    }
-
-    if (prevId && !currentId) {
-      prevActivePlayerIdRef.current = null;
-      let cancelled = false;
-
-      supabase
-        .from("players")
-        .select("name, status, sold_to, sold_price")
-        .eq("id", prevId)
-        .single()
-        .then(({ data }) => {
-          if (cancelled || !data || data.status !== "sold") return;
-          const winner = teams.find((t) => t.id === data.sold_to);
-          setSoldOutcome({
-            playerName: data.name,
-            teamName: winner?.name ?? "Winning Team",
-            price: data.sold_price ?? 0,
-          });
-        });
-
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [auctionState?.current_player_id, teams]);
-
-  useEffect(() => {
-    if (!soldOutcome) return;
-    const timer = setTimeout(() => setSoldOutcome(null), 4000);
-    return () => clearTimeout(timer);
-  }, [soldOutcome]);
+  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
 
   if (isLoading) {
     return (
@@ -100,11 +56,12 @@ export default function SpectatorPage() {
 
   return (
     <div className="min-h-screen relative z-10">
+      <AuctionOutcomeOverlay outcome={outcome} />
       {/* Header */}
       <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
         <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="font-display text-4xl text-gold tracking-wider">TCL ALIRAJPR</h1>
+            <h1 className="font-display text-4xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
             <span className={clsx(
               "px-3 py-1 rounded-full text-xs font-semibold",
               auctionState?.status === "live" ? "bg-accent-green/20 text-accent-green" :
@@ -120,7 +77,15 @@ export default function SpectatorPage() {
               </span>
             )}
           </div>
-          <a href="/" className="text-txt-secondary hover:text-txt-primary text-sm transition-colors">Home</a>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/display"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
+            >
+              <Monitor size={14} /> Projector 16:9
+            </Link>
+            <Link href="/" className="text-txt-secondary hover:text-txt-primary text-sm transition-colors">Home</Link>
+          </div>
         </div>
       </header>
 
@@ -248,33 +213,16 @@ export default function SpectatorPage() {
             </div>
           ) : (
             <div className="bg-surface-card border border-border rounded-2xl p-16 text-center">
-              {soldOutcome ? (
-                <div className="space-y-4">
-                  <div className="animate-stamp font-display text-7xl text-accent-green border-4 border-accent-green inline-block px-8 py-2 rotate-[-15deg]">
-                    SOLD
-                  </div>
-                  <p className="font-display text-3xl tracking-wider text-txt-primary pt-2">
-                    {soldOutcome.playerName}
-                  </p>
-                  <p className="text-lg text-txt-secondary">
-                    Sold to <span className="text-gold font-medium">{soldOutcome.teamName}</span> for{" "}
-                    <span className="font-mono text-gold">{formatPrice(soldOutcome.price)}</span>
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <Gavel size={64} className="mx-auto mb-4 text-txt-secondary opacity-20" />
-                  <p className="font-display text-3xl tracking-wider text-txt-secondary">
-                    {auctionState?.status === "setup"
-                      ? "AUCTION HASN'T STARTED"
-                      : auctionState?.status === "paused"
-                        ? "AUCTION PAUSED"
-                        : auctionState?.status === "completed"
-                          ? "AUCTION COMPLETE"
-                          : "WAITING FOR NEXT PLAYER"}
-                  </p>
-                </>
-              )}
+              <Gavel size={64} className="mx-auto mb-4 text-txt-secondary opacity-20" />
+              <p className="font-display text-3xl tracking-wider text-txt-secondary">
+                {auctionState?.status === "setup"
+                  ? "AUCTION HASN'T STARTED"
+                  : auctionState?.status === "paused"
+                    ? "AUCTION PAUSED"
+                    : auctionState?.status === "completed"
+                      ? "AUCTION COMPLETE"
+                      : "WAITING FOR NEXT PLAYER"}
+              </p>
             </div>
           )}
         </section>

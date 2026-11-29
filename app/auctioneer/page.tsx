@@ -5,23 +5,27 @@ import { useRouter } from "next/navigation";
 import { getSession, clearSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
+import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid } from "@/lib/budgetCalc";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
+import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import type { Player, Team } from "@/types";
 import {
   LogOut, SkipForward, Gavel, XCircle, Undo2, RotateCcw,
-  ChevronDown, ChevronUp, Users, List,
+  ChevronDown, ChevronUp, Users, List, Monitor,
 } from "lucide-react";
+import Link from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
 
 export default function AuctioneerPage() {
   const router = useRouter();
   const { auctionState, settings, currentPlayer, bids, teams, isLoading, refetch } = useAuctionState();
+  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
   const { isExpired } = useCountdown(auctionState?.timer_expires_at);
   const [lastSoldPlayer, setLastSoldPlayer] = useState<{ playerId: string; teamId: string; amount: number } | null>(null);
   const [showSoldStamp, setShowSoldStamp] = useState(false);
@@ -363,11 +367,12 @@ const handleNextPlayer = async () => {
 
   return (
     <div className="min-h-screen relative z-10">
+      <AuctionOutcomeOverlay outcome={outcome} />
       {/* Header */}
       <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
         <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPR</h1>
+            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
             <span className="text-txt-secondary text-sm">/ AUCTIONEER</span>
             <span className={clsx(
               "px-3 py-1 rounded-full text-xs font-semibold",
@@ -381,9 +386,18 @@ const handleNextPlayer = async () => {
               Round {auctionState?.current_round ?? 1}
             </span>
           </div>
-          <button onClick={() => { clearSession(); router.push("/"); }} className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm">
-            <LogOut size={16} /> Exit
-          </button>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/display"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
+            >
+              <Monitor size={14} /> Projector 16:9
+            </Link>
+            <button onClick={() => { clearSession(); router.push("/"); }} className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm">
+              <LogOut size={16} /> Exit
+            </button>
+          </div>
         </div>
       </header>
 

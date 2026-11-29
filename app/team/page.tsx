@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { getSession, clearSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
+import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid, getRemainingMandatorySlots } from "@/lib/budgetCalc";
 import { getBidIncrement, getMinNextBid } from "@/lib/bidIncrement";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
+import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import type { Player, Team, SessionData } from "@/types";
 import { LogOut, Plus, Minus, ChevronDown, ChevronUp, Trophy, AlertTriangle, List } from "lucide-react";
 import clsx from "clsx";
@@ -22,6 +24,7 @@ export default function TeamPage() {
   const [myTeam, setMyTeam] = useState<Team | null>(null);
   const [mySquad, setMySquad] = useState<Player[]>([]);
   const { auctionState, settings, currentPlayer, teams, isLoading } = useAuctionState();
+  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
   const { isExpired } = useCountdown(auctionState?.timer_expires_at);
 
   const [bidAmount, setBidAmount] = useState(0);
@@ -189,6 +192,7 @@ export default function TeamPage() {
 
   return (
     <div className="min-h-screen relative z-10">
+      <AuctionOutcomeOverlay outcome={outcome} />
       {/* Header */}
       <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
         <div className="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between">

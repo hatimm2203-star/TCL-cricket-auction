@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shield, Gavel, Users, Eye } from "lucide-react";
+import { Shield, Gavel, Users, Eye, Monitor } from "lucide-react";
 import clsx from "clsx";
 import { supabase } from "@/lib/supabase";
 import { setSession } from "@/lib/session";
@@ -173,6 +173,32 @@ export default function Home() {
             </div>
           </button>
         ))}
+      </div>
+
+      {/* PROJECTOR DISPLAY (16:9) */}
+      <div className="max-w-3xl w-full mt-5">
+        <button
+          onClick={() => router.push("/display")}
+          className="group relative overflow-hidden w-full flex items-center justify-between gap-4 p-5 sm:px-8 rounded-2xl border border-gold/40 bg-surface-card hover:border-gold hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        >
+          <div className="absolute top-0 left-0 w-full h-1 bg-gold scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors shrink-0">
+              <Monitor size={24} className="text-gold" />
+            </div>
+            <div>
+              <h2 className="font-display text-2xl tracking-wider text-txt-primary group-hover:text-gold transition-colors">
+                PROJECTOR DISPLAY (16:9)
+              </h2>
+              <p className="text-txt-secondary text-sm">
+                Landscape big-screen view with full player stats, live bids, team purses & squad counts
+              </p>
+            </div>
+          </div>
+          <span className="font-display text-sm tracking-wider px-3 py-1 rounded-full bg-gold/15 text-gold shrink-0">
+            OPEN
+          </span>
+        </button>
       </div>
 
       {/* ORGANIZER FOOTER */}
