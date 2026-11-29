@@ -655,10 +655,15 @@ if (logoFile) {
   onSaved();
   onClose();
 
-} catch (error: any) {
+} catch (error: unknown) {
   console.error("Team save error:", error);
-  toast.error(error.message || "Failed to save team");
 
+  const message =
+    error instanceof Error
+      ? error.message
+      : "Failed to save team";
+
+  toast.error(message);
 } finally {
   setSaving(false);
 }
