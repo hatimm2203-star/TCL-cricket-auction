@@ -874,8 +874,10 @@ function SettingsTab({
   const [timerDuration, setTimerDuration] = useState(settings?.timer_duration_seconds ?? 30);
   const [defaultBudget, setDefaultBudget] = useState(settings?.default_team_budget ?? 1000000);
   const [defaultBase, setDefaultBase] = useState(settings?.default_base_price ?? 100000);
+  const [currentAdminPass, setCurrentAdminPass] = useState("");
   const [adminPass, setAdminPass] = useState("");
   const [auctioneerPass, setAuctioneerPass] = useState("");
+  const [updatingPasscode, setUpdatingPasscode] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -962,10 +964,62 @@ function SettingsTab({
   onRefresh();
 };
 
+  const updateAdminPasscode = async () => {
+    if (!currentAdminPass.trim() || !adminPass.trim() || updatingPasscode) return;
+
+    setUpdatingPasscode("admin_passcode");
+    try {
+      const { data: existing, error: fetchError } = await supabase
+        .from("app_config")
+        .select("value")
+        .eq("key", "admin_passcode")
+        .single();
+
+      if (fetchError || !existing) {
+        toast.error(fetchError?.message ?? "Could not verify current admin passcode");
+        return;
+      }
+
+      if (existing.value !== currentAdminPass.trim()) {
+        toast.error("Current admin passcode is incorrect");
+        return;
+      }
+
+      const { error: updateError } = await supabase
+        .from("app_config")
+        .update({ value: adminPass.trim() })
+        .eq("key", "admin_passcode");
+
+      if (updateError) {
+        toast.error(updateError.message);
+        return;
+      }
+
+      setCurrentAdminPass("");
+      setAdminPass("");
+      toast.success("Admin passcode updated");
+    } finally {
+      setUpdatingPasscode(null);
+    }
+  };
+
   const updatePasscode = async (key: string, value: string) => {
-    if (!value.trim()) return;
-    await supabase.from("app_config").update({ value: value.trim() }).eq("key", key);
-    toast.success("Passcode updated");
+    if (!value.trim() || updatingPasscode) return;
+    setUpdatingPasscode(key);
+    try {
+      const { error } = await supabase
+        .from("app_config")
+        .update({ value: value.trim() })
+        .eq("key", key);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      if (key === "auctioneer_passcode") setAuctioneerPass("");
+      toast.success("Passcode updated");
+    } finally {
+      setUpdatingPasscode(null);
+    }
   };
 
   return (
@@ -1015,14 +1069,37 @@ function SettingsTab({
       {/* Passcode Management */}
       <section className="bg-surface-card border border-border rounded-xl p-6">
         <h3 className="font-display text-xl tracking-wider mb-6">PASSCODES</h3>
-        <div className="space-y-4">
-          <div className="flex gap-3 items-end">
-            <div className="flex-1">
-              <Field label="Admin Passcode">
-                <input value={adminPass} onChange={(e) => setAdminPass(e.target.value)} placeholder="New passcode" className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+        <div className="space-y-6">
+          <div className="space-y-3 pb-5 border-b border-border/60">
+            <p className="text-sm font-medium text-txt-primary">Admin Passcode</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Current (Old) Admin Passcode *">
+                <input
+                  type="password"
+                  value={currentAdminPass}
+                  onChange={(e) => setCurrentAdminPass(e.target.value)}
+                  placeholder="Enter old passcode"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </Field>
+              <Field label="New Admin Passcode *">
+                <input
+                  type="password"
+                  value={adminPass}
+                  onChange={(e) => setAdminPass(e.target.value)}
+                  placeholder="Enter new passcode"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
+                />
               </Field>
             </div>
-            <button onClick={() => { updatePasscode("admin_passcode", adminPass); setAdminPass(""); }} disabled={!adminPass.trim()} className="px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors disabled:opacity-50">Update</button>
+            <button
+              type="button"
+              onClick={updateAdminPasscode}
+              disabled={!currentAdminPass.trim() || !adminPass.trim() || updatingPasscode !== null}
+              className="px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {updatingPasscode === "admin_passcode" ? "Updating..." : "Update Admin Passcode"}
+            </button>
           </div>
           <div className="flex gap-3 items-end">
             <div className="flex-1">
@@ -1030,7 +1107,14 @@ function SettingsTab({
                 <input value={auctioneerPass} onChange={(e) => setAuctioneerPass(e.target.value)} placeholder="New passcode" className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
               </Field>
             </div>
-            <button onClick={() => { updatePasscode("auctioneer_passcode", auctioneerPass); setAuctioneerPass(""); }} disabled={!auctioneerPass.trim()} className="px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors disabled:opacity-50">Update</button>
+            <button
+              type="button"
+              onClick={() => updatePasscode("auctioneer_passcode", auctioneerPass)}
+              disabled={!auctioneerPass.trim() || updatingPasscode !== null}
+              className="px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {updatingPasscode === "auctioneer_passcode" ? "Updating..." : "Update"}
+            </button>
           </div>
         </div>
       </section>
