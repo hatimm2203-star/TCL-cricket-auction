@@ -137,6 +137,16 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             onRefresh={fetchTeams}
           />
         )}
+        {tab === "management" && (
+  <div className="bg-surface-card border border-border rounded-xl p-6">
+    <h2 className="font-display text-2xl text-gold tracking-wider">
+      TEAM MANAGEMENT
+    </h2>
+    <p className="text-txt-secondary mt-2">
+      Manage team players, refunds, and budgets.
+    </p>
+  </div>
+)}
         {tab === "settings" && (
           <SettingsTab
             settings={settings}
