@@ -23,6 +23,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("players");
   const [players, setPlayers] = useState<Player[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [managementTeamId, setManagementTeamId] = useState<string>("");
   const [settings, setSettings] = useState<AuctionSettings | null>(null);
   const [auctionState, setAuctionState] = useState<AuctionState | null>(null);
   const [locked, setLocked] = useState(false);
@@ -137,16 +138,102 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             onRefresh={fetchTeams}
           />
         )}
-        {tab === "management" && (
-  <div className="bg-surface-card border border-border rounded-xl p-6">
-    <h2 className="font-display text-2xl text-gold tracking-wider">
-      TEAM MANAGEMENT
-    </h2>
-    <p className="text-txt-secondary mt-2">
-      Manage team players, refunds, and budgets.
-    </p>
-  </div>
+        
+       {tab === "management" && (
+  <div className="space-y-6">
+    <div className="bg-surface-card border border-border rounded-xl p-6">
+      <h2 className="font-display text-2xl text-gold tracking-wider mb-4">
+        TEAM MANAGEMENT
+      </h2>
+
+      <p className="text-txt-secondary mb-4">
+        Manage team players, refunds, budgets, and auction queue.
+      </p>
+
+      <label className="block text-sm text-txt-secondary mb-2">
+        Select Team
+      </label>
+
+      <select
+        value={managementTeamId}
+        onChange={(e) => setManagementTeamId(e.target.value)}
+        className="w-full px-3 py-3 bg-surface-secondary border border-border rounded-lg text-txt-primary focus:outline-none focus:border-gold"
+      >
+        <option value="">Select a team</option>
+
+        {teams.map((team) => (
+          <option key={team.id} value={team.id}>
+            {team.name}
+          </option>
+        ))}
+      </select>
+    </div>
+
+
+{managementTeamId !== "" && (
+  <>
+    {teams.find((team) => team.id === managementTeamId) && (
+      <div className="bg-surface-card border border-border rounded-xl p-6">
+        <h3 className="font-display text-xl text-txt-primary">
+          {teams.find((team) => team.id === managementTeamId)?.name}
+        </h3>
+
+        <p className="text-sm text-txt-secondary mt-1">
+          {players.filter((player) => player.sold_to === managementTeamId).length} players in squad
+        </p>
+
+        <div className="mt-4">
+          <p className="text-sm text-txt-secondary">
+            Remaining Budget
+          </p>
+
+          <p className="font-display text-2xl text-gold">
+            ₹{(teams.find((team) => team.id === managementTeamId)?.budget_remaining ?? 0).toLocaleString("en-IN")}
+          </p>
+        </div>
+      </div>
+    )}
+
+    <div className="bg-surface-card border border-border rounded-xl p-6">
+      <h3 className="font-display text-xl tracking-wider mb-4">
+        TEAM ROSTER
+      </h3>
+
+      {players.filter((player) => player.sold_to === managementTeamId).length === 0 ? (
+        <p className="text-txt-secondary">
+          No players currently assigned to this team.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {players
+            .filter((player) => player.sold_to === managementTeamId)
+            .map((player) => (
+              <div
+                key={player.id}
+                className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
+              >
+                <div>
+                  <p className="font-medium text-txt-primary">
+                    {player.name}
+                  </p>
+
+                  <p className="text-xs text-txt-secondary">
+                    {player.role}
+                  </p>
+                </div>
+
+                <p className="font-mono text-gold">
+                  ₹{(player.sold_price ?? 0).toLocaleString("en-IN")}
+                </p>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  </>
 )}
+
+
         {tab === "settings" && (
           <SettingsTab
             settings={settings}
