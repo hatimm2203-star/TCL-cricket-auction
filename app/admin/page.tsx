@@ -975,6 +975,12 @@ function SettingsTab({
   const [highBidIncrement, setHighBidIncrement] = useState(
     settings?.high_bid_increment ?? 200
   );
+  const [bidIncrementThreshold2, setBidIncrementThreshold2] = useState(
+    settings?.bid_increment_threshold_2 ?? 2000
+  );
+  const [highBidIncrement2, setHighBidIncrement2] = useState(
+    settings?.high_bid_increment_2 ?? 500
+  );
   const [maxPlayers, setMaxPlayers] = useState(settings?.max_players_per_team ?? 25);
   const [minPlayers, setMinPlayers] = useState(settings?.min_players_per_team ?? 15);
   const [timerEnabled, setTimerEnabled] = useState(settings?.timer_enabled ?? true);
@@ -991,6 +997,8 @@ function SettingsTab({
       setBidIncrement(settings.bid_increment);
       setBidIncrementThreshold(settings.bid_increment_threshold ?? 1000);
       setHighBidIncrement(settings.high_bid_increment ?? 200);
+      setBidIncrementThreshold2(settings.bid_increment_threshold_2 ?? 2000);
+      setHighBidIncrement2(settings.high_bid_increment_2 ?? 500);
       setMaxPlayers(settings.max_players_per_team);
       setMinPlayers(settings.min_players_per_team);
       setTimerEnabled(settings.timer_enabled);
@@ -1005,18 +1013,28 @@ function SettingsTab({
       toast.error("Min players must be ≤ max players");
       return;
     }
-    if (bidIncrement < 1 || highBidIncrement < 1) {
+    if (bidIncrement < 1 || highBidIncrement < 1 || highBidIncrement2 < 1) {
       toast.error("Bid increments must be at least ₹1");
       return;
     }
-    if (bidIncrementThreshold < 0) {
-      toast.error("Threshold cannot be negative");
+    if (bidIncrementThreshold < 0 || bidIncrementThreshold2 < 0) {
+      toast.error("Thresholds cannot be negative");
+      return;
+    }
+    if (
+      bidIncrementThreshold > 0 &&
+      bidIncrementThreshold2 > 0 &&
+      bidIncrementThreshold2 <= bidIncrementThreshold
+    ) {
+      toast.error("Tier 3 threshold must be higher than Tier 2 threshold");
       return;
     }
     const { error } = await supabase.from("auction_settings").update({
       bid_increment: bidIncrement,
       bid_increment_threshold: bidIncrementThreshold,
       high_bid_increment: highBidIncrement,
+      bid_increment_threshold_2: bidIncrementThreshold2,
+      high_bid_increment_2: highBidIncrement2,
       max_players_per_team: maxPlayers,
       min_players_per_team: minPlayers,
       timer_enabled: timerEnabled,
@@ -1153,17 +1171,23 @@ function SettingsTab({
       <section className="bg-surface-card border border-border rounded-xl p-6">
         <h3 className="font-display text-xl tracking-wider mb-6">AUCTION PARAMETERS</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <Field label={`Bid Increment (Up to Threshold: ${formatPrice(bidIncrement)})`}>
+          <Field label={`Bid Increment (Up to Tier 2: ${formatPrice(bidIncrement)})`}>
             <input type="number" value={bidIncrement} onChange={(e) => setBidIncrement(Number(e.target.value))} min={1} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
-          </Field>
-          <Field label={`Higher Increment Threshold (${bidIncrementThreshold > 0 ? formatPrice(bidIncrementThreshold) : "Disabled"})`}>
-            <input type="number" value={bidIncrementThreshold} onChange={(e) => setBidIncrementThreshold(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
-          </Field>
-          <Field label={`Bid Increment (At/Above Threshold: ${formatPrice(highBidIncrement)})`}>
-            <input type="number" value={highBidIncrement} onChange={(e) => setHighBidIncrement(Number(e.target.value))} min={1} step={1} disabled={bidIncrementThreshold <= 0} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold disabled:opacity-50" />
           </Field>
           <Field label={`Default Base Price (${formatPrice(defaultBase)})`}>
             <input type="number" value={defaultBase} onChange={(e) => setDefaultBase(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+          </Field>
+          <Field label={`Tier 2 Threshold (${bidIncrementThreshold > 0 ? formatPrice(bidIncrementThreshold) : "Disabled"})`}>
+            <input type="number" value={bidIncrementThreshold} onChange={(e) => setBidIncrementThreshold(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+          </Field>
+          <Field label={`Tier 2 Increment (After ${formatPrice(bidIncrementThreshold)}: ${formatPrice(highBidIncrement)})`}>
+            <input type="number" value={highBidIncrement} onChange={(e) => setHighBidIncrement(Number(e.target.value))} min={1} step={1} disabled={bidIncrementThreshold <= 0} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold disabled:opacity-50" />
+          </Field>
+          <Field label={`Tier 3 Threshold (${bidIncrementThreshold2 > 0 ? formatPrice(bidIncrementThreshold2) : "Disabled"})`}>
+            <input type="number" value={bidIncrementThreshold2} onChange={(e) => setBidIncrementThreshold2(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+          </Field>
+          <Field label={`Tier 3 Increment (After ${formatPrice(bidIncrementThreshold2)}: ${formatPrice(highBidIncrement2)})`}>
+            <input type="number" value={highBidIncrement2} onChange={(e) => setHighBidIncrement2(Number(e.target.value))} min={1} step={1} disabled={bidIncrementThreshold2 <= 0} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold disabled:opacity-50" />
           </Field>
           <Field label="Max Players Per Team">
             <input type="number" value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))} min={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
@@ -1175,18 +1199,23 @@ function SettingsTab({
             <input type="number" value={defaultBudget} onChange={(e) => setDefaultBudget(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
           </Field>
           <div className="sm:col-span-2 rounded-lg bg-surface-secondary/60 border border-border px-4 py-3 text-xs text-txt-secondary">
-            {bidIncrementThreshold > 0 ? (
-              <span>
-                Active increment rule: <span className="text-gold font-mono">+{formatPrice(bidIncrement)}</span> up to{" "}
-                <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold)}</span>, then{" "}
-                <span className="text-gold font-mono">+{formatPrice(highBidIncrement)}</span> after{" "}
-                <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold)}</span>. (Set threshold to 0 for flat increment.)
-              </span>
-            ) : (
-              <span>
-                Active increment rule: Flat <span className="text-gold font-mono">+{formatPrice(bidIncrement)}</span> at all bid levels.
-              </span>
-            )}
+            <span>
+              Active increment rule:{" "}
+              <span className="text-gold font-mono">+{formatPrice(bidIncrement)}</span>
+              {bidIncrementThreshold > 0 && (
+                <>
+                  {" "}up to <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold)}</span>, then{" "}
+                  <span className="text-gold font-mono">+{formatPrice(highBidIncrement)}</span>
+                </>
+              )}
+              {bidIncrementThreshold2 > 0 && (
+                <>
+                  {" "}up to <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold2)}</span>, then{" "}
+                  <span className="text-gold font-mono">+{formatPrice(highBidIncrement2)}</span>
+                </>
+              )}
+              . (Set a threshold to 0 to disable that tier.)
+            </span>
           </div>
           <div className="sm:col-span-2 space-y-4">
             <div className="flex items-center gap-3">

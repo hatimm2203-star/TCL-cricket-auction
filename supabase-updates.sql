@@ -1,9 +1,12 @@
 -- ============================================================
--- Tiered bid increment settings (default: +100 up to 1000, +200 after 1000)
+-- Tiered bid increment settings:
+--   default: +100 up to 1000, +200 from 1000..2000, +500 after 2000
 -- ============================================================
 alter table public.auction_settings
   add column if not exists bid_increment_threshold integer not null default 1000,
-  add column if not exists high_bid_increment integer not null default 200;
+  add column if not exists high_bid_increment integer not null default 200,
+  add column if not exists bid_increment_threshold_2 integer not null default 2000,
+  add column if not exists high_bid_increment_2 integer not null default 500;
 
 -- ============================================================
 -- Non-destructive RPC for Team Management player release (70% refund)
