@@ -212,27 +212,63 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
                 key={player.id}
                 className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
               >
-                <div>
-                  <p className="font-medium text-txt-primary">
-                    {player.name}
-                  </p>
+              <div
+  key={player.id}
+  className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
+>
+  <div>
+    <p className="font-medium text-txt-primary">
+      {player.name}
+    </p>
 
-                  <p className="text-xs text-txt-secondary">
-                    {player.role}
-                  </p>
-                </div>
-
-                <p className="font-mono text-gold">
-                  ₹{(player.sold_price ?? 0).toLocaleString("en-IN")}
-                </p>
-              </div>
-            ))}
-        </div>
-      )}
-    </div>
-  </>
-)}
+    <p className="text-xs text-txt-secondary">
+      {player.role}
+    </p>
   </div>
+
+  <div className="flex items-center gap-3">
+    <p className="font-mono text-gold">
+      ₹{(player.sold_price ?? 0).toLocaleString("en-IN")}
+    </p>
+
+    <button
+      type="button"
+      onClick={async () => {
+        if (!window.confirm(
+          `Remove ${player.name} from this team? You will receive a 70% refund.`
+        )) return;
+
+        const { data, error } = await supabase.rpc(
+          "release_player_from_team",
+          {
+            p_player_id: player.id,
+            p_team_id: managementTeamId,
+          }
+        );
+
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+
+        if (data?.error) {
+          toast.error(data.error);
+          return;
+        }
+
+        toast.success(
+          `${player.name} removed. Refund: ₹${data.refund.toLocaleString("en-IN")}`
+        );
+
+        fetchPlayers();
+        fetchTeams();
+      }}
+      className="px-3 py-2 text-xs font-semibold rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors"
+    >
+      REMOVE
+    </button>
+  </div>
+</div>
 )}
 
         {tab === "settings" && (
