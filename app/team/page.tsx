@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSession, clearSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -31,6 +31,9 @@ export default function TeamPage() {
   const [bidding, setBidding] = useState(false);
   const [wasHighest, setWasHighest] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
+  const [bidLockUntil, setBidLockUntil] = useState<number>(0);
+  const [bidLockSeconds, setBidLockSeconds] = useState<number>(0);
+  const lastBidSignatureRef = useRef<string>("");
 
   useEffect(() => {
     const s = getSession();
@@ -123,10 +126,55 @@ export default function TeamPage() {
     }
   }, [auctionState?.current_highest_team_id, session?.teamId, wasHighest]);
 
-  // Reset wasHighest on new player
+  // Reset wasHighest & bid lock on new player or cleared bid
   useEffect(() => {
     setWasHighest(false);
-  }, [currentPlayer?.id]);
+    if (!auctionState?.current_player_id || !auctionState?.current_highest_team_id) {
+      lastBidSignatureRef.current = "";
+      setBidLockUntil(0);
+      setBidLockSeconds(0);
+    }
+  }, [auctionState?.current_player_id, auctionState?.current_highest_team_id]);
+
+  // Lock every team's bid button for 2 seconds after every placed bid
+  useEffect(() => {
+    if (!auctionState?.current_player_id || !auctionState?.current_highest_team_id) return;
+    const signature = `${auctionState.current_player_id}:${auctionState.current_highest_bid}:${auctionState.current_highest_team_id}`;
+    if (lastBidSignatureRef.current !== signature) {
+      lastBidSignatureRef.current = signature;
+      setBidLockUntil(Date.now() + 2000);
+    }
+  }, [
+    auctionState?.current_player_id,
+    auctionState?.current_highest_bid,
+    auctionState?.current_highest_team_id,
+  ]);
+
+  useEffect(() => {
+    if (bidLockUntil <= Date.now()) {
+      setBidLockSeconds(0);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const remainingMs = bidLockUntil - Date.now();
+      if (remainingMs <= 0) {
+        setBidLockSeconds(0);
+        return false;
+      }
+      setBidLockSeconds(Math.ceil(remainingMs / 1000));
+      return true;
+    };
+
+    updateRemaining();
+    const timer = setInterval(() => {
+      if (!updateRemaining()) {
+        clearInterval(timer);
+      }
+    }, 150);
+
+    return () => clearInterval(timer);
+  }, [bidLockUntil]);
 
   const isMyBidHighest = auctionState?.current_highest_team_id === session?.teamId;
   const isLive = auctionState?.status === "live";
@@ -138,6 +186,7 @@ export default function TeamPage() {
     if (!isLive) return "Auction is not live";
     if (!hasPlayerOnBlock) return "No player on the block";
     if (isExpired) return "Timer has expired";
+    if (bidLockSeconds > 0) return `Bid locked (${bidLockSeconds}s)`;
     if (isMyBidHighest) return "You're already the highest bidder";
     if (squadFull) return `Squad full (${mySquad.length}/${settings?.max_players_per_team})`;
     if (cantAfford) return `Cannot afford — need to reserve ${formatPrice(remainingMandatorySlots * (settings?.default_base_price ?? 0))} for ${remainingMandatorySlots} slots`;
@@ -164,6 +213,7 @@ export default function TeamPage() {
     } else if (data?.error) {
       toast.error(data.error);
     } else {
+      setBidLockUntil(Date.now() + 2000);
       toast.success(`Bid of ${formatPrice(bidAmount)} placed!`);
     }
 

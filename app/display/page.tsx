@@ -7,7 +7,7 @@ import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
 import CountdownTimer from "@/components/CountdownTimer";
-import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
+import { PlayerPhoto, TeamLogo, TeamCardWatermark } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import type { Player } from "@/types";
 import { Gavel, Maximize2, Minimize2, Users } from "lucide-react";
@@ -168,12 +168,13 @@ export default function ProjectorDisplayPage() {
 
                 {/* Player Header + Base Price + Timer */}
                 <div className="flex items-start justify-between gap-5 flex-wrap xl:flex-nowrap mb-5">
-                  <div className="flex items-start gap-5 min-w-0 flex-1">
+                  <div className="flex items-start gap-6 min-w-0 flex-1">
                     <PlayerPhoto
                       src={currentPlayer.photo_url}
                       alt={currentPlayer.name}
                       fallbackText="PLAYER PHOTO"
-                      className="w-32 h-36 xl:w-40 xl:h-44 rounded-xl border border-border shrink-0"
+                      className="w-44 h-52 xl:w-56 xl:h-64 rounded-2xl border-2 border-gold/40 shadow-lg shrink-0"
+                      iconSize={48}
                     />
                     <div className="min-w-0 flex-1">
                       <h2 className="font-display text-4xl xl:text-6xl tracking-wider text-txt-primary leading-none mb-2 truncate">
@@ -361,24 +362,20 @@ export default function ProjectorDisplayPage() {
                 <div
                   key={team.id}
                   className={clsx(
-                    "bg-surface-card border rounded-xl p-3.5 flex flex-col justify-between transition-all",
+                    "relative overflow-hidden bg-surface-card border rounded-xl p-3.5 flex flex-col justify-between transition-all",
                     isLeading ? "border-gold animate-gold-glow" : "border-border"
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <TeamCardWatermark src={team.logo_url} name={team.name} />
+
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className="w-1.5 h-8 rounded-full shrink-0"
                         style={{ backgroundColor: team.primary_color }}
                       />
-                      <TeamLogo
-                        src={team.logo_url}
-                        name={team.name}
-                        color={team.primary_color}
-                        size="sm"
-                      />
                       <div className="min-w-0">
-                        <h3 className="font-medium text-sm text-txt-primary truncate leading-tight">
+                        <h3 className="font-medium text-base text-txt-primary truncate leading-tight drop-shadow-sm">
                           {team.name}
                         </h3>
                         {team.captain_name && (
@@ -396,7 +393,7 @@ export default function ProjectorDisplayPage() {
                     )}
                   </div>
 
-                  <div className="mt-2 space-y-1.5">
+                  <div className="relative z-10 mt-2 space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <div>
                         <p className="text-[10px] uppercase tracking-wider text-txt-secondary">
@@ -421,7 +418,7 @@ export default function ProjectorDisplayPage() {
                       </div>
                     </div>
 
-                    <div className="h-1.5 bg-surface-secondary rounded-full overflow-hidden">
+                    <div className="h-1.5 bg-surface-secondary/90 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{

@@ -55,7 +55,7 @@ export function PlayerPhoto({
         alt={alt}
         fill
         unoptimized
-        sizes="160px"
+        sizes="256px"
         className="object-cover"
         onError={() => setFailed(true)}
       />
@@ -134,6 +134,55 @@ export function TeamLogo({
         sizes="48px"
         className="object-contain p-0.5"
         onError={() => setFailed(true)}
+      />
+    </div>
+  );
+}
+
+/**
+ * Full-tile watermark team logo at 50% opacity, fading down to ~20% around text.
+ */
+export function TeamCardWatermark({
+  src,
+  name,
+}: {
+  src?: string | null;
+  name: string;
+}) {
+  const normalized = normalizeImageUrl(src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [normalized]);
+
+  if (!normalized || failed) return null;
+
+  return (
+    <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+      <Image
+        src={normalized}
+        alt={`${name} background`}
+        fill
+        unoptimized
+        sizes="320px"
+        className="object-cover object-center opacity-50"
+        onError={() => setFailed(true)}
+      />
+      {/* Fade logo from 50% in open areas down to ~20% behind text */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(105deg, rgba(20, 29, 49, 0.68) 0%, rgba(20, 29, 49, 0.56) 45%, rgba(20, 29, 49, 0.08) 100%)",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(0deg, rgba(20, 29, 49, 0.60) 0%, rgba(20, 29, 49, 0.15) 55%, rgba(20, 29, 49, 0.35) 100%)",
+        }}
       />
     </div>
   );

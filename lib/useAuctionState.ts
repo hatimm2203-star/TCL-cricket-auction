@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabase";
 import type { AuctionState, AuctionSettings, Player, Bid, Team } from "@/types";
 
-const POLL_INTERVAL_MS = 2000;
+const POLL_INTERVAL_MS = 1000;
 
 interface UseAuctionStateReturn {
   auctionState: AuctionState | null;
