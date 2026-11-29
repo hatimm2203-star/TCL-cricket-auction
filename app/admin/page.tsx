@@ -317,7 +317,17 @@ function PlayersTab({
             {filtered.map((player, i) => (
               <tr key={player.id} className="border-b border-border/50 hover:bg-surface-secondary/50">
                 <td className="py-3 pr-4 text-txt-secondary">{player.queue_order ?? i + 1}</td>
-                <td className="py-3 pr-4 font-medium">{player.name}</td>
+                <td className="py-3 pr-4">
+                  <div className="flex items-center gap-2.5">
+                    <PlayerPhoto
+                      src={player.photo_url}
+                      alt={player.name}
+                      className="w-8 h-8 rounded-md border border-border shrink-0"
+                      iconSize={16}
+                    />
+                    <span className="font-medium">{player.name}</span>
+                  </div>
+                </td>
                 <td className="py-3 pr-4 text-txt-secondary">{player.role}</td>
                 <td className="py-3 pr-4 font-mono text-gold">{formatPrice(player.base_price)}</td>
                 <td className="py-3 pr-4"><StatusBadge status={player.status} /></td>
@@ -367,6 +377,8 @@ function PlayerForm({
   const [role, setRole] = useState(player?.role ?? "Batsman");
   const [basePrice, setBasePrice] = useState(player?.base_price ?? defaultBasePrice);
   const [photoUrl, setPhotoUrl] = useState(player?.photo_url ?? "");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState(player?.photo_url ?? "");
   const [country, setCountry] = useState(player?.country ?? "");
   const [battingStyle, setBattingStyle] = useState(player?.batting_style ?? "");
   const [bowlingStyle, setBowlingStyle] = useState(player?.bowling_style ?? "");
@@ -385,29 +397,63 @@ function PlayerForm({
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
-  
+
+    let finalPhotoUrl = photoUrl.trim();
+
+    if (photoFile) {
+      const fileExt = photoFile.name.split(".").pop() || "png";
+      const filePath = `${player?.id ?? crypto.randomUUID()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("tcl player photos")
+        .upload(filePath, photoFile, { upsert: true });
+
+      if (uploadError) {
+        toast.error(`Photo upload failed: ${uploadError.message}`);
+        setSaving(false);
+        return;
+      }
+
+      const { data } = supabase.storage
+        .from("tcl player photos")
+        .getPublicUrl(filePath);
+
+      finalPhotoUrl = `${data.publicUrl}?v=${Date.now()}`;
+    }
+
     const payload = {
       name: name.trim(),
       role,
       base_price: basePrice,
-      photo_url: photoUrl || null,
+      photo_url: finalPhotoUrl || null,
       country: country || null,
       batting_style: battingStyle || null,
-       bowling_style: bowlingStyle || null,
+      bowling_style: bowlingStyle || null,
       stats: Object.fromEntries(
         Object.entries(stats).filter(([, value]) => value.trim() !== "")
       ),
     };
 
-    if (player) {
-      await supabase.from("players").update(payload).eq("id", player.id);
-      toast.success("Player updated");
-    } else {
-      await supabase.from("players").insert(payload);
-      toast.success("Player added");
+    try {
+      if (player) {
+        const { error } = await supabase.from("players").update(payload).eq("id", player.id);
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+        toast.success("Player updated");
+      } else {
+        const { error } = await supabase.from("players").insert(payload);
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+        toast.success("Player added");
+      }
+      onSaved();
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    onSaved();
   };
 
   return (
@@ -434,8 +480,56 @@ function PlayerForm({
           <Field label="Base Price">
             <input type="number" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} min={0} step={1} className="form-input font-mono" />
           </Field>
-          <Field label="Photo URL">
-            <input value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://..." className="form-input" />
+          <Field label="Player Photo">
+            <div className="space-y-3">
+              {photoPreview && (
+                <div className="flex items-center gap-3">
+                  <PlayerPhoto
+                    src={photoPreview}
+                    alt={name || "Player preview"}
+                    className="w-20 h-20 rounded-lg border border-border shrink-0"
+                    iconSize={28}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoFile(null);
+                      setPhotoUrl("");
+                      setPhotoPreview("");
+                    }}
+                    className="px-3 py-1.5 text-xs border border-border rounded-lg text-txt-secondary hover:text-accent-red hover:border-accent-red transition-colors"
+                  >
+                    Clear Photo
+                  </button>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setPhotoFile(file);
+                    setPhotoPreview(URL.createObjectURL(file));
+                  }
+                }}
+                className="w-full text-sm text-txt-secondary"
+              />
+              <div>
+                <p className="text-xs text-txt-secondary mb-1">Or paste Photo URL (supports Google Drive links)</p>
+                <input
+                  value={photoUrl}
+                  onChange={(e) => {
+                    const nextUrl = e.target.value;
+                    setPhotoFile(null);
+                    setPhotoUrl(nextUrl);
+                    setPhotoPreview(nextUrl);
+                  }}
+                  placeholder="https://..."
+                  className="form-input"
+                />
+              </div>
+            </div>
           </Field>
           <Field label="Country">
             <input value={country} onChange={(e) => setCountry(e.target.value)} className="form-input" />
@@ -626,7 +720,7 @@ if (logoFile) {
     .from("team logo")
     .getPublicUrl(filePath);
 
-  finalLogoUrl = data.publicUrl;
+  finalLogoUrl = `${data.publicUrl}?v=${Date.now()}`;
 }
 
     const payload = {
