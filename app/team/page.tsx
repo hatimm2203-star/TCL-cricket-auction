@@ -8,6 +8,7 @@ import { useAuctionState } from "@/lib/useAuctionState";
 import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid, getRemainingMandatorySlots } from "@/lib/budgetCalc";
+import { getBidIncrement, getMinNextBid } from "@/lib/bidIncrement";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import type { Player, Team, SessionData } from "@/types";
@@ -85,13 +86,19 @@ export default function TeamPage() {
     return getRemainingMandatorySlots(mySquad.length, settings);
   }, [mySquad.length, settings]);
 
-  // Min next bid: base price if no bids yet, otherwise highest + increment
+  // Active bid increment & min next bid (supports tiered increment after threshold)
+  const activeIncrement = useMemo(() => {
+    const base = auctionState?.current_highest_bid ?? 0;
+    return getBidIncrement(base, settings);
+  }, [auctionState?.current_highest_bid, settings]);
+
   const minNextBid = useMemo(() => {
     if (!auctionState || !settings) return 0;
-    if (!auctionState.current_highest_team_id) {
-      return auctionState.current_highest_bid;
-    }
-    return auctionState.current_highest_bid + settings.bid_increment;
+    return getMinNextBid(
+      auctionState.current_highest_bid,
+      Boolean(auctionState.current_highest_team_id),
+      settings
+    );
   }, [auctionState, settings]);
 
   // Set default bid amount when player/bid changes
@@ -161,8 +168,12 @@ export default function TeamPage() {
   };
 
   const adjustBid = (direction: 1 | -1) => {
-    const increment = settings?.bid_increment ?? 10000;
-    const newAmount = bidAmount + direction * increment;
+    const step = getBidIncrement(bidAmount, settings);
+    const newAmount = bidAmount + direction * step;
+    if (direction === -1 && newAmount < minNextBid && bidAmount > minNextBid) {
+      setBidAmount(minNextBid);
+      return;
+    }
     if (newAmount >= minNextBid && newAmount <= maxBid) {
       setBidAmount(newAmount);
     }
@@ -283,17 +294,17 @@ export default function TeamPage() {
                   onChange={(e) => setBidAmount(Number(e.target.value))}
                   min={minNextBid}
                   max={maxBid}
-                  step={settings?.bid_increment ?? 10000}
+                  step={activeIncrement}
                   className="w-full px-4 py-4 bg-surface-secondary border border-border rounded-xl text-center font-mono text-2xl text-gold focus:outline-none focus:border-gold"
                 />
                 <p className="text-center text-xs text-txt-secondary mt-1">
-                  {formatPrice(bidAmount)}
+                  {formatPrice(bidAmount)} · Step +{formatPrice(activeIncrement)}
                 </p>
               </div>
 
               <button
                 onClick={() => adjustBid(1)}
-                disabled={bidAmount + (settings?.bid_increment ?? 10000) > maxBid}
+                disabled={bidAmount + getBidIncrement(bidAmount, settings) > maxBid}
                 className="p-3 bg-surface-secondary border border-border rounded-xl hover:border-txt-secondary transition-colors disabled:opacity-30"
               >
                 <Plus size={20} />

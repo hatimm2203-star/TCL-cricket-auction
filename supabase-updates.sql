@@ -1,4 +1,11 @@
 -- ============================================================
+-- Tiered bid increment settings (default: +100 up to 1000, +200 after 1000)
+-- ============================================================
+alter table public.auction_settings
+  add column if not exists bid_increment_threshold integer not null default 1000,
+  add column if not exists high_bid_increment integer not null default 200;
+
+-- ============================================================
 -- Non-destructive RPC for Team Management player release (70% refund)
 -- Safe to run in Supabase SQL Editor; does NOT drop or clear tables.
 -- ============================================================

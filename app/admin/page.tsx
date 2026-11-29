@@ -11,6 +11,7 @@ import type { Player, Team, AuctionSettings, AuctionState } from "@/types";
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
+  ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -867,13 +868,19 @@ function SettingsTab({
   teams: Team[];
   onRefresh: () => void;
 }) {
-  const [bidIncrement, setBidIncrement] = useState(settings?.bid_increment ?? 10000);
+  const [bidIncrement, setBidIncrement] = useState(settings?.bid_increment ?? 100);
+  const [bidIncrementThreshold, setBidIncrementThreshold] = useState(
+    settings?.bid_increment_threshold ?? 1000
+  );
+  const [highBidIncrement, setHighBidIncrement] = useState(
+    settings?.high_bid_increment ?? 200
+  );
   const [maxPlayers, setMaxPlayers] = useState(settings?.max_players_per_team ?? 25);
   const [minPlayers, setMinPlayers] = useState(settings?.min_players_per_team ?? 15);
   const [timerEnabled, setTimerEnabled] = useState(settings?.timer_enabled ?? true);
   const [timerDuration, setTimerDuration] = useState(settings?.timer_duration_seconds ?? 30);
   const [defaultBudget, setDefaultBudget] = useState(settings?.default_team_budget ?? 1000000);
-  const [defaultBase, setDefaultBase] = useState(settings?.default_base_price ?? 100000);
+  const [defaultBase, setDefaultBase] = useState(settings?.default_base_price ?? 100);
   const [currentAdminPass, setCurrentAdminPass] = useState("");
   const [adminPass, setAdminPass] = useState("");
   const [auctioneerPass, setAuctioneerPass] = useState("");
@@ -882,6 +889,8 @@ function SettingsTab({
   useEffect(() => {
     if (settings) {
       setBidIncrement(settings.bid_increment);
+      setBidIncrementThreshold(settings.bid_increment_threshold ?? 1000);
+      setHighBidIncrement(settings.high_bid_increment ?? 200);
       setMaxPlayers(settings.max_players_per_team);
       setMinPlayers(settings.min_players_per_team);
       setTimerEnabled(settings.timer_enabled);
@@ -896,8 +905,18 @@ function SettingsTab({
       toast.error("Min players must be ≤ max players");
       return;
     }
-    await supabase.from("auction_settings").update({
+    if (bidIncrement < 1 || highBidIncrement < 1) {
+      toast.error("Bid increments must be at least ₹1");
+      return;
+    }
+    if (bidIncrementThreshold < 0) {
+      toast.error("Threshold cannot be negative");
+      return;
+    }
+    const { error } = await supabase.from("auction_settings").update({
       bid_increment: bidIncrement,
+      bid_increment_threshold: bidIncrementThreshold,
+      high_bid_increment: highBidIncrement,
       max_players_per_team: maxPlayers,
       min_players_per_team: minPlayers,
       timer_enabled: timerEnabled,
@@ -905,6 +924,10 @@ function SettingsTab({
       default_team_budget: defaultBudget,
       default_base_price: defaultBase,
     }).eq("id", 1);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success("Settings saved");
     onRefresh();
   };
@@ -1027,9 +1050,18 @@ function SettingsTab({
       {/* Auction Parameters */}
       <section className="bg-surface-card border border-border rounded-xl p-6">
         <h3 className="font-display text-xl tracking-wider mb-6">AUCTION PARAMETERS</h3>
-        <div className="grid grid-cols-2 gap-5">
-          <Field label={`Bid Increment (${formatPrice(bidIncrement)})`}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <Field label={`Bid Increment (Up to Threshold: ${formatPrice(bidIncrement)})`}>
             <input type="number" value={bidIncrement} onChange={(e) => setBidIncrement(Number(e.target.value))} min={1} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+          </Field>
+          <Field label={`Higher Increment Threshold (${bidIncrementThreshold > 0 ? formatPrice(bidIncrementThreshold) : "Disabled"})`}>
+            <input type="number" value={bidIncrementThreshold} onChange={(e) => setBidIncrementThreshold(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
+          </Field>
+          <Field label={`Bid Increment (At/Above Threshold: ${formatPrice(highBidIncrement)})`}>
+            <input type="number" value={highBidIncrement} onChange={(e) => setHighBidIncrement(Number(e.target.value))} min={1} step={1} disabled={bidIncrementThreshold <= 0} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold disabled:opacity-50" />
+          </Field>
+          <Field label={`Default Base Price (${formatPrice(defaultBase)})`}>
+            <input type="number" value={defaultBase} onChange={(e) => setDefaultBase(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
           </Field>
           <Field label="Max Players Per Team">
             <input type="number" value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))} min={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
@@ -1040,10 +1072,21 @@ function SettingsTab({
           <Field label={`Default Team Budget (${formatPrice(defaultBudget)})`}>
             <input type="number" value={defaultBudget} onChange={(e) => setDefaultBudget(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
           </Field>
-          <Field label={`Default Base Price (${formatPrice(defaultBase)})`}>
-            <input type="number" value={defaultBase} onChange={(e) => setDefaultBase(Number(e.target.value))} min={0} step={1} className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm font-mono text-txt-primary focus:outline-none focus:border-gold" />
-          </Field>
-          <div className="col-span-2 space-y-4">
+          <div className="sm:col-span-2 rounded-lg bg-surface-secondary/60 border border-border px-4 py-3 text-xs text-txt-secondary">
+            {bidIncrementThreshold > 0 ? (
+              <span>
+                Active increment rule: <span className="text-gold font-mono">+{formatPrice(bidIncrement)}</span> up to{" "}
+                <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold)}</span>, then{" "}
+                <span className="text-gold font-mono">+{formatPrice(highBidIncrement)}</span> after{" "}
+                <span className="text-txt-primary font-mono">{formatPrice(bidIncrementThreshold)}</span>. (Set threshold to 0 for flat increment.)
+              </span>
+            ) : (
+              <span>
+                Active increment rule: Flat <span className="text-gold font-mono">+{formatPrice(bidIncrement)}</span> at all bid levels.
+              </span>
+            )}
+          </div>
+          <div className="sm:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
               <label className="text-sm text-txt-secondary">Timer</label>
               <button
@@ -1277,8 +1320,12 @@ function TeamManagementTab({
   const [reassignPrice, setReassignPrice] = useState<number>(0);
   const [savingReassign, setSavingReassign] = useState(false);
 
+  const [queueBusy, setQueueBusy] = useState(false);
+  const [jumpPlayerId, setJumpPlayerId] = useState("");
+  const [swapPlayerId, setSwapPlayerId] = useState("");
+
   const isAnyActionBusy =
-    releasingPlayerId !== null || assigning || adjustingBudget || savingReassign;
+    releasingPlayerId !== null || assigning || adjustingBudget || savingReassign || queueBusy;
 
   const isUnsoldRound = Boolean(auctionState?.unsold_round_active);
   const currentPlayer =
@@ -1708,6 +1755,158 @@ function TeamManagementTab({
     }
   };
 
+  const commitQueueOrder = async (ordered: Player[], successMessage: string) => {
+    setQueueBusy(true);
+    try {
+      for (let i = 0; i < ordered.length; i++) {
+        const nextOrder = i + 1;
+        if (ordered[i].queue_order !== nextOrder) {
+          const { error } = await supabase
+            .from("players")
+            .update({ queue_order: nextOrder })
+            .eq("id", ordered[i].id);
+          if (error) {
+            toast.error(error.message);
+            return;
+          }
+        }
+      }
+      toast.success(successMessage);
+      onRefresh();
+    } finally {
+      setQueueBusy(false);
+    }
+  };
+
+  const handleMoveInQueue = async (fromIndex: number, toIndex: number) => {
+    if (isAnyActionBusy || toIndex < 0 || toIndex >= upcomingQueue.length) return;
+    const updated = [...upcomingQueue];
+    const [moved] = updated.splice(fromIndex, 1);
+    updated.splice(toIndex, 0, moved);
+    await commitQueueOrder(
+      updated,
+      toIndex === 0
+        ? `${moved.name} moved to Next #1`
+        : `${moved.name} moved to #${toIndex + 1} in queue`
+    );
+  };
+
+  const handleBringToFront = async (playerId: string) => {
+    const idx = upcomingQueue.findIndex((p) => p.id === playerId);
+    if (idx <= 0) return;
+    await handleMoveInQueue(idx, 0);
+    setJumpPlayerId("");
+  };
+
+  const handleShuffleQueue = async () => {
+    if (isAnyActionBusy || upcomingQueue.length <= 1) return;
+    if (!window.confirm(`Randomize all ${upcomingQueue.length} waiting players in the queue?`)) return;
+    const shuffled = [...upcomingQueue].sort(() => Math.random() - 0.5);
+    await commitQueueOrder(shuffled, `Shuffled ${shuffled.length} players in queue`);
+  };
+
+  const handleSwapActivePlayer = async () => {
+    if (isAnyActionBusy || !currentPlayer || !swapPlayerId) return;
+    if (auctionState?.current_highest_team_id) {
+      toast.error("Cannot swap active player after a bid has been placed");
+      return;
+    }
+
+    const replacement = upcomingQueue.find((p) => p.id === swapPlayerId);
+    if (!replacement) {
+      toast.error("Selected replacement player is no longer available");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Swap ${currentPlayer.name} (on block) with ${replacement.name}?\n\n` +
+        `${currentPlayer.name} will return to the waiting queue and ${replacement.name} will go live immediately.`
+    );
+    if (!confirmed) return;
+
+    setQueueBusy(true);
+    try {
+      const { data: freshState, error: stateErr } = await supabase
+        .from("auction_state")
+        .select("current_player_id, current_highest_team_id, unsold_round_active")
+        .eq("id", 1)
+        .single();
+
+      if (stateErr || !freshState) {
+        toast.error(stateErr?.message ?? "Could not verify auction state");
+        return;
+      }
+      if (freshState.current_player_id !== currentPlayer.id) {
+        toast.error("Active player already changed — refreshing");
+        onRefresh();
+        return;
+      }
+      if (freshState.current_highest_team_id) {
+        toast.error("A bid was just placed — cannot swap active player");
+        onRefresh();
+        return;
+      }
+
+      const currentRoundFlag = Boolean(freshState.unsold_round_active);
+
+      const { error: returnErr } = await supabase
+        .from("players")
+        .update({
+          status: "unsold",
+          main_auction_done: currentRoundFlag,
+        })
+        .eq("id", currentPlayer.id);
+
+      if (returnErr) {
+        toast.error(returnErr.message);
+        return;
+      }
+
+      const { error: nextErr } = await supabase
+        .from("players")
+        .update({
+          status: "on_auction",
+          main_auction_done: true,
+        })
+        .eq("id", replacement.id);
+
+      if (nextErr) {
+        await supabase
+          .from("players")
+          .update({ status: "on_auction", main_auction_done: true })
+          .eq("id", currentPlayer.id);
+        toast.error(nextErr.message);
+        return;
+      }
+
+      const timerExpires = settings?.timer_enabled
+        ? new Date(Date.now() + settings.timer_duration_seconds * 1000).toISOString()
+        : null;
+
+      const { error: auctionUpdateErr } = await supabase
+        .from("auction_state")
+        .update({
+          current_player_id: replacement.id,
+          current_highest_bid: replacement.base_price,
+          current_highest_team_id: null,
+          timer_expires_at: timerExpires,
+          last_updated: new Date().toISOString(),
+        })
+        .eq("id", 1);
+
+      if (auctionUpdateErr) {
+        toast.error(auctionUpdateErr.message);
+        return;
+      }
+
+      toast.success(`Swapped active player to ${replacement.name}`);
+      setSwapPlayerId("");
+      onRefresh();
+    } finally {
+      setQueueBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Auction Queue Preview */}
@@ -1741,40 +1940,77 @@ function TeamManagementTab({
             Currently On Block
           </p>
           {currentPlayer ? (
-            <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-secondary/70 border border-gold/40">
-              <div className="flex items-center gap-4 min-w-0">
-                <PlayerPhoto
-                  src={currentPlayer.photo_url}
-                  alt={currentPlayer.name}
-                  className="w-14 h-14 rounded-lg border border-border shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Gavel size={14} className="text-gold shrink-0" />
-                    <span className="font-medium text-txt-primary truncate">
-                      {currentPlayer.name}
-                    </span>
-                    <StatusBadge status={currentPlayer.status} />
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-txt-secondary mt-1 flex-wrap">
-                    <span>{currentPlayer.role}</span>
-                    {currentPlayer.queue_order != null && (
-                      <span className="font-mono">Queue #{currentPlayer.queue_order}</span>
-                    )}
-                    <span className="font-mono">
-                      Base: {formatPrice(currentPlayer.base_price)}
-                    </span>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-secondary/70 border border-gold/40">
+                <div className="flex items-center gap-4 min-w-0">
+                  <PlayerPhoto
+                    src={currentPlayer.photo_url}
+                    alt={currentPlayer.name}
+                    className="w-14 h-14 rounded-lg border border-border shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Gavel size={14} className="text-gold shrink-0" />
+                      <span className="font-medium text-txt-primary truncate">
+                        {currentPlayer.name}
+                      </span>
+                      <StatusBadge status={currentPlayer.status} />
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-txt-secondary mt-1 flex-wrap">
+                      <span>{currentPlayer.role}</span>
+                      {currentPlayer.queue_order != null && (
+                        <span className="font-mono">Queue #{currentPlayer.queue_order}</span>
+                      )}
+                      <span className="font-mono">
+                        Base: {formatPrice(currentPlayer.base_price)}
+                      </span>
+                    </div>
                   </div>
                 </div>
+                <div className="text-right shrink-0">
+                  <p className="font-mono text-lg text-gold">
+                    {formatPrice(auctionState?.current_highest_bid ?? currentPlayer.base_price)}
+                  </p>
+                  <p className="text-xs text-txt-secondary">
+                    {leadingTeam ? leadingTeam.name : "No bids yet"}
+                  </p>
+                </div>
               </div>
-              <div className="text-right shrink-0">
-                <p className="font-mono text-lg text-gold">
-                  {formatPrice(auctionState?.current_highest_bid ?? currentPlayer.base_price)}
-                </p>
-                <p className="text-xs text-txt-secondary">
-                  {leadingTeam ? leadingTeam.name : "No bids yet"}
-                </p>
-              </div>
+
+              {upcomingQueue.length > 0 && (
+                !auctionState?.current_highest_team_id ? (
+                  <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-surface-secondary/40 border border-border">
+                    <span className="text-xs text-txt-secondary flex items-center gap-1.5">
+                      <ArrowLeftRight size={14} className="text-gold" />
+                      Swap active player (no bids yet):
+                    </span>
+                    <select
+                      value={swapPlayerId}
+                      onChange={(e) => setSwapPlayerId(e.target.value)}
+                      className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                    >
+                      <option value="">Select replacement player...</option>
+                      {upcomingQueue.map((p, idx) => (
+                        <option key={p.id} value={p.id}>
+                          #{idx + 1} · {p.name} ({p.role})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!swapPlayerId || isAnyActionBusy}
+                      onClick={handleSwapActivePlayer}
+                      className="px-3.5 py-2 text-xs bg-gold hover:bg-gold-dim text-surface-primary font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {queueBusy ? "Swapping..." : "Swap On Block"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-txt-secondary">
+                    Bidding is active on {currentPlayer.name} — sell or clear before swapping the active player.
+                  </p>
+                )
+              )}
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-surface-secondary/40 border border-border text-sm text-txt-secondary">
@@ -1785,44 +2021,122 @@ function TeamManagementTab({
 
         {/* Up Next Players */}
         <div>
-          <p className="text-xs uppercase tracking-wider text-txt-secondary mb-2">
-            Up Next ({nextUpPlayers.length} of {upcomingQueue.length})
-          </p>
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+            <p className="text-xs uppercase tracking-wider text-txt-secondary">
+              Up Next ({nextUpPlayers.length} of {upcomingQueue.length}) — Rearrange anytime
+            </p>
+            {upcomingQueue.length > 1 && (
+              <button
+                type="button"
+                disabled={isAnyActionBusy}
+                onClick={handleShuffleQueue}
+                className="inline-flex items-center gap-1.5 px-3 py-1 text-xs border border-border rounded-lg text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-50"
+              >
+                <Shuffle size={12} /> Shuffle Remaining
+              </button>
+            )}
+          </div>
           {nextUpPlayers.length === 0 ? (
             <div className="p-4 rounded-xl bg-surface-secondary/40 border border-border text-sm text-txt-secondary">
               No more players waiting in the current queue.
             </div>
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-              {nextUpPlayers.map((player, index) => (
-                <div
-                  key={player.id}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-surface-secondary/50 border border-border"
-                >
-                  <PlayerPhoto
-                    src={player.photo_url}
-                    alt={player.name}
-                    className="w-12 h-12 rounded-lg border border-border shrink-0"
-                    iconSize={20}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] text-gold font-mono">
-                      <span>Next #{index + 1}</span>
-                      {player.queue_order != null && (
-                        <span className="text-txt-secondary">
-                          (Pos {player.queue_order})
-                        </span>
+            <div className="space-y-3">
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                {nextUpPlayers.map((player, index) => (
+                  <div
+                    key={player.id}
+                    className="flex flex-col justify-between gap-2.5 p-3 rounded-xl bg-surface-secondary/50 border border-border"
+                  >
+                    <div className="flex items-center gap-3">
+                      <PlayerPhoto
+                        src={player.photo_url}
+                        alt={player.name}
+                        className="w-12 h-12 rounded-lg border border-border shrink-0"
+                        iconSize={20}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-[11px] text-gold font-mono">
+                          <span>Next #{index + 1}</span>
+                          {player.queue_order != null && (
+                            <span className="text-txt-secondary">
+                              (Pos {player.queue_order})
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-medium text-sm text-txt-primary truncate">
+                          {player.name}
+                        </p>
+                        <p className="text-xs text-txt-secondary truncate">
+                          {player.role} · {formatPrice(player.base_price)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 pt-2 border-t border-border/50">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={index === 0 || isAnyActionBusy}
+                          onClick={() => handleMoveInQueue(index, index - 1)}
+                          title="Move Up"
+                          className="p-1.5 rounded-md border border-border text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === upcomingQueue.length - 1 || isAnyActionBusy}
+                          onClick={() => handleMoveInQueue(index, index + 1)}
+                          title="Move Down"
+                          className="p-1.5 rounded-md border border-border text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                      </div>
+                      {index > 0 && (
+                        <button
+                          type="button"
+                          disabled={isAnyActionBusy}
+                          onClick={() => handleMoveInQueue(index, 0)}
+                          title="Make Next #1"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-gold/40 text-[11px] text-gold hover:bg-gold/10 transition-colors disabled:opacity-30"
+                        >
+                          <ArrowUpToLine size={11} /> #1
+                        </button>
                       )}
                     </div>
-                    <p className="font-medium text-sm text-txt-primary truncate">
-                      {player.name}
-                    </p>
-                    <p className="text-xs text-txt-secondary truncate">
-                      {player.role} · {formatPrice(player.base_price)}
-                    </p>
                   </div>
+                ))}
+              </div>
+
+              {upcomingQueue.length > 5 && (
+                <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-surface-secondary/40 border border-border">
+                  <span className="text-xs text-txt-secondary">
+                    Bring any waiting player to Next #1:
+                  </span>
+                  <select
+                    value={jumpPlayerId}
+                    onChange={(e) => setJumpPlayerId(e.target.value)}
+                    className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                  >
+                    <option value="">Select player further in queue...</option>
+                    {upcomingQueue.slice(5).map((p, idx) => (
+                      <option key={p.id} value={p.id}>
+                        #{idx + 6} · {p.name} ({p.role})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!jumpPlayerId || isAnyActionBusy}
+                    onClick={() => handleBringToFront(jumpPlayerId)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs border border-gold/50 text-gold hover:bg-gold/10 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ArrowUpToLine size={13} /> Move to #1
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
           )}
         </div>

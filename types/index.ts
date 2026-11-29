@@ -53,6 +53,8 @@ export interface AuctionState {
 export interface AuctionSettings {
   id: number;
   bid_increment: number;
+  bid_increment_threshold?: number | null;
+  high_bid_increment?: number | null;
   max_players_per_team: number;
   min_players_per_team: number;
   timer_enabled: boolean;
