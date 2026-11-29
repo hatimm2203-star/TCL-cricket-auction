@@ -13,7 +13,7 @@ export interface Team {
 export interface Player {
   id: string;
   name: string;
-  category: string;
+  category?: string | null;
   role: "Batsman" | "Bowler" | "All-rounder" | "Wicket-keeper";
   base_price: number;
   photo_url?: string | null;
@@ -25,6 +25,7 @@ export interface Player {
   sold_to?: string | null;
   sold_price?: number | null;
   queue_order?: number | null;
+  main_auction_done?: boolean | null;
   created_at?: string;
 }
 
@@ -45,6 +46,7 @@ export interface AuctionState {
   current_highest_team_id?: string | null;
   timer_expires_at?: string | null;
   current_round: number;
+  unsold_round_active?: boolean | null;
   last_updated: string;
 }
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { formatPrice } from "@/lib/formatPrice";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
+import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import type { Player, Team } from "@/types";
-import Image from "next/image";
 import { Gavel, Search, ArrowUpDown } from "lucide-react";
 import clsx from "clsx";
 
@@ -41,18 +41,54 @@ export default function SpectatorPage() {
   }, [allPlayers]);
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
-  const [lastSoldVisible, setLastSoldVisible] = useState(false);
-  const [lastSoldId, setLastSoldId] = useState<string | null>(null);
+  const [soldOutcome, setSoldOutcome] = useState<{
+    playerName: string;
+    teamName: string;
+    price: number;
+  } | null>(null);
+  const prevActivePlayerIdRef = useRef<string | null>(null);
 
-  // Detect sold event
+  // Only show the SOLD stamp when the previously active player actually transitioned to "sold"
   useEffect(() => {
-    if (!auctionState?.current_player_id && currentPlayer === null && lastSoldId !== auctionState?.last_updated) {
-      setLastSoldVisible(true);
-      setLastSoldId(auctionState?.last_updated ?? null);
-      const t = setTimeout(() => setLastSoldVisible(false), 3000);
-      return () => clearTimeout(t);
+    const currentId = auctionState?.current_player_id ?? null;
+    const prevId = prevActivePlayerIdRef.current;
+
+    if (currentId) {
+      prevActivePlayerIdRef.current = currentId;
+      setSoldOutcome(null);
+      return;
     }
-  }, [auctionState?.current_player_id, currentPlayer, auctionState?.last_updated, lastSoldId]);
+
+    if (prevId && !currentId) {
+      prevActivePlayerIdRef.current = null;
+      let cancelled = false;
+
+      supabase
+        .from("players")
+        .select("name, status, sold_to, sold_price")
+        .eq("id", prevId)
+        .single()
+        .then(({ data }) => {
+          if (cancelled || !data || data.status !== "sold") return;
+          const winner = teams.find((t) => t.id === data.sold_to);
+          setSoldOutcome({
+            playerName: data.name,
+            teamName: winner?.name ?? "Winning Team",
+            price: data.sold_price ?? 0,
+          });
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [auctionState?.current_player_id, teams]);
+
+  useEffect(() => {
+    if (!soldOutcome) return;
+    const timer = setTimeout(() => setSoldOutcome(null), 4000);
+    return () => clearTimeout(timer);
+  }, [soldOutcome]);
 
   if (isLoading) {
     return (
@@ -94,11 +130,12 @@ export default function SpectatorPage() {
           {currentPlayer ? (
             <div className="bg-surface-card border border-border rounded-2xl p-8 animate-slide-up">
               <div className="flex items-start gap-6 mb-8">
-                {currentPlayer.photo_url && (
-                  <div className="relative w-32 h-32 rounded-xl overflow-hidden border border-border shrink-0">
-                    <Image src={currentPlayer.photo_url} alt={currentPlayer.name} fill className="object-cover" />
-                  </div>
-                )}
+                <PlayerPhoto
+                  src={currentPlayer.photo_url}
+                  alt={currentPlayer.name}
+                  fallbackText="PLAYER PHOTO"
+                  className="w-32 h-32 rounded-xl border border-border shrink-0"
+                />
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
                     <h2 className="font-display text-6xl tracking-wider">{currentPlayer.name}</h2>
@@ -145,8 +182,13 @@ export default function SpectatorPage() {
                     {formatPrice(auctionState?.current_highest_bid ?? 0)}
                   </p>
                   {highestTeam ? (
-                    <div className="flex items-center gap-2 mt-3">
-                      <div className="w-4 h-4 rounded-full" style={{ backgroundColor: highestTeam.primary_color }} />
+                    <div className="flex items-center gap-2.5 mt-3">
+                      <TeamLogo
+                        src={highestTeam.logo_url}
+                        name={highestTeam.name}
+                        color={highestTeam.primary_color}
+                        size="sm"
+                      />
                       <span className="font-medium text-lg">{highestTeam.name}</span>
                     </div>
                   ) : (
@@ -178,9 +220,18 @@ export default function SpectatorPage() {
             </div>
           ) : (
             <div className="bg-surface-card border border-border rounded-2xl p-16 text-center">
-              {lastSoldVisible ? (
-                <div className="animate-stamp font-display text-7xl text-accent-green border-4 border-accent-green inline-block px-8 py-2 rotate-[-15deg]">
-                  SOLD
+              {soldOutcome ? (
+                <div className="space-y-4">
+                  <div className="animate-stamp font-display text-7xl text-accent-green border-4 border-accent-green inline-block px-8 py-2 rotate-[-15deg]">
+                    SOLD
+                  </div>
+                  <p className="font-display text-3xl tracking-wider text-txt-primary pt-2">
+                    {soldOutcome.playerName}
+                  </p>
+                  <p className="text-lg text-txt-secondary">
+                    Sold to <span className="text-gold font-medium">{soldOutcome.teamName}</span> for{" "}
+                    <span className="font-mono text-gold">{formatPrice(soldOutcome.price)}</span>
+                  </p>
                 </div>
               ) : (
                 <>
@@ -219,7 +270,8 @@ export default function SpectatorPage() {
                   )}
                 >
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="w-2 h-8 rounded-full" style={{ backgroundColor: team.primary_color }} />
+                    <div className="w-2 h-8 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+                    <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
                     <div className="flex-1 min-w-0">
                       <h4 className="font-medium text-sm truncate">{team.name}</h4>
                       <p className="text-xs text-txt-secondary">{squad.length} players</p>

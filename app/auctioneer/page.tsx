@@ -10,8 +10,8 @@ import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid } from "@/lib/budgetCalc";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
+import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import type { Player, Team } from "@/types";
-import Image from "next/image";
 import {
   LogOut, SkipForward, Gavel, XCircle, Undo2, RotateCcw,
   ChevronDown, ChevronUp, Users, List,
@@ -28,6 +28,7 @@ export default function AuctioneerPage() {
   const [autoCloseTriggered, setAutoCloseTriggered] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
   const [playerCategories, setPlayerCategories] = useState<{ id: string; name: string; sort_order: number }[]>([]);
+  const [processingAction, setProcessingAction] = useState<string | null>(null);
   
   const prevPlayerRef = useRef<string | null>(null);
 
@@ -98,146 +99,246 @@ export default function AuctioneerPage() {
 
 
   const handleSell = async () => {
+    if (processingAction) return;
     if (!auctionState?.current_player_id || !auctionState.current_highest_team_id) {
       toast.error("No valid bid to close");
       return;
     }
 
-    const team = teams.find((t) => t.id === auctionState.current_highest_team_id);
-    if (!team) return;
+    const winningTeamId = auctionState.current_highest_team_id;
+    const playerId = auctionState.current_player_id;
+    const winningBid = auctionState.current_highest_bid;
 
-    await supabase.from("players").update({
-      status: "sold",
-      sold_to: auctionState.current_highest_team_id,
-      sold_price: auctionState.current_highest_bid,
-    }).eq("id", auctionState.current_player_id);
+    setProcessingAction("sell");
+    try {
+      const { data: freshTeam, error: teamFetchError } = await supabase
+        .from("teams")
+        .select("*")
+        .eq("id", winningTeamId)
+        .single();
 
-    await supabase.from("teams").update({
-      budget_remaining: team.budget_remaining - auctionState.current_highest_bid,
-    }).eq("id", team.id);
+      if (teamFetchError || !freshTeam) {
+        toast.error(teamFetchError?.message ?? "Winning team not found");
+        return;
+      }
 
-    setLastSoldPlayer({
-      playerId: auctionState.current_player_id,
-      teamId: auctionState.current_highest_team_id,
-      amount: auctionState.current_highest_bid,
-    });
-    setShowSoldStamp(true);
+      if (freshTeam.budget_remaining < winningBid) {
+        toast.error("Insufficient remaining budget for winning team");
+        return;
+      }
 
-    await supabase.from("auction_state").update({
-      current_player_id: null,
-      current_highest_bid: 0,
-      current_highest_team_id: null,
-      timer_expires_at: null,
-      last_updated: new Date().toISOString(),
-    }).eq("id", 1);
+      const { data: updatedPlayer, error: playerError } = await supabase
+        .from("players")
+        .update({
+          status: "sold",
+          sold_to: winningTeamId,
+          sold_price: winningBid,
+        })
+        .eq("id", playerId)
+        .eq("status", "on_auction")
+        .select();
 
-    toast.success(`SOLD to ${team.name} for ${formatPrice(auctionState.current_highest_bid)}!`);
+      if (playerError) {
+        toast.error(playerError.message);
+        return;
+      }
+
+      if (!updatedPlayer || updatedPlayer.length === 0) {
+        toast.error("Player was already sold or removed from the block");
+        refetch();
+        return;
+      }
+
+      const { error: teamUpdateError } = await supabase
+        .from("teams")
+        .update({
+          budget_remaining: freshTeam.budget_remaining - winningBid,
+        })
+        .eq("id", winningTeamId);
+
+      if (teamUpdateError) {
+        toast.error(teamUpdateError.message);
+        return;
+      }
+
+      setLastSoldPlayer({
+        playerId,
+        teamId: winningTeamId,
+        amount: winningBid,
+      });
+      setShowSoldStamp(true);
+
+      await supabase.from("auction_state").update({
+        current_player_id: null,
+        current_highest_bid: 0,
+        current_highest_team_id: null,
+        timer_expires_at: null,
+        last_updated: new Date().toISOString(),
+      }).eq("id", 1);
+
+      toast.success(`SOLD to ${freshTeam.name} for ${formatPrice(winningBid)}!`);
+      refetch();
+      fetchUnsoldPlayers();
+    } finally {
+      setProcessingAction(null);
+    }
   };
 
   sellRef.current = handleSell;
 
   const handleMarkUnsold = async () => {
-    if (!auctionState?.current_player_id) return;
+    if (processingAction || !auctionState?.current_player_id) return;
+    if (auctionState.current_highest_team_id) {
+      toast.error("Cannot mark unsold — a bid has already been placed");
+      return;
+    }
 
-    const maxOrder = Math.max(0, ...teams.map(() => 0), ...(await supabase.from("players").select("queue_order").eq("status", "unsold").then(r => r.data?.map(p => p.queue_order ?? 0) ?? [0])));
+    setProcessingAction("unsold");
+    try {
+      const { data: queueRows } = await supabase
+        .from("players")
+        .select("queue_order")
+        .eq("status", "unsold");
 
-    await supabase.from("players").update({
-      status: "unsold",
-      queue_order: maxOrder + 1,
-    }).eq("id", auctionState.current_player_id);
+      const maxOrder = Math.max(0, ...(queueRows?.map((p) => p.queue_order ?? 0) ?? [0]));
 
-    await supabase.from("auction_state").update({
-      current_player_id: null,
-      current_highest_bid: 0,
-      current_highest_team_id: null,
-      timer_expires_at: null,
-      last_updated: new Date().toISOString(),
-    }).eq("id", 1);
+      const { error: playerError } = await supabase.from("players").update({
+        status: "unsold",
+        queue_order: maxOrder + 1,
+      }).eq("id", auctionState.current_player_id);
 
-    toast.info("Player marked as unsold");
+      if (playerError) {
+        toast.error(playerError.message);
+        return;
+      }
+
+      await supabase.from("auction_state").update({
+        current_player_id: null,
+        current_highest_bid: 0,
+        current_highest_team_id: null,
+        timer_expires_at: null,
+        last_updated: new Date().toISOString(),
+      }).eq("id", 1);
+
+      toast.info("Player marked as unsold");
+      refetch();
+      fetchUnsoldPlayers();
+    } finally {
+      setProcessingAction(null);
+    }
   };
 
   
 const handleNextPlayer = async () => {
-  const { data: auctionStage } = await supabase
-    .from("auction_state")
-    .select("unsold_round_active")
-    .eq("id", 1)
-    .single();
+  if (processingAction || auctionState?.current_player_id) return;
+  setProcessingAction("next");
+  try {
+    const { data: auctionStage } = await supabase
+      .from("auction_state")
+      .select("unsold_round_active")
+      .eq("id", 1)
+      .single();
 
-  const isUnsoldRound = auctionStage?.unsold_round_active ?? false;
+    const isUnsoldRound = auctionStage?.unsold_round_active ?? false;
 
-  const { data: nextPlayer } = await supabase
-    .from("players")
-    .select("*")
-    .eq("status", "unsold")
-    .eq("main_auction_done", isUnsoldRound)
-    .order("queue_order", { ascending: true, nullsFirst: false })
-    .limit(1)
-    .maybeSingle();
+    const { data: nextPlayer } = await supabase
+      .from("players")
+      .select("*")
+      .eq("status", "unsold")
+      .eq("main_auction_done", isUnsoldRound)
+      .order("queue_order", { ascending: true, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
 
-  if (!nextPlayer) {
-    toast.info(
-      isUnsoldRound
-        ? "No more unsold players in this round"
-        : "Main auction completed. All remaining players are unsold."
-    );
-    return;
+    if (!nextPlayer) {
+      toast.info(
+        isUnsoldRound
+          ? "No more unsold players in this round"
+          : "Main auction completed. All remaining players are unsold."
+      );
+      return;
+    }
+
+    const { error: playerError } = await supabase
+      .from("players")
+      .update({
+        status: "on_auction",
+        main_auction_done: true,
+      })
+      .eq("id", nextPlayer.id);
+
+    if (playerError) {
+      toast.error(playerError.message);
+      return;
+    }
+
+    const timerExpires = settings?.timer_enabled
+      ? new Date(
+          Date.now() + settings.timer_duration_seconds * 1000
+        ).toISOString()
+      : null;
+
+    await supabase
+      .from("auction_state")
+      .update({
+        current_player_id: nextPlayer.id,
+        current_highest_bid: nextPlayer.base_price,
+        current_highest_team_id: null,
+        timer_expires_at: timerExpires,
+        last_updated: new Date().toISOString(),
+      })
+      .eq("id", 1);
+
+    setLastSoldPlayer(null);
+    setShowSoldStamp(false);
+    setAutoCloseTriggered(false);
+
+    toast.success(`${nextPlayer.name} is on the block!`);
+    refetch();
+    fetchUnsoldPlayers();
+  } finally {
+    setProcessingAction(null);
   }
-
-  await supabase
-    .from("players")
-    .update({
-      status: "on_auction",
-      main_auction_done: true,
-    })
-    .eq("id", nextPlayer.id);
-
-  const timerExpires = settings?.timer_enabled
-    ? new Date(
-        Date.now() + settings.timer_duration_seconds * 1000
-      ).toISOString()
-    : null;
-
-  await supabase
-    .from("auction_state")
-    .update({
-      current_player_id: nextPlayer.id,
-      current_highest_bid: nextPlayer.base_price,
-      current_highest_team_id: null,
-      timer_expires_at: timerExpires,
-      last_updated: new Date().toISOString(),
-    })
-    .eq("id", 1);
-
-  setLastSoldPlayer(null);
-  setShowSoldStamp(false);
-  setAutoCloseTriggered(false);
-
-  toast.success(`${nextPlayer.name} is on the block!`);
 };
 
   
   const handleUndo = async () => {
-    if (!lastSoldPlayer) return;
+    if (processingAction || !lastSoldPlayer) return;
     if (!confirm("Undo last allocation?")) return;
 
-    await supabase.from("players").update({
-      status: "unsold",
-      sold_to: null,
-      sold_price: null,
-    }).eq("id", lastSoldPlayer.playerId);
+    setProcessingAction("undo");
+    try {
+      const { error: playerError } = await supabase.from("players").update({
+        status: "unsold",
+        sold_to: null,
+        sold_price: null,
+      }).eq("id", lastSoldPlayer.playerId);
 
-    const team = teams.find((t) => t.id === lastSoldPlayer.teamId);
-    if (team) {
-      await supabase.from("teams").update({
-        budget_remaining: team.budget_remaining + lastSoldPlayer.amount,
-      }).eq("id", team.id);
+      if (playerError) {
+        toast.error(playerError.message);
+        return;
+      }
+
+      const { data: freshTeam } = await supabase
+        .from("teams")
+        .select("budget_remaining")
+        .eq("id", lastSoldPlayer.teamId)
+        .single();
+
+      if (freshTeam) {
+        await supabase.from("teams").update({
+          budget_remaining: freshTeam.budget_remaining + lastSoldPlayer.amount,
+        }).eq("id", lastSoldPlayer.teamId);
+      }
+
+      setLastSoldPlayer(null);
+      setShowSoldStamp(false);
+      toast.success("Last allocation undone");
+      refetch();
+      fetchUnsoldPlayers();
+    } finally {
+      setProcessingAction(null);
     }
-
-    setLastSoldPlayer(null);
-    setShowSoldStamp(false);
-    toast.success("Last allocation undone");
   };
 
   const handleStartUnsoldRound = async () => {
@@ -301,13 +402,12 @@ const handleNextPlayer = async () => {
               )}
 
               <div className="flex items-start gap-6">
-                <div className="relative w-36 h-40 rounded-xl overflow-hidden border border-border bg-surface-secondary shrink-0">
-                  {currentPlayer.photo_url ? (
-                    <Image src={currentPlayer.photo_url} alt={currentPlayer.name} fill sizes="144px" className="object-cover" />
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-xs text-txt-secondary text-center p-3">PLAYER PHOTO</div>
-                  )}
-                </div>
+                <PlayerPhoto
+                  src={currentPlayer.photo_url}
+                  alt={currentPlayer.name}
+                  fallbackText="PLAYER PHOTO"
+                  className="w-36 h-40 rounded-xl border border-border shrink-0"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-3 mb-2">
                     <h2 className="font-display text-5xl tracking-wider">{currentPlayer.name}</h2>
@@ -353,8 +453,8 @@ const handleNextPlayer = async () => {
                     {formatPrice(auctionState?.current_highest_bid ?? 0)}
                   </p>
                   {highestTeam ? (
-                    <div className="flex items-center gap-2 mt-2">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: highestTeam.primary_color }} />
+                    <div className="flex items-center gap-2.5 mt-2">
+                      <TeamLogo src={highestTeam.logo_url} name={highestTeam.name} color={highestTeam.primary_color} size="sm" />
                       <span className="font-medium">{highestTeam.name}</span>
                     </div>
                   ) : (
@@ -390,21 +490,21 @@ const handleNextPlayer = async () => {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={handleNextPlayer}
-              disabled={!isLive || hasPlayerOnBlock}
+              disabled={!isLive || hasPlayerOnBlock || processingAction !== null}
               className="flex items-center gap-2 px-6 py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display tracking-wider rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               <SkipForward size={18} /> NEXT PLAYER
             </button>
             <button
               onClick={handleSell}
-              disabled={!hasPlayerOnBlock || !auctionState?.current_highest_team_id}
+              disabled={!hasPlayerOnBlock || !auctionState?.current_highest_team_id || processingAction !== null}
               className="flex items-center gap-2 px-6 py-3 bg-accent-green hover:bg-accent-green/80 text-white font-display tracking-wider rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               <Gavel size={18} /> SELL
             </button>
             <button
               onClick={handleMarkUnsold}
-              disabled={!hasPlayerOnBlock || !!auctionState?.current_highest_team_id}
+              disabled={!hasPlayerOnBlock || !!auctionState?.current_highest_team_id || processingAction !== null}
               title={auctionState?.current_highest_team_id ? "Cannot mark unsold — a bid has been placed" : undefined}
               className="flex items-center gap-2 px-6 py-3 border border-border hover:border-accent-red text-txt-secondary hover:text-accent-red font-display tracking-wider rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
@@ -413,7 +513,8 @@ const handleNextPlayer = async () => {
             {lastSoldPlayer && (
               <button
                 onClick={handleUndo}
-                className="flex items-center gap-2 px-6 py-3 border border-border hover:border-yellow-500 text-txt-secondary hover:text-yellow-400 font-display tracking-wider rounded-lg transition-colors"
+                disabled={processingAction !== null}
+                className="flex items-center gap-2 px-6 py-3 border border-border hover:border-yellow-500 text-txt-secondary hover:text-yellow-400 font-display tracking-wider rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 <Undo2 size={18} /> UNDO
               </button>
@@ -508,6 +609,7 @@ function TeamSidebarCard({
         className="w-full p-3 flex items-center gap-3 text-left"
       >
         <div className="w-2 h-10 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+        <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
         <div className="flex-1 min-w-0">
           <p className="font-medium text-sm truncate">{team.name}</p>
           <div className="flex items-center gap-3 text-xs text-txt-secondary">

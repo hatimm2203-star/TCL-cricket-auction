@@ -10,11 +10,13 @@ import { PLAYER_ROLES } from "@/lib/constants";
 import type { Player, Team, AuctionSettings, AuctionState } from "@/types";
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
-  Users, UserCircle, Settings, LayoutDashboard, Wallet,
+  Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
 } from "lucide-react";
+import Image from "next/image";
 import clsx from "clsx";
 import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
+import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 
 type Tab = "players" | "teams" | "management" | "settings" | "overview";
 
@@ -73,6 +75,16 @@ export default function AdminPage() {
   useRealtime("teams", fetchTeams);
   useRealtime("auction_settings", fetchSettings);
   useRealtime("auction_state", fetchAuctionState);
+
+  // Keep queue, bids, and budgets synced even if Realtime misses an event
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchPlayers();
+      fetchTeams();
+      fetchAuctionState();
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [fetchPlayers, fetchTeams, fetchAuctionState]);
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "players", label: "Players", icon: UserCircle },
@@ -139,139 +151,20 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
           />
         )}
         
-       {tab === "management" && (
-  <div className="space-y-6">
-    <div className="bg-surface-card border border-border rounded-xl p-6">
-      <h2 className="font-display text-2xl text-gold tracking-wider mb-4">
-        TEAM MANAGEMENT
-      </h2>
-
-      <p className="text-txt-secondary mb-4">
-        Manage team players, refunds, budgets, and auction queue.
-      </p>
-
-      <label className="block text-sm text-txt-secondary mb-2">
-        Select Team
-      </label>
-
-      <select
-        value={managementTeamId}
-        onChange={(e) => setManagementTeamId(e.target.value)}
-        className="w-full px-3 py-3 bg-surface-secondary border border-border rounded-lg text-txt-primary focus:outline-none focus:border-gold"
-      >
-        <option value="">Select a team</option>
-
-        {teams.map((team) => (
-          <option key={team.id} value={team.id}>
-            {team.name}
-          </option>
-        ))}
-      </select>
-    </div>
-
-
-{managementTeamId !== "" && (
-  <>
-    {teams.find((team) => team.id === managementTeamId) && (
-      <div className="bg-surface-card border border-border rounded-xl p-6">
-        <h3 className="font-display text-xl text-txt-primary">
-          {teams.find((team) => team.id === managementTeamId)?.name}
-        </h3>
-
-        <p className="text-sm text-txt-secondary mt-1">
-          {players.filter((player) => player.sold_to === managementTeamId).length} players in squad
-        </p>
-
-        <div className="mt-4">
-          <p className="text-sm text-txt-secondary">
-            Remaining Budget
-          </p>
-
-          <p className="font-display text-2xl text-gold">
-            ₹{(teams.find((team) => team.id === managementTeamId)?.budget_remaining ?? 0).toLocaleString("en-IN")}
-          </p>
-        </div>
-      </div>
-    )}
-
-    <div className="bg-surface-card border border-border rounded-xl p-6">
-      <h3 className="font-display text-xl tracking-wider mb-4">
-        TEAM ROSTER
-      </h3>
-
-      {players.filter((player) => player.sold_to === managementTeamId).length === 0 ? (
-        <p className="text-txt-secondary">
-          No players currently assigned to this team.
-        </p>
-      ) : (
-        <div className="space-y-3">
-        {players
-  .filter((player) => player.sold_to === managementTeamId)
-  .map((player) => (
-    <div
-      key={player.id}
-      className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
-    >
-      <div>
-        <p className="font-medium text-txt-primary">
-          {player.name}
-        </p>
-
-        <p className="text-xs text-txt-secondary">
-          {player.role}
-        </p>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <p className="font-mono text-gold">
-          ₹{(player.sold_price ?? 0).toLocaleString("en-IN")}
-        </p>
-
-        <button
-          type="button"
-          onClick={async () => {
-            if (!window.confirm(
-              `Remove ${player.name} from this team? You will receive a 70% refund.`
-            )) return;
-
-            const { data, error } = await supabase.rpc(
-              "release_player_from_team",
-              {
-                p_player_id: player.id,
-                p_team_id: managementTeamId,
-              }
-            );
-
-            if (error) {
-              toast.error(error.message);
-              return;
-            }
-
-            if (data?.error) {
-              toast.error(data.error);
-              return;
-            }
-
-            toast.success(
-              `${player.name} removed. Refund: ₹${data.refund.toLocaleString("en-IN")}`
-            );
-
-            fetchPlayers();
-            fetchTeams();
-          }}
-          className="px-3 py-1.5 text-sm bg-red-500/10 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/20"
-        >
-          Remove
-        </button>
-      </div>
-    </div>
-  ))}
-  </div>
-      )}
-    </div>
-  </>
-)}
-  </div>
+        {tab === "management" && (
+          <TeamManagementTab
+            players={players}
+            teams={teams}
+            settings={settings}
+            auctionState={auctionState}
+            selectedTeamId={managementTeamId}
+            onSelectTeam={setManagementTeamId}
+            onRefresh={() => {
+              fetchPlayers();
+              fetchTeams();
+              fetchAuctionState();
+            }}
+          />
         )}
 
         {tab === "settings" && (
@@ -656,7 +549,8 @@ function TeamsTab({
       <div className="grid gap-4">
         {teams.map((team) => (
           <div key={team.id} className="flex items-center gap-4 p-4 bg-surface-card border border-border rounded-xl">
-            <div className="w-3 h-12 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+            <div className="w-2 h-12 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+            <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="md" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 mb-1">
                 <h3 className="font-medium truncate">{team.name}</h3>
@@ -808,9 +702,12 @@ if (logoFile) {
   <Field label="Team Logo">
     <div className="space-y-3">
       {logoPreview && (
-        <img
+        <Image
           src={logoPreview}
           alt="Team logo preview"
+          width={80}
+          height={80}
+          unoptimized
           className="w-20 h-20 object-contain rounded-lg bg-surface-secondary p-2"
         />
       )}
@@ -1119,7 +1016,8 @@ function OverviewTab({
             return (
               <div key={team.id} className="bg-surface-card border border-border rounded-xl p-4">
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="w-3 h-8 rounded-full" style={{ backgroundColor: team.primary_color }} />
+                  <div className="w-2 h-8 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+                  <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
                   <div>
                     <h4 className="font-medium">{team.name}</h4>
                     <p className="text-xs text-txt-secondary">{squad.length} players | Spent: {formatPrice(spent)}</p>
@@ -1156,6 +1054,371 @@ function OverviewTab({
           Current Round: <span className="text-gold font-mono">{auctionState.current_round}</span>
           {" | "}Status: <span className="text-gold font-mono">{auctionState.status}</span>
         </p>
+      )}
+    </div>
+  );
+}
+
+// ─── Team Management & Auction Queue Tab ────────────────────────────────────
+function TeamManagementTab({
+  players,
+  teams,
+  settings,
+  auctionState,
+  selectedTeamId,
+  onSelectTeam,
+  onRefresh,
+}: {
+  players: Player[];
+  teams: Team[];
+  settings: AuctionSettings | null;
+  auctionState: AuctionState | null;
+  selectedTeamId: string;
+  onSelectTeam: (id: string) => void;
+  onRefresh: () => void;
+}) {
+  const [releasingPlayerId, setReleasingPlayerId] = useState<string | null>(null);
+
+  const isUnsoldRound = Boolean(auctionState?.unsold_round_active);
+  const currentPlayer =
+    (auctionState?.current_player_id
+      ? players.find((p) => p.id === auctionState.current_player_id)
+      : undefined) ?? players.find((p) => p.status === "on_auction");
+  const leadingTeam = auctionState?.current_highest_team_id
+    ? teams.find((t) => t.id === auctionState.current_highest_team_id)
+    : undefined;
+
+  // Derive upcoming queue using the exact same filter/sort as AuctioneerPage handleNextPlayer
+  const upcomingQueue = players
+    .filter((p) => p.status === "unsold" && Boolean(p.main_auction_done) === isUnsoldRound)
+    .sort(
+      (a, b) =>
+        (a.queue_order ?? Number.MAX_SAFE_INTEGER) -
+        (b.queue_order ?? Number.MAX_SAFE_INTEGER)
+    );
+  const nextUpPlayers = upcomingQueue.slice(0, 5);
+
+  const selectedTeam = teams.find((t) => t.id === selectedTeamId);
+  const teamRoster = selectedTeam
+    ? players
+        .filter((p) => p.sold_to === selectedTeam.id)
+        .sort((a, b) => (b.sold_price ?? 0) - (a.sold_price ?? 0))
+    : [];
+  const teamSpent = selectedTeam
+    ? selectedTeam.budget - selectedTeam.budget_remaining
+    : 0;
+
+  const handleReleasePlayer = async (player: Player) => {
+    if (!selectedTeam || releasingPlayerId) return;
+
+    const soldPrice = player.sold_price ?? 0;
+    const expectedRefund = Math.round(soldPrice * 0.7);
+    const confirmed = window.confirm(
+      `Remove ${player.name} from ${selectedTeam.name}?\n\n` +
+        `Purchase Price: ${formatPrice(soldPrice)}\n` +
+        `70% Refund: ${formatPrice(expectedRefund)}\n\n` +
+        `The player will return to the unsold auction pool.`
+    );
+    if (!confirmed) return;
+
+    setReleasingPlayerId(player.id);
+    try {
+      const { data, error } = await supabase.rpc("release_player_from_team", {
+        p_player_id: player.id,
+        p_team_id: selectedTeam.id,
+      });
+
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+
+      if (data?.error) {
+        toast.error(data.error);
+        return;
+      }
+
+      const refundAmount =
+        typeof data?.refund === "number" ? data.refund : expectedRefund;
+      toast.success(
+        `${player.name} released. Refund credited: ${formatPrice(refundAmount)}`
+      );
+      onRefresh();
+    } finally {
+      setReleasingPlayerId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Auction Queue Preview */}
+      <section className="bg-surface-card border border-border rounded-xl p-6 space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <ListOrdered size={20} className="text-gold" />
+            <div>
+              <h2 className="font-display text-2xl text-gold tracking-wider">
+                AUCTION QUEUE
+              </h2>
+              <p className="text-xs text-txt-secondary">
+                Live view of the active player and upcoming queue order
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 rounded-full bg-surface-secondary text-txt-secondary">
+              Round {auctionState?.current_round ?? 1}
+              {isUnsoldRound ? " (Unsold Round)" : ""}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-gold/15 text-gold font-mono">
+              {upcomingQueue.length} waiting in queue
+            </span>
+          </div>
+        </div>
+
+        {/* Currently Active Player */}
+        <div>
+          <p className="text-xs uppercase tracking-wider text-txt-secondary mb-2">
+            Currently On Block
+          </p>
+          {currentPlayer ? (
+            <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-secondary/70 border border-gold/40">
+              <div className="flex items-center gap-4 min-w-0">
+                <PlayerPhoto
+                  src={currentPlayer.photo_url}
+                  alt={currentPlayer.name}
+                  className="w-14 h-14 rounded-lg border border-border shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Gavel size={14} className="text-gold shrink-0" />
+                    <span className="font-medium text-txt-primary truncate">
+                      {currentPlayer.name}
+                    </span>
+                    <StatusBadge status={currentPlayer.status} />
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-txt-secondary mt-1 flex-wrap">
+                    <span>{currentPlayer.role}</span>
+                    {currentPlayer.queue_order != null && (
+                      <span className="font-mono">Queue #{currentPlayer.queue_order}</span>
+                    )}
+                    <span className="font-mono">
+                      Base: {formatPrice(currentPlayer.base_price)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="font-mono text-lg text-gold">
+                  {formatPrice(auctionState?.current_highest_bid ?? currentPlayer.base_price)}
+                </p>
+                <p className="text-xs text-txt-secondary">
+                  {leadingTeam ? leadingTeam.name : "No bids yet"}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl bg-surface-secondary/40 border border-border text-sm text-txt-secondary">
+              No player is currently on the block.
+            </div>
+          )}
+        </div>
+
+        {/* Up Next Players */}
+        <div>
+          <p className="text-xs uppercase tracking-wider text-txt-secondary mb-2">
+            Up Next ({nextUpPlayers.length} of {upcomingQueue.length})
+          </p>
+          {nextUpPlayers.length === 0 ? (
+            <div className="p-4 rounded-xl bg-surface-secondary/40 border border-border text-sm text-txt-secondary">
+              No more players waiting in the current queue.
+            </div>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+              {nextUpPlayers.map((player, index) => (
+                <div
+                  key={player.id}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-surface-secondary/50 border border-border"
+                >
+                  <PlayerPhoto
+                    src={player.photo_url}
+                    alt={player.name}
+                    className="w-12 h-12 rounded-lg border border-border shrink-0"
+                    iconSize={20}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[11px] text-gold font-mono">
+                      <span>Next #{index + 1}</span>
+                      {player.queue_order != null && (
+                        <span className="text-txt-secondary">
+                          (Pos {player.queue_order})
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-medium text-sm text-txt-primary truncate">
+                      {player.name}
+                    </p>
+                    <p className="text-xs text-txt-secondary truncate">
+                      {player.role} · {formatPrice(player.base_price)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Team Selector */}
+      <section className="bg-surface-card border border-border rounded-xl p-6">
+        <h2 className="font-display text-2xl text-gold tracking-wider mb-1">
+          TEAM MANAGEMENT
+        </h2>
+        <p className="text-sm text-txt-secondary mb-4">
+          Inspect team squads, remaining budgets, and release players with a 70% refund.
+        </p>
+
+        <label className="block text-sm text-txt-secondary mb-2">
+          Select Team
+        </label>
+        <select
+          value={selectedTeamId}
+          onChange={(e) => onSelectTeam(e.target.value)}
+          className="w-full px-3 py-3 bg-surface-secondary border border-border rounded-lg text-txt-primary focus:outline-none focus:border-gold"
+        >
+          <option value="">Select a team</option>
+          {teams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      {/* Selected Team Summary & Roster */}
+      {selectedTeam && (
+        <>
+          <section className="bg-surface-card border border-border rounded-xl p-6">
+            <div className="flex items-center justify-between flex-wrap gap-4 mb-5">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-2.5 h-10 rounded-full shrink-0"
+                  style={{ backgroundColor: selectedTeam.primary_color }}
+                />
+                <TeamLogo
+                  src={selectedTeam.logo_url}
+                  name={selectedTeam.name}
+                  color={selectedTeam.primary_color}
+                  size="lg"
+                />
+                <div>
+                  <h3 className="font-display text-2xl tracking-wider text-txt-primary">
+                    {selectedTeam.name}
+                  </h3>
+                  <p className="text-sm text-txt-secondary">
+                    {teamRoster.length}
+                    {settings ? ` / ${settings.max_players_per_team}` : ""} players in squad
+                    {selectedTeam.captain_name
+                      ? ` · Captain: ${selectedTeam.captain_name}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-lg bg-surface-secondary/60 border border-border">
+                <p className="text-xs uppercase tracking-wider text-txt-secondary">
+                  Remaining Budget
+                </p>
+                <p className="font-mono text-2xl text-gold mt-1">
+                  {formatPrice(selectedTeam.budget_remaining)}
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-surface-secondary/60 border border-border">
+                <p className="text-xs uppercase tracking-wider text-txt-secondary">
+                  Total Budget
+                </p>
+                <p className="font-mono text-2xl text-txt-primary mt-1">
+                  {formatPrice(selectedTeam.budget)}
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-surface-secondary/60 border border-border">
+                <p className="text-xs uppercase tracking-wider text-txt-secondary">
+                  Total Spent
+                </p>
+                <p className="font-mono text-2xl text-txt-primary mt-1">
+                  {formatPrice(teamSpent)}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section className="bg-surface-card border border-border rounded-xl p-6">
+            <h3 className="font-display text-xl tracking-wider mb-4">
+              TEAM ROSTER ({teamRoster.length})
+            </h3>
+
+            {teamRoster.length === 0 ? (
+              <p className="text-txt-secondary text-sm">
+                No players currently assigned to this team.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {teamRoster.map((player) => {
+                  const soldPrice = player.sold_price ?? 0;
+                  const refundPreview = Math.round(soldPrice * 0.7);
+                  const isReleasing = releasingPlayerId === player.id;
+
+                  return (
+                    <div
+                      key={player.id}
+                      className="flex items-center justify-between gap-3 border border-border rounded-lg p-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PlayerPhoto
+                          src={player.photo_url}
+                          alt={player.name}
+                          className="w-10 h-10 rounded-lg border border-border shrink-0"
+                          iconSize={18}
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium text-txt-primary truncate">
+                            {player.name}
+                          </p>
+                          <p className="text-xs text-txt-secondary">
+                            {player.role}
+                            {player.country ? ` · ${player.country}` : ""}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 shrink-0">
+                        <div className="text-right">
+                          <p className="font-mono text-gold text-sm">
+                            {formatPrice(soldPrice)}
+                          </p>
+                          <p className="text-[11px] text-txt-secondary">
+                            70% refund: {formatPrice(refundPreview)}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={releasingPlayerId !== null}
+                          onClick={() => handleReleasePlayer(player)}
+                          className="px-3 py-1.5 text-sm bg-red-500/10 text-red-400 border border-red-500/30 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isReleasing ? "Releasing..." : "Remove"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
       )}
     </div>
   );

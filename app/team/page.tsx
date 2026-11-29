@@ -9,8 +9,8 @@ import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid, getRemainingMandatorySlots } from "@/lib/budgetCalc";
 import CountdownTimer from "@/components/CountdownTimer";
+import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import type { Player, Team, SessionData } from "@/types";
-import Image from "next/image";
 import { LogOut, Plus, Minus, ChevronDown, ChevronUp, Trophy, AlertTriangle, List } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "sonner";
@@ -107,6 +107,7 @@ export default function TeamPage() {
       if (auctionState.current_highest_team_id === session.teamId) {
         setWasHighest(true);
       } else if (wasHighest) {
+        setWasHighest(false);
         toast.error("You've been outbid!", { duration: 3000 });
       }
     }
@@ -130,6 +131,7 @@ export default function TeamPage() {
     if (isMyBidHighest) return "You're already the highest bidder";
     if (squadFull) return `Squad full (${mySquad.length}/${settings?.max_players_per_team})`;
     if (cantAfford) return `Cannot afford — need to reserve ${formatPrice(remainingMandatorySlots * (settings?.default_base_price ?? 0))} for ${remainingMandatorySlots} slots`;
+    if (!Number.isFinite(bidAmount)) return "Enter a valid bid amount";
     if (bidAmount > maxBid) return `Exceeds max bid of ${formatPrice(maxBid)}`;
     if (bidAmount < minNextBid) return `Minimum bid is ${formatPrice(minNextBid)}`;
     return null;
@@ -182,7 +184,14 @@ export default function TeamPage() {
           <div className="flex items-center gap-4">
             <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPR</h1>
             <div className="flex items-center gap-2">
-              {myTeam && <div className="w-3 h-3 rounded-full" style={{ backgroundColor: myTeam.primary_color }} />}
+              {myTeam && (
+                <TeamLogo
+                  src={myTeam.logo_url}
+                  name={myTeam.name}
+                  color={myTeam.primary_color}
+                  size="sm"
+                />
+              )}
               <span className="text-sm">{session.teamName}</span>
             </div>
           </div>
@@ -211,11 +220,12 @@ export default function TeamPage() {
 
             {/* Player Info */}
             <div className="flex items-start gap-4 mb-6">
-              {currentPlayer.photo_url && (
-                <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-border shrink-0">
-                  <Image src={currentPlayer.photo_url} alt={currentPlayer.name} fill className="object-cover" />
-                </div>
-              )}
+              <PlayerPhoto
+                src={currentPlayer.photo_url}
+                alt={currentPlayer.name}
+                className="w-20 h-20 rounded-xl border border-border shrink-0"
+                iconSize={28}
+              />
               <div className="flex-1">
                 <h2 className="font-display text-4xl tracking-wider">{currentPlayer.name}</h2>
                 <div className="flex items-center gap-3 text-txt-secondary text-sm mt-1">
@@ -238,7 +248,12 @@ export default function TeamPage() {
                 </p>
                 {highestTeam && (
                   <div className="flex items-center gap-2 mt-1">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: highestTeam.primary_color }} />
+                    <TeamLogo
+                      src={highestTeam.logo_url}
+                      name={highestTeam.name}
+                      color={highestTeam.primary_color}
+                      size="sm"
+                    />
                     <span className="text-sm text-txt-secondary">{highestTeam.name}</span>
                   </div>
                 )}
@@ -400,7 +415,7 @@ function TeamAccordion({ team, isMyTeam }: { team: Team; isMyTeam: boolean }) {
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-secondary/50 transition-colors"
       >
-        <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+        <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
         <span className="text-sm font-medium flex-1 text-left">{team.name}</span>
         <span className="text-xs text-txt-secondary font-mono">{formatPrice(team.budget_remaining)}</span>
         {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
