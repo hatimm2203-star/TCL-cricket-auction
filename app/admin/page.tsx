@@ -607,15 +607,50 @@ if (logoFile) {
       logo_url: finalLogoUrl || null,
     };
 
-    if (team) {
-      await supabase.from("teams").update(payload).eq("id", team.id);
-      toast.success("Team updated");
-    } else {
-      await supabase.from("teams").insert(payload);
-      toast.success("Team added");
+   try {
+  if (team) {
+    const { data, error } = await supabase
+      .from("teams")
+      .update(payload)
+      .eq("id", team.id)
+      .select();
+
+    if (error) {
+      throw error;
     }
-    setSaving(false);
-    onSaved();
+
+    if (!data || data.length === 0) {
+      throw new Error("No team was updated. Check database permissions.");
+    }
+
+    toast.success("Team updated successfully");
+  } else {
+    const { data, error } = await supabase
+      .from("teams")
+      .insert(payload)
+      .select();
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data || data.length === 0) {
+      throw new Error("Team was not added.");
+    }
+
+    toast.success("Team added successfully");
+  }
+
+  onSaved();
+  onClose();
+
+} catch (error: any) {
+  console.error("Team save error:", error);
+  toast.error(error.message || "Failed to save team");
+
+} finally {
+  setSaving(false);
+}
   };
 
   return (
