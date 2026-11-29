@@ -11,7 +11,7 @@ import type { Player, Team, AuctionSettings, AuctionState } from "@/types";
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
-  ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight,
+  ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -77,15 +77,62 @@ export default function AdminPage() {
   useRealtime("auction_settings", fetchSettings);
   useRealtime("auction_state", fetchAuctionState);
 
-  // Keep queue, bids, and budgets synced even if Realtime misses an event
+  // Keep queue, bids, budgets, and lock state synced even if Realtime misses an event
   useEffect(() => {
     const interval = setInterval(() => {
       fetchPlayers();
       fetchTeams();
       fetchAuctionState();
+      fetchLocked();
     }, 3000);
     return () => clearInterval(interval);
-  }, [fetchPlayers, fetchTeams, fetchAuctionState]);
+  }, [fetchPlayers, fetchTeams, fetchAuctionState, fetchLocked]);
+
+  const isEditingLocked = locked && auctionState?.status !== "paused";
+
+  const handleQuickPause = async () => {
+    const { error: stateErr } = await supabase
+      .from("auction_state")
+      .update({ status: "paused" })
+      .eq("id", 1);
+    if (stateErr) {
+      toast.error(stateErr.message);
+      return;
+    }
+    const { error: lockErr } = await supabase
+      .from("app_config")
+      .update({ value: "false" })
+      .eq("key", "auction_locked");
+    if (lockErr) {
+      toast.error(lockErr.message);
+      return;
+    }
+    toast.success("Auction paused — Admin editing unlocked (progress preserved)");
+    fetchAuctionState();
+    fetchLocked();
+  };
+
+  const handleQuickResume = async () => {
+    const { error: stateErr } = await supabase
+      .from("auction_state")
+      .update({ status: "live" })
+      .eq("id", 1);
+    if (stateErr) {
+      toast.error(stateErr.message);
+      return;
+    }
+    const { error: lockErr } = await supabase
+      .from("app_config")
+      .update({ value: "true" })
+      .eq("key", "auction_locked");
+    if (lockErr) {
+      toast.error(lockErr.message);
+      return;
+    }
+    toast.success("Auction resumed and locked");
+    fetchAuctionState();
+    fetchLocked();
+  };
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "players", label: "Players", icon: UserCircle },
@@ -99,17 +146,51 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
     <div className="min-h-screen relative z-10">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
             <span className="text-txt-secondary text-sm">/ ADMIN</span>
+            {auctionState?.status && (
+              <span
+                className={clsx(
+                  "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase",
+                  auctionState.status === "live"
+                    ? "bg-accent-green/20 text-accent-green"
+                    : auctionState.status === "paused"
+                      ? "bg-yellow-500/20 text-yellow-400"
+                      : "bg-txt-secondary/20 text-txt-secondary"
+                )}
+              >
+                {auctionState.status}
+              </span>
+            )}
           </div>
-          <button
-            onClick={() => { clearSession(); router.push("/"); }}
-            className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm"
-          >
-            <LogOut size={16} /> Exit
-          </button>
+          <div className="flex items-center gap-3">
+            {auctionState?.status === "live" && (
+              <button
+                type="button"
+                onClick={handleQuickPause}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-600/20 border border-yellow-500/40 text-yellow-300 hover:bg-yellow-600/30 text-xs font-medium transition-colors"
+              >
+                <Pause size={14} /> Pause & Unlock Admin
+              </button>
+            )}
+            {auctionState?.status === "paused" && (
+              <button
+                type="button"
+                onClick={handleQuickResume}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/20 border border-accent-green/40 text-accent-green hover:bg-accent-green/30 text-xs font-medium transition-colors"
+              >
+                <Play size={14} /> Resume Auction
+              </button>
+            )}
+            <button
+              onClick={() => { clearSession(); router.push("/"); }}
+              className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm"
+            >
+              <LogOut size={16} /> Exit
+            </button>
+          </div>
         </div>
         {/* Tabs */}
         <div className="max-w-7xl mx-auto px-6 flex gap-1">
@@ -132,12 +213,29 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-8">
+        {auctionState?.status === "paused" && (
+          <div className="mb-6 flex items-center justify-between gap-4 flex-wrap rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm">
+            <p className="text-yellow-200">
+              <span className="font-semibold">Auction Paused (Progress Saved):</span>{" "}
+              Admin player and team editing is unlocked. Click{" "}
+              <span className="font-semibold">Resume Auction</span> when ready to continue bidding.
+            </p>
+            <button
+              type="button"
+              onClick={handleQuickResume}
+              className="px-3.5 py-1.5 rounded-lg bg-accent-green hover:bg-accent-green/80 text-white font-display tracking-wider text-xs"
+            >
+              RESUME AUCTION
+            </button>
+          </div>
+        )}
+
         {tab === "players" && (
           <PlayersTab
             players={players}
             teams={teams}
             settings={settings}
-            locked={locked}
+            locked={isEditingLocked}
             onRefresh={fetchPlayers}
           />
         )}
@@ -147,7 +245,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             teams={teams}
             players={players}
             settings={settings}
-            locked={locked}
+            locked={isEditingLocked}
             onRefresh={fetchTeams}
           />
         )}
@@ -668,8 +766,10 @@ function TeamsTab({
             </div>
             {!locked && (
               <div className="flex gap-2 shrink-0">
-                <button onClick={() => { setEditTeam(team); setShowForm(true); }} className="p-2 hover:text-gold transition-colors"><Pencil size={14} /></button>
-                <button onClick={() => handleDelete(team)} className="p-2 hover:text-accent-red transition-colors"><Trash2 size={14} /></button>
+                <button onClick={() => { setEditTeam(team); setShowForm(true); }} className="p-2 hover:text-gold transition-colors" title="Edit team"><Pencil size={14} /></button>
+                {(squadCounts.get(team.id) ?? 0) === 0 && (
+                  <button onClick={() => handleDelete(team)} className="p-2 hover:text-accent-red transition-colors" title="Delete team"><Trash2 size={14} /></button>
+                )}
               </div>
             )}
           </div>
@@ -942,13 +1042,15 @@ function SettingsTab({
 
   const handlePause = async () => {
     await supabase.from("auction_state").update({ status: "paused" }).eq("id", 1);
-    toast.success("Auction paused");
+    await supabase.from("app_config").update({ value: "false" }).eq("key", "auction_locked");
+    toast.success("Auction paused — Admin editing unlocked (progress preserved)");
     onRefresh();
   };
 
   const handleResume = async () => {
     await supabase.from("auction_state").update({ status: "live" }).eq("id", 1);
-    toast.success("Auction resumed");
+    await supabase.from("app_config").update({ value: "true" }).eq("key", "auction_locked");
+    toast.success("Auction resumed and locked");
     onRefresh();
   };
 
