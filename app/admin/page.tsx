@@ -10,13 +10,13 @@ import { PLAYER_ROLES } from "@/lib/constants";
 import type { Player, Team, AuctionSettings, AuctionState } from "@/types";
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
-  Users, UserCircle, Settings, LayoutDashboard,
+  Users, UserCircle, Settings, LayoutDashboard, Wallet,
 } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
 
-type Tab = "players" | "teams" | "settings" | "overview";
+type Tab = "players" | "teams" | "management" | "settings" | "overview";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -73,12 +73,13 @@ export default function AdminPage() {
   useRealtime("auction_settings", fetchSettings);
   useRealtime("auction_state", fetchAuctionState);
 
-  const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
-    { id: "players", label: "Players", icon: UserCircle },
-    { id: "teams", label: "Teams", icon: Users },
-    { id: "settings", label: "Settings", icon: Settings },
-    { id: "overview", label: "Overview", icon: LayoutDashboard },
-  ];
+const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "players", label: "Players", icon: UserCircle },
+  { id: "teams", label: "Teams", icon: Users },
+  { id: "management", label: "Team Management", icon: Wallet },
+  { id: "settings", label: "Settings", icon: Settings },
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+];
 
   return (
     <div className="min-h-screen relative z-10">
