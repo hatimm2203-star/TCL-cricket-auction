@@ -266,7 +266,12 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
       </div>
     </div>
   ))}
-
+  </div>
+      )}
+    </div>
+  </>
+)}
+    
         {tab === "settings" && (
           <SettingsTab
             settings={settings}
