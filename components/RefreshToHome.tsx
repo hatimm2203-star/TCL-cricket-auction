@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { clearSession } from "@/lib/session";
 
 /**
- * Redirects back to the home page ("/") whenever the browser performs a page reload
- * on any sub-route (e.g. F5 / Ctrl+R / browser Refresh button).
+ * Redirects back to the home page ("/") once when a browser document reload
+ * occurs on any sub-route, without affecting subsequent client-side navigation.
  */
 export default function RefreshToHome() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const checkedRef = useRef(false);
 
   useEffect(() => {
-    if (!pathname || pathname === "/") return;
+    if (checkedRef.current) return;
+    checkedRef.current = true;
+
+    if (window.location.pathname === "/") return;
 
     const navEntries = performance.getEntriesByType?.("navigation") as
       | PerformanceNavigationTiming[]
@@ -27,9 +28,9 @@ export default function RefreshToHome() {
 
     if (isModernReload || isLegacyReload) {
       clearSession();
-      router.replace("/");
+      window.location.replace("/");
     }
-  }, [pathname, router]);
+  }, []);
 
   return null;
 }
