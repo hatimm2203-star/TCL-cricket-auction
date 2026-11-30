@@ -299,6 +299,7 @@ function PlayersTab({
   const [search, setSearch] = useState("");
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [csvText, setCsvText] = useState("");
+  const [shuffling, setShuffling] = useState(false);
 
   const filtered = players.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
@@ -315,19 +316,34 @@ function PlayersTab({
   };
 
   const handleRandomize = async () => {
+    if (shuffling) return;
     const unsold = players.filter((p) => p.status === "unsold");
     if (unsold.length === 0) { toast.error("No unsold players to shuffle"); return; }
 
-    const shuffled = [...unsold].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < shuffled.length; i++) {
-      await supabase.from("players").update({ queue_order: i + 1 }).eq("id", shuffled[i].id);
+    setShuffling(true);
+    try {
+      const shuffled = [...unsold].sort(() => Math.random() - 0.5);
+      await Promise.all(
+        shuffled.map((p, i) =>
+          supabase.from("players").update({ queue_order: i + 1 }).eq("id", p.id)
+        )
+      );
+      toast.success(`Shuffled ${shuffled.length} players`);
+      onRefresh();
+    } finally {
+      setShuffling(false);
     }
-    toast.success(`Shuffled ${shuffled.length} players`);
-    onRefresh();
   };
 
   const handleCsvImport = async () => {
     const lines = csvText.trim().split("\n").filter(Boolean);
+    const { data: maxRow } = await supabase
+      .from("players")
+      .select("queue_order")
+      .order("queue_order", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+    let nextOrder = (maxRow?.queue_order ?? 0) + 1;
     let imported = 0;
     for (const line of lines) {
       const [name, role, basePriceStr, country] = line.split(",").map((s) => s.trim());
@@ -339,6 +355,7 @@ function PlayersTab({
         role: validRole,
         base_price: basePrice,
         country: country || null,
+        queue_order: nextOrder++,
       });
       imported++;
     }
@@ -363,8 +380,8 @@ function PlayersTab({
             onChange={(e) => setSearch(e.target.value)}
             className="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary placeholder:text-txt-secondary/50 focus:outline-none focus:border-gold"
           />
-          <button onClick={handleRandomize} className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors">
-            <Shuffle size={14} /> Randomize Queue
+          <button onClick={handleRandomize} disabled={shuffling} className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors disabled:opacity-50">
+            <Shuffle size={14} /> {shuffling ? "Shuffling..." : "Randomize Queue"}
           </button>
           <button onClick={() => setShowCsvImport(!showCsvImport)} className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors">
             <Upload size={14} /> CSV Import
@@ -542,7 +559,16 @@ function PlayerForm({
         }
         toast.success("Player updated");
       } else {
-        const { error } = await supabase.from("players").insert(payload);
+        const { data: maxRow } = await supabase
+          .from("players")
+          .select("queue_order")
+          .order("queue_order", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+        const nextOrder = (maxRow?.queue_order ?? 0) + 1;
+        const { error } = await supabase
+          .from("players")
+          .insert({ ...payload, queue_order: nextOrder });
         if (error) {
           toast.error(error.message);
           return;

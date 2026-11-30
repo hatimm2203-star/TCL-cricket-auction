@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, DM_Sans, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import RefreshToHome from "@/components/RefreshToHome";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -34,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${bebasNeue.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}>
       <body className="font-body antialiased bg-[var(--bg-primary)] text-[var(--text-primary)] min-h-screen">
+        <RefreshToHome />
         {children}
         <Toaster
           position="top-right"
