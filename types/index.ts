@@ -83,10 +83,49 @@ export interface AuctionSettings {
   round_configs?: RoundConfig[] | null;
 }
 
-export type UserRole = "admin" | "auctioneer" | "team" | "spectator";
+export type UserRole = "admin" | "auctioneer" | "team" | "spectator" | "broadcast";
 
 export interface SessionData {
   role: UserRole;
   teamId?: string;
   teamName?: string;
+  adminToken?: string;
+  broadcastToken?: string;
+}
+
+export type BroadcastMode =
+  | "live_auction"
+  | "standby"
+  | "intermission"
+  | "squad_showcase"
+  | "round_summary";
+
+export type OverlayTheme = "broadcast_gold" | "minimal_bar" | "full_card";
+
+export interface BroadcastSettings {
+  id: number;
+  broadcast_mode: BroadcastMode;
+  overlay_theme: OverlayTheme;
+  show_player_card: boolean;
+  show_team_strip: boolean;
+  show_recent_bids: boolean;
+  show_timer: boolean;
+  show_round_banner: boolean;
+  show_sponsor: boolean;
+  sponsor_name: string | null;
+  sponsor_tagline: string | null;
+  sponsor_logo_url: string | null;
+  ticker_text: string | null;
+  standby_title: string | null;
+  updated_at?: string;
+}
+
+export interface BroadcastSecurityStatus {
+  has_password: boolean;
+  password_protection_enabled: boolean;
+  password_updated_at: string | null;
+  obs_access_enabled: boolean;
+  has_obs_token: boolean;
+  obs_token_hint: string | null;
+  obs_token_updated_at: string | null;
 }

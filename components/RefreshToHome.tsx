@@ -14,7 +14,7 @@ export default function RefreshToHome() {
     if (checkedRef.current) return;
     checkedRef.current = true;
 
-    if (window.location.pathname === "/") return;
+    if (window.location.pathname === "/" || window.location.pathname.startsWith("/overlay")) return;
 
     const navEntries = performance.getEntriesByType?.("navigation") as
       | PerformanceNavigationTiming[]

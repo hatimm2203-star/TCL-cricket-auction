@@ -77,3 +77,54 @@ begin
   );
 end;
 $$ language plpgsql;
+
+-- ============================================================
+-- Live Broadcast Settings, Hashed Security & OBS Token Tables
+-- ============================================================
+create table if not exists public.broadcast_settings (
+  id integer primary key default 1,
+  broadcast_mode text not null default 'live_auction',
+  overlay_theme text not null default 'broadcast_gold',
+  show_player_card boolean not null default true,
+  show_team_strip boolean not null default true,
+  show_recent_bids boolean not null default true,
+  show_timer boolean not null default true,
+  show_round_banner boolean not null default true,
+  show_sponsor boolean not null default true,
+  sponsor_name text,
+  sponsor_tagline text,
+  sponsor_logo_url text,
+  ticker_text text default 'TCL ALIRAJPUR • LIVE CRICKET AUCTION',
+  standby_title text default 'LIVE AUCTION BROADCAST STARTING SOON',
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.broadcast_security (
+  id integer primary key default 1,
+  password_hash text,
+  password_protection_enabled boolean not null default true,
+  password_version integer not null default 1,
+  password_updated_at timestamptz,
+  obs_access_enabled boolean not null default false,
+  obs_token_hash text,
+  obs_token_hint text,
+  obs_token_updated_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.broadcast_sessions (
+  id uuid primary key default gen_random_uuid(),
+  token_hash text not null unique,
+  scope text not null check (scope in ('admin', 'broadcast')),
+  password_version integer not null default 1,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.broadcast_settings enable row level security;
+alter table public.broadcast_security enable row level security;
+alter table public.broadcast_sessions enable row level security;
+
+revoke all on public.broadcast_settings from anon, authenticated;
+revoke all on public.broadcast_security from anon, authenticated;
+revoke all on public.broadcast_sessions from anon, authenticated;

@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
+import LiveBroadcastSecurityPanel from "@/components/LiveBroadcastSecurityPanel";
 import {
   DEFAULT_ROUND_CONFIGS,
   getEffectiveRoundConfigs,
@@ -42,7 +43,8 @@ export default function AdminPage() {
   // Auth check
   useEffect(() => {
     const session = getSession();
-    if (!session || session.role !== "admin") {
+    if (!session || session.role !== "admin" || !session.adminToken) {
+      clearSession();
       router.push("/");
     }
   }, [router]);
@@ -1617,6 +1619,9 @@ function SettingsTab({
           SAVE SETTINGS
         </button>
       </section>
+
+      {/* Live Broadcast Security */}
+      <LiveBroadcastSecurityPanel />
 
       {/* Passcode Management */}
       <section className="bg-surface-card border border-border rounded-xl p-6">

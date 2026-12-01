@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Shield, Gavel, Users, Eye, Monitor } from "lucide-react";
+import { Shield, Gavel, Users, Eye, Monitor, Radio } from "lucide-react";
 import clsx from "clsx";
 import { supabase } from "@/lib/supabase";
 import { setSession } from "@/lib/session";
@@ -45,6 +45,7 @@ export default function Home() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
+  const pendingAdminTokenRef = useRef<string | null>(null);
 
   const handleModeClick = async (mode: string) => {
     if (mode === "spectator") {
@@ -62,13 +63,15 @@ export default function Home() {
   };
 
   const validateAdminPasscode = async (passcode: string) => {
-    const { data } = await supabase
-      .from("app_config")
-      .select("value")
-      .eq("key", "admin_passcode")
-      .single();
-
-    return data?.value === passcode;
+    const { data, error } = await supabase.rpc("verify_admin_login", {
+      p_passcode: passcode,
+    });
+    if (!error && data?.valid && data?.admin_token) {
+      pendingAdminTokenRef.current = data.admin_token;
+      return true;
+    }
+    pendingAdminTokenRef.current = null;
+    return false;
   };
 
   const validateAuctioneerPasscode = async (passcode: string) => {
@@ -87,7 +90,11 @@ export default function Home() {
   };
 
   const handleAdminSuccess = () => {
-    setSession({ role: "admin" });
+    setSession({
+      role: "admin",
+      adminToken: pendingAdminTokenRef.current ?? undefined,
+    });
+    pendingAdminTokenRef.current = null;
     router.push("/admin");
   };
 
@@ -175,28 +182,51 @@ export default function Home() {
         ))}
       </div>
 
-      {/* PROJECTOR DISPLAY (16:9) */}
-      <div className="max-w-3xl w-full mt-5">
+      {/* PROJECTOR DISPLAY (16:9) & LIVE BROADCAST */}
+      <div className="max-w-3xl w-full mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           onClick={() => router.push("/display")}
-          className="group relative overflow-hidden w-full flex items-center justify-between gap-4 p-5 sm:px-8 rounded-2xl border border-gold/40 bg-surface-card hover:border-gold hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          className="group relative overflow-hidden w-full flex items-center justify-between gap-3 p-5 rounded-2xl border border-gold/40 bg-surface-card hover:border-gold hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
         >
           <div className="absolute top-0 left-0 w-full h-1 bg-gold scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors shrink-0">
-              <Monitor size={24} className="text-gold" />
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors shrink-0">
+              <Monitor size={22} className="text-gold" />
             </div>
-            <div>
-              <h2 className="font-display text-2xl tracking-wider text-txt-primary group-hover:text-gold transition-colors">
-                PROJECTOR DISPLAY (16:9)
+            <div className="min-w-0">
+              <h2 className="font-display text-xl tracking-wider text-txt-primary group-hover:text-gold transition-colors">
+                PROJECTOR DISPLAY
               </h2>
-              <p className="text-txt-secondary text-sm">
-                Landscape big-screen view with full player stats, live bids, team purses & squad counts
+              <p className="text-txt-secondary text-xs">
+                16:9 landscape hall display
               </p>
             </div>
           </div>
-          <span className="font-display text-sm tracking-wider px-3 py-1 rounded-full bg-gold/15 text-gold shrink-0">
+          <span className="font-display text-xs tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold shrink-0">
             OPEN
+          </span>
+        </button>
+
+        <button
+          onClick={() => router.push("/broadcast")}
+          className="group relative overflow-hidden w-full flex items-center justify-between gap-3 p-5 rounded-2xl border border-accent-blue/40 bg-surface-card hover:border-accent-blue hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
+        >
+          <div className="absolute top-0 left-0 w-full h-1 bg-accent-blue scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-accent-blue/10 transition-colors shrink-0">
+              <Radio size={22} className="text-accent-blue" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-xl tracking-wider text-txt-primary group-hover:text-accent-blue transition-colors">
+                LIVE BROADCAST
+              </h2>
+              <p className="text-txt-secondary text-xs">
+                Password-protected control room
+              </p>
+            </div>
+          </div>
+          <span className="font-display text-xs tracking-wider px-2.5 py-1 rounded-full bg-accent-blue/15 text-accent-blue shrink-0">
+            STUDIO
           </span>
         </button>
       </div>

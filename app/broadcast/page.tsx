@@ -1,0 +1,691 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import clsx from "clsx";
+import { toast } from "sonner";
+import {
+  Eye,
+  Gavel,
+  Lock,
+  LogOut,
+  MonitorPlay,
+  Radio,
+  Save,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Tv,
+  Upload,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { clearSession, getSession, setSession } from "@/lib/session";
+import { useAuctionState } from "@/lib/useAuctionState";
+import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
+import BroadcastOverlayView from "@/components/BroadcastOverlayView";
+import type {
+  BroadcastMode,
+  BroadcastSettings,
+  OverlayTheme,
+  Player,
+} from "@/types";
+
+const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
+  { id: "live_auction", label: "Live Auction", desc: "Active player card, bids & purses" },
+  { id: "standby", label: "Standby Slate", desc: "Pre-show / pause title card" },
+  { id: "intermission", label: "Intermission", desc: "Sold/unsold totals & top buy recap" },
+  { id: "squad_showcase", label: "Squad Showcase", desc: "All 8 team purses & squad grid" },
+  { id: "round_summary", label: "Round Roadmap", desc: "5-round rules & active stage" },
+];
+
+const OVERLAY_THEMES: { id: OverlayTheme; label: string; desc: string }[] = [
+  { id: "broadcast_gold", label: "Broadcast Gold", desc: "Full sports TV scoreboard HUD" },
+  { id: "minimal_bar", label: "Minimal Lower-Third", desc: "Compact transparent overlay over camera" },
+  { id: "full_card", label: "Full Screen Card", desc: "High-emphasis studio display card" },
+];
+
+export default function LiveBroadcastControlPage() {
+  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
+    useAuctionState();
+  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
+
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [authorized, setAuthorized] = useState(false);
+  const [protectionEnabled, setProtectionEnabled] = useState(true);
+  const [passwordConfigured, setPasswordConfigured] = useState(false);
+
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+
+  const [sessionToken, setSessionToken] = useState<string>("");
+  const [broadcastSettings, setBroadcastSettings] = useState<BroadcastSettings | null>(
+    null
+  );
+  const [draft, setDraft] = useState<BroadcastSettings | null>(null);
+  const [obsStatus, setObsStatus] = useState<{
+    enabled: boolean;
+    hasToken: boolean;
+    hint: string | null;
+  }>({ enabled: false, hasToken: false, hint: null });
+
+  const [allPlayers, setAllPlayers] = useState<Player[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const lockControlRoom = useCallback((message?: string) => {
+    const existing = getSession();
+    if (existing?.role === "broadcast") {
+      clearSession();
+    } else if (existing?.broadcastToken) {
+      setSession({ ...existing, broadcastToken: undefined });
+    }
+    setSessionToken("");
+    setAuthorized(false);
+    setBroadcastSettings(null);
+    setDraft(null);
+    if (message) setAuthError(message);
+  }, []);
+
+  const fetchControlRoomData = useCallback(
+    async (token: string, syncDraft = false) => {
+      const { data, error } = await supabase.rpc("get_broadcast_control_settings", {
+        p_session_token: token,
+      });
+
+      if (error || !data?.authorized || !data?.settings) {
+        lockControlRoom(
+          data?.error || "Broadcast session expired or password was changed. Please sign in again."
+        );
+        return false;
+      }
+
+      const loaded = data.settings as BroadcastSettings;
+      setBroadcastSettings(loaded);
+      setObsStatus({
+        enabled: Boolean(data.obs_access_enabled),
+        hasToken: Boolean(data.has_obs_token),
+        hint: data.obs_token_hint ?? null,
+      });
+      setProtectionEnabled(Boolean(data.protection_enabled));
+      if (syncDraft) {
+        setDraft(loaded);
+      }
+      return true;
+    },
+    [lockControlRoom]
+  );
+
+  // Initial auth check
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      setCheckingAuth(true);
+      const existingToken = getSession()?.broadcastToken ?? "";
+      const { data, error } = await supabase.rpc("verify_broadcast_session", {
+        p_session_token: existingToken,
+      });
+
+      if (!active) return;
+
+      if (error) {
+        setAuthError("Unable to verify broadcast security status");
+        setCheckingAuth(false);
+        return;
+      }
+
+      const isProtected = Boolean(data?.protection_enabled);
+      setProtectionEnabled(isProtected);
+      setPasswordConfigured(Boolean(data?.password_configured));
+
+      if (data?.valid) {
+        let tokenToUse = existingToken;
+        if (!tokenToUse && !isProtected) {
+          const { data: unlocked } = await supabase.rpc("verify_broadcast_password", {
+            p_password: null,
+          });
+          if (unlocked?.unlocked && unlocked?.session_token) {
+            tokenToUse = unlocked.session_token;
+            const cur = getSession();
+            setSession({
+              ...(cur ?? { role: "broadcast" }),
+              broadcastToken: tokenToUse,
+            });
+          }
+        }
+        if (tokenToUse) {
+          setSessionToken(tokenToUse);
+          const ok = await fetchControlRoomData(tokenToUse, true);
+          if (active && ok) setAuthorized(true);
+        }
+      } else {
+        lockControlRoom();
+      }
+      if (active) setCheckingAuth(false);
+    };
+
+    init();
+    return () => {
+      active = false;
+    };
+  }, [fetchControlRoomData, lockControlRoom]);
+
+  // Periodically re-verify session + refresh live player state when unlocked
+  useEffect(() => {
+    if (!authorized || !sessionToken) return;
+
+    const loadPlayers = async () => {
+      const { data } = await supabase
+        .from("players")
+        .select("id, name, role, status, sold_to, sold_price, auction_round");
+      if (data) setAllPlayers(data as Player[]);
+    };
+
+    loadPlayers();
+    const interval = setInterval(() => {
+      fetchControlRoomData(sessionToken, false);
+      loadPlayers();
+    }, 3500);
+
+    return () => clearInterval(interval);
+  }, [authorized, sessionToken, fetchControlRoomData]);
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifying) return;
+    setAuthError("");
+    setVerifying(true);
+    try {
+      const { data, error } = await supabase.rpc("verify_broadcast_password", {
+        p_password: passwordInput,
+      });
+
+      if (error || !data?.unlocked || !data?.session_token) {
+        setAuthError(data?.error || error?.message || "Invalid broadcast password");
+        setPasswordInput("");
+        return;
+      }
+
+      const token = data.session_token as string;
+      const existing = getSession();
+      setSession({
+        ...(existing ?? { role: "broadcast" }),
+        broadcastToken: token,
+      });
+      setSessionToken(token);
+      setPasswordInput("");
+
+      const ok = await fetchControlRoomData(token, true);
+      if (ok) {
+        setAuthorized(true);
+        toast.success("Broadcast Control Room unlocked");
+      }
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const persistSettings = async (patch: Partial<BroadcastSettings>, silent = false) => {
+    if (!sessionToken || !draft) return;
+    const nextDraft = { ...draft, ...patch };
+    setDraft(nextDraft);
+    setBroadcastSettings(nextDraft);
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("update_broadcast_settings", {
+        p_session_token: sessionToken,
+        p_payload: patch,
+      });
+
+      if (error || !data?.authorized) {
+        lockControlRoom(
+          data?.error || error?.message || "Session invalid. Please unlock again."
+        );
+        toast.error("Broadcast session locked — please sign in again");
+        return;
+      }
+
+      if (data.settings) {
+        setBroadcastSettings(data.settings as BroadcastSettings);
+        setDraft(data.settings as BroadcastSettings);
+      }
+      if (!silent) toast.success("Broadcast settings saved");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSponsorLogoUpload = async (file: File) => {
+    if (!draft || !sessionToken) return;
+    setUploadingLogo(true);
+    try {
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `broadcast-sponsor-${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("tcl player photos")
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        toast.error(`Sponsor logo upload failed: ${uploadError.message}`);
+        return;
+      }
+
+      const { data } = supabase.storage
+        .from("tcl player photos")
+        .getPublicUrl(filePath);
+
+      const url = `${data.publicUrl}?v=${Date.now()}`;
+      setDraft({ ...draft, sponsor_logo_url: url });
+      toast.success("Sponsor logo uploaded — click Save Settings to publish");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-surface-primary flex items-center justify-center text-txt-secondary">
+        <div className="flex items-center gap-3 font-mono text-sm">
+          <Radio size={18} className="text-gold animate-pulse" />
+          Checking Broadcast Security...
+        </div>
+      </div>
+    );
+  }
+
+  // Protected Password Gate: blocks Control Room, Settings, Overlay Config, Modes, Sponsor Settings, and Preview
+  if (!authorized || !draft || !broadcastSettings) {
+    return (
+      <div className="min-h-screen bg-surface-primary flex items-center justify-center p-5 text-txt-primary relative z-10">
+        <div className="w-full max-w-md bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-8 space-y-6 shadow-2xl">
+          <div className="text-center space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-full bg-gold/10 border border-gold/30 flex items-center justify-center">
+              <Lock size={28} className="text-gold" />
+            </div>
+            <h1 className="font-display text-3xl tracking-wider text-gold">
+              LIVE BROADCAST CONTROL ROOM
+            </h1>
+            <p className="text-xs text-txt-secondary leading-relaxed">
+              Enter the Broadcast Password configured in Admin Settings to access live broadcast controls, overlay configuration, sponsor settings, and preview.
+            </p>
+          </div>
+
+          {!passwordConfigured && protectionEnabled ? (
+            <div className="rounded-xl bg-accent-red/10 border border-accent-red/40 p-4 text-xs text-red-300 space-y-1">
+              <p className="font-semibold text-accent-red">
+                Broadcast Password Not Set Yet
+              </p>
+              <p>
+                An administrator must set a Live Broadcast Password inside{" "}
+                <strong>Admin → Settings → Live Broadcast Security</strong> before anyone can unlock this control room.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1.5 uppercase tracking-wider">
+                  Broadcast Password
+                </label>
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Enter broadcast password"
+                  autoFocus
+                  className={clsx(
+                    "w-full px-4 py-3 bg-surface-secondary border rounded-lg text-txt-primary placeholder:text-txt-secondary/50 focus:outline-none focus:border-gold font-mono text-center tracking-wider",
+                    authError ? "border-accent-red" : "border-border"
+                  )}
+                />
+              </div>
+
+              {authError && (
+                <p className="text-accent-red text-xs text-center font-medium">
+                  {authError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={!passwordInput || verifying}
+                className="w-full py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display text-xl tracking-wider rounded-lg transition-colors disabled:opacity-50"
+              >
+                {verifying ? "VERIFYING..." : "UNLOCK BROADCAST STUDIO"}
+              </button>
+            </form>
+          )}
+
+          <div className="text-center pt-2 border-t border-border/60">
+            <Link
+              href="/"
+              className="text-xs text-txt-secondary hover:text-gold transition-colors"
+            >
+              ← Back to TCL Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
+      {/* Control Room Header */}
+      <header className="sticky top-0 z-40 bg-surface-primary/90 backdrop-blur-md border-b border-border">
+        <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-2xl sm:text-3xl text-gold tracking-wider flex items-center gap-2">
+              <Radio size={22} className="text-accent-blue" /> LIVE BROADCAST CONTROL ROOM
+            </h1>
+            <span
+              className={clsx(
+                "px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1",
+                protectionEnabled
+                  ? "bg-accent-green/15 text-accent-green border border-accent-green/30"
+                  : "bg-yellow-500/15 text-yellow-300 border border-yellow-500/30"
+              )}
+            >
+              <ShieldCheck size={13} />
+              {protectionEnabled ? "Password Protected" : "Protection OFF"}
+            </span>
+            <span
+              className={clsx(
+                "px-2.5 py-0.5 rounded-full text-xs font-semibold",
+                obsStatus.enabled && obsStatus.hasToken
+                  ? "bg-accent-blue/15 text-accent-blue border border-accent-blue/30"
+                  : "bg-accent-red/15 text-accent-red border border-accent-red/30"
+              )}
+            >
+              OBS Overlay:{" "}
+              {obsStatus.enabled && obsStatus.hasToken
+                ? `Enabled (...${obsStatus.hint ?? ""})`
+                : "Disabled / No Token"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {protectionEnabled && (
+              <button
+                type="button"
+                onClick={() => lockControlRoom()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-accent-red hover:text-accent-red transition-colors"
+              >
+                <Lock size={14} /> Lock Studio
+              </button>
+            )}
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm text-txt-secondary hover:text-txt-primary transition-colors"
+            >
+              <LogOut size={15} /> Home
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1600px] mx-auto px-6 py-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
+        {/* Left: Broadcast Controls (Mode, Overlay Config, Sponsor Settings) */}
+        <div className="xl:col-span-5 space-y-6">
+          {/* Broadcast Mode Controls */}
+          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
+                <Tv size={18} /> BROADCAST MODE CONTROLS
+              </h2>
+              <span className="text-[11px] text-txt-secondary font-mono">Instant switch</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {BROADCAST_MODES.map((m) => {
+                const active = draft.broadcast_mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => persistSettings({ broadcast_mode: m.id })}
+                    className={clsx(
+                      "rounded-xl p-3 border text-left transition-all",
+                      active
+                        ? "border-gold bg-gold/15"
+                        : "border-border bg-surface-secondary/60 hover:border-gold/50"
+                    )}
+                  >
+                    <p
+                      className={clsx(
+                        "font-display text-sm tracking-wider",
+                        active ? "text-gold" : "text-txt-primary"
+                      )}
+                    >
+                      {m.label}
+                    </p>
+                    <p className="text-[11px] text-txt-secondary mt-0.5">{m.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Overlay Configuration */}
+          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
+              <Sliders size={18} /> OVERLAY CONFIGURATION
+            </h2>
+
+            <div>
+              <label className="block text-xs text-txt-secondary mb-2 uppercase tracking-wider">
+                Overlay Theme
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {OVERLAY_THEMES.map((t) => {
+                  const active = draft.overlay_theme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={saving}
+                      onClick={() => persistSettings({ overlay_theme: t.id })}
+                      className={clsx(
+                        "rounded-lg p-2.5 border text-left transition-colors",
+                        active
+                          ? "border-gold bg-gold/15"
+                          : "border-border bg-surface-secondary/50 hover:border-gold/50"
+                      )}
+                    >
+                      <p className={clsx("text-xs font-semibold", active ? "text-gold" : "text-txt-primary")}>
+                        {t.label}
+                      </p>
+                      <p className="text-[10px] text-txt-secondary mt-0.5">{t.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {(
+                [
+                  ["show_player_card", "Player Card"],
+                  ["show_team_strip", "Team Purses Strip"],
+                  ["show_recent_bids", "Recent Bids"],
+                  ["show_timer", "Countdown Timer"],
+                  ["show_round_banner", "Round Badge"],
+                  ["show_sponsor", "Sponsor Branding"],
+                ] as const
+              ).map(([field, label]) => {
+                const enabled = Boolean(draft[field]);
+                return (
+                  <button
+                    key={field}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => persistSettings({ [field]: !enabled })}
+                    className={clsx(
+                      "flex items-center justify-between px-3 py-2.5 rounded-lg border text-xs transition-colors",
+                      enabled
+                        ? "border-accent-green/50 bg-accent-green/10 text-txt-primary"
+                        : "border-border bg-surface-secondary/50 text-txt-secondary"
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={clsx(
+                        "font-mono text-[10px] font-bold px-2 py-0.5 rounded",
+                        enabled
+                          ? "bg-accent-green/20 text-accent-green"
+                          : "bg-border text-txt-secondary"
+                      )}
+                    >
+                      {enabled ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-border/60">
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1">
+                  Bottom Broadcast Ticker Text
+                </label>
+                <input
+                  value={draft.ticker_text ?? ""}
+                  onChange={(e) => setDraft({ ...draft, ticker_text: e.target.value })}
+                  placeholder="TCL ALIRAJPUR • LIVE CRICKET AUCTION"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1">
+                  Standby Slate Message
+                </label>
+                <input
+                  value={draft.standby_title ?? ""}
+                  onChange={(e) => setDraft({ ...draft, standby_title: e.target.value })}
+                  placeholder="LIVE AUCTION BROADCAST STARTING SOON"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Sponsor Settings */}
+          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+            <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
+              <Sparkles size={18} /> SPONSOR SETTINGS
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1">Sponsor Name</label>
+                <input
+                  value={draft.sponsor_name ?? ""}
+                  onChange={(e) => setDraft({ ...draft, sponsor_name: e.target.value })}
+                  placeholder="e.g. Alirajpur Motors"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1">Sponsor Tagline</label>
+                <input
+                  value={draft.sponsor_tagline ?? ""}
+                  onChange={(e) => setDraft({ ...draft, sponsor_tagline: e.target.value })}
+                  placeholder="e.g. Title Sponsor"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs text-txt-secondary">Sponsor Logo</label>
+              <div className="flex items-center gap-3 flex-wrap">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-surface-secondary border border-gold/40 text-gold hover:bg-gold/10 rounded-lg text-xs font-medium cursor-pointer transition-colors">
+                  <Upload size={14} />
+                  <span>{uploadingLogo ? "Uploading..." : "Upload Logo"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingLogo}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleSponsorLogoUpload(f);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                <input
+                  value={draft.sponsor_logo_url ?? ""}
+                  onChange={(e) => setDraft({ ...draft, sponsor_logo_url: e.target.value })}
+                  placeholder="Or paste logo image URL..."
+                  className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                persistSettings({
+                  sponsor_name: draft.sponsor_name,
+                  sponsor_tagline: draft.sponsor_tagline,
+                  sponsor_logo_url: draft.sponsor_logo_url,
+                  ticker_text: draft.ticker_text,
+                  standby_title: draft.standby_title,
+                })
+              }
+              className="w-full py-2.5 bg-gold hover:bg-gold-dim text-surface-primary font-display text-lg tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Save size={16} /> {saving ? "SAVING..." : "SAVE BROADCAST & SPONSOR SETTINGS"}
+            </button>
+          </section>
+        </div>
+
+        {/* Right: Live 16:9 Broadcast Preview */}
+        <div className="xl:col-span-7 space-y-4">
+          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-2">
+                <Eye size={18} className="text-gold" />
+                <h2 className="font-display text-xl tracking-wider text-gold">
+                  LIVE BROADCAST PREVIEW (16:9)
+                </h2>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-txt-secondary">
+                <MonitorPlay size={15} className="text-accent-blue" />
+                <span>
+                  OBS Overlay URL & Token are managed securely in{" "}
+                  <strong className="text-txt-primary">Admin → Settings → Live Broadcast Security</strong>.
+                </span>
+              </div>
+            </div>
+
+            <div className="w-full aspect-video rounded-xl overflow-hidden border border-gold/40 bg-[#050811] shadow-2xl">
+              <BroadcastOverlayView
+                broadcastSettings={draft}
+                auctionState={auctionState}
+                auctionSettings={auctionSettings}
+                currentPlayer={currentPlayer}
+                bids={bids}
+                teams={teams}
+                allPlayers={allPlayers}
+                outcome={outcome}
+                compactPreview
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-txt-secondary pt-1">
+              <span className="flex items-center gap-1.5">
+                <Gavel size={14} className="text-gold" />
+                Mode: <strong className="text-txt-primary uppercase">{draft.broadcast_mode.replace("_", " ")}</strong>
+                {" · "}
+                Theme: <strong className="text-txt-primary uppercase">{draft.overlay_theme.replace("_", " ")}</strong>
+              </span>
+              <span className="font-mono">
+                {allPlayers.filter((p) => p.status === "sold").length} / {allPlayers.length} Sold
+              </span>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
