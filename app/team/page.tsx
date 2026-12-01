@@ -10,9 +10,11 @@ import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid, getRemainingMandatorySlots } from "@/lib/budgetCalc";
 import { getBidIncrement, getMinNextBid } from "@/lib/bidIncrement";
+import { getActiveRoundInfo, getTeamRoundRestriction } from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
+import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import type { Player, Team, SessionData } from "@/types";
 import { LogOut, Plus, Minus, ChevronDown, ChevronUp, Trophy, AlertTriangle, List } from "lucide-react";
 import clsx from "clsx";
@@ -181,11 +183,19 @@ export default function TeamPage() {
   const hasPlayerOnBlock = !!auctionState?.current_player_id;
   const squadFull = settings ? mySquad.length >= settings.max_players_per_team : false;
   const cantAfford = maxBid < minNextBid;
+  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundRestriction = getTeamRoundRestriction(
+    session?.teamId,
+    currentPlayer?.role,
+    mySquad,
+    auctionState
+  );
 
   const getBidDisabledReason = (): string | null => {
     if (!isLive) return "Auction is not live";
     if (!hasPlayerOnBlock) return "No player on the block";
     if (isExpired) return "Timer has expired";
+    if (roundRestriction.blocked && roundRestriction.reason) return roundRestriction.reason;
     if (bidLockSeconds > 0) return `Bid locked (${bidLockSeconds}s)`;
     if (isMyBidHighest) return "You're already the highest bidder";
     if (squadFull) return `Squad full (${mySquad.length}/${settings?.max_players_per_team})`;
@@ -267,9 +277,35 @@ export default function TeamPage() {
       </header>
 
       <div className="max-w-4xl mx-auto px-6 py-6 space-y-6">
+        <RoundRoadmapBanner
+          auctionState={auctionState}
+          extraRight={
+            roundRestriction.label ? (
+              <span
+                className={clsx(
+                  "px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold",
+                  roundRestriction.blocked
+                    ? "bg-accent-red/20 text-accent-red"
+                    : "bg-gold/15 text-gold"
+                )}
+              >
+                Your Team — {roundRestriction.label}
+              </span>
+            ) : undefined
+          }
+        />
+
         {/* Auction Hero */}
         {currentPlayer ? (
           <div className="bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-6 animate-slide-up">
+            {roundRestriction.blocked && (
+              <div className="mb-4 px-4 py-3 rounded-xl bg-accent-red/10 border border-accent-red/30 text-accent-red flex items-center gap-2">
+                <AlertTriangle size={18} />
+                <span className="font-display tracking-wider text-base">
+                  {roundRestriction.reason} — You cannot bid further in {roundInfo.shortTitle}
+                </span>
+              </div>
+            )}
             {/* Bid Status Banner */}
             {isMyBidHighest ? (
               <div className="mb-4 px-4 py-3 rounded-xl bg-accent-green/10 border border-accent-green/30 text-accent-green flex items-center gap-2">

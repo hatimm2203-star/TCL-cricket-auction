@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
+import { getActiveRoundInfo } from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo, TeamCardWatermark } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
@@ -35,7 +36,7 @@ export default function ProjectorDisplayPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const fetchAllPlayers = useCallback(async () => {
-    const { data } = await supabase.from("players").select("id, status, sold_to, sold_price");
+    const { data } = await supabase.from("players").select("id, role, status, sold_to, sold_price");
     if (data) setAllPlayers(data as Player[]);
   }, []);
 
@@ -79,6 +80,7 @@ export default function ProjectorDisplayPage() {
   );
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
+  const roundInfo = getActiveRoundInfo(auctionState);
 
   if (isLoading) {
     return (
@@ -119,8 +121,13 @@ export default function ProjectorDisplayPage() {
                 : auctionState?.status?.toUpperCase()}
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gold/15 text-gold">
-              Round {auctionState?.current_round ?? 1}
+              {roundInfo.title}
             </span>
+            {!roundInfo.isUnsoldRound && (roundInfo.displayRound === 2 || roundInfo.displayRound === 4) && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-accent-blue/20 text-accent-blue hidden md:inline">
+                {roundInfo.displayRound === 2 ? "Max 2 All-rounders/Team" : "Max 1 Bowler/Team"}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3 text-xs">
@@ -357,6 +364,16 @@ export default function ProjectorDisplayPage() {
                   ? Math.max(0, Math.min(100, (team.budget_remaining / team.budget) * 100))
                   : 0;
               const isLeading = team.id === auctionState?.current_highest_team_id;
+              const arCount = allPlayers.filter(
+                (p) => p.sold_to === team.id && p.status === "sold" && p.role === "All-rounder"
+              ).length;
+              const bowlerCount = allPlayers.filter(
+                (p) => p.sold_to === team.id && p.status === "sold" && p.role === "Bowler"
+              ).length;
+              const isRoundCapped =
+                !roundInfo.isUnsoldRound &&
+                ((roundInfo.displayRound === 2 && arCount >= 2) ||
+                  (roundInfo.displayRound === 4 && bowlerCount >= 1));
 
               return (
                 <div
@@ -386,11 +403,18 @@ export default function ProjectorDisplayPage() {
                       </div>
                     </div>
 
-                    {isLeading && (
-                      <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-bold uppercase tracking-wider shrink-0">
-                        Leading
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isRoundCapped && (
+                        <span className="px-2 py-0.5 rounded-full bg-accent-red/20 text-accent-red text-[10px] font-bold uppercase tracking-wider">
+                          R{roundInfo.displayRound} Cap
+                        </span>
+                      )}
+                      {isLeading && (
+                        <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-bold uppercase tracking-wider">
+                          Leading
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="relative z-10 mt-2 space-y-1.5">

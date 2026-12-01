@@ -9,14 +9,21 @@ import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid } from "@/lib/budgetCalc";
+import {
+  TCL_ROUNDS,
+  getActiveRoundInfo,
+  getRoundRemainingPlayers,
+  checkAuctionCompletionReady,
+} from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
-import type { Player, Team } from "@/types";
+import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
+import type { AuctionState, Player, Team } from "@/types";
 import {
   LogOut, SkipForward, Gavel, XCircle, Undo2, RotateCcw,
-  ChevronDown, ChevronUp, Users, List, Monitor,
+  ChevronDown, ChevronUp, Users, List, Monitor, CheckCircle2, ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -30,8 +37,8 @@ export default function AuctioneerPage() {
   const [lastSoldPlayer, setLastSoldPlayer] = useState<{ playerId: string; teamId: string; amount: number } | null>(null);
   const [showSoldStamp, setShowSoldStamp] = useState(false);
   const [autoCloseTriggered, setAutoCloseTriggered] = useState(false);
+  const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
-  const [playerCategories, setPlayerCategories] = useState<{ id: string; name: string; sort_order: number }[]>([]);
   const [processingAction, setProcessingAction] = useState<string | null>(null);
   
   const prevPlayerRef = useRef<string | null>(null);
@@ -44,23 +51,14 @@ export default function AuctioneerPage() {
   }, [router]);
 
   const fetchUnsoldPlayers = useCallback(async () => {
-    const [{ data: categories }, { data: players }] = await Promise.all([
-      supabase.from("player_categories").select("id, name, sort_order").order("sort_order", { ascending: true }),
-      supabase.from("players").select("*").eq("status", "unsold").order("queue_order", { ascending: true, nullsFirst: false }),
-    ]);
+    const { data: players } = await supabase
+      .from("players")
+      .select("*")
+      .order("queue_order", { ascending: true, nullsFirst: false });
 
-    if (categories) setPlayerCategories(categories);
     if (players) {
-      const categoryOrder = new Map((categories ?? []).map((category, index) => [category.name, index]));
-      const sortedPlayers = [...players].sort((a, b) => {
-        const aCategory = a.category || "Category 1";
-        const bCategory = b.category || "Category 1";
-        const aOrder = categoryOrder.get(aCategory) ?? Number.MAX_SAFE_INTEGER;
-        const bOrder = categoryOrder.get(bCategory) ?? Number.MAX_SAFE_INTEGER;
-        if (aOrder !== bOrder) return aOrder - bOrder;
-        return (a.queue_order ?? Number.MAX_SAFE_INTEGER) - (b.queue_order ?? Number.MAX_SAFE_INTEGER);
-      });
-      setUnsoldPlayers(sortedPlayers);
+      setAllPlayers(players);
+      setUnsoldPlayers(players.filter((p) => p.status === "unsold"));
     }
   }, []);
 
@@ -239,17 +237,24 @@ const handleNextPlayer = async () => {
   try {
     const { data: auctionStage } = await supabase
       .from("auction_state")
-      .select("unsold_round_active")
+      .select("current_round, unsold_round_active")
       .eq("id", 1)
       .single();
 
-    const isUnsoldRound = auctionStage?.unsold_round_active ?? false;
+    const isUnsoldRound = Boolean(auctionStage?.unsold_round_active);
+    const activeRound = auctionStage?.current_round ?? 1;
 
-    const { data: nextPlayer } = await supabase
+    let query = supabase
       .from("players")
       .select("*")
       .eq("status", "unsold")
-      .eq("main_auction_done", isUnsoldRound)
+      .eq("main_auction_done", false);
+
+    if (!isUnsoldRound) {
+      query = query.eq("auction_round", activeRound);
+    }
+
+    const { data: nextPlayer } = await query
       .order("queue_order", { ascending: true, nullsFirst: false })
       .limit(1)
       .maybeSingle();
@@ -257,8 +262,8 @@ const handleNextPlayer = async () => {
     if (!nextPlayer) {
       toast.info(
         isUnsoldRound
-          ? "No more unsold players in this round"
-          : "Main auction completed. All remaining players are unsold."
+          ? "No more waiting players in this Unsold Round cycle"
+          : `Round ${activeRound} is finished. Advance to the next round.`
       );
       return;
     }
@@ -345,21 +350,90 @@ const handleNextPlayer = async () => {
     }
   };
 
-  const handleStartUnsoldRound = async () => {
-    if (!confirm(`Re-introduce ${unsoldCount} unsold players for Round ${(auctionState?.current_round ?? 1) + 1}?`)) return;
+  const handleAdvanceRound = async () => {
+    if (processingAction) return;
+    const nextRoundNum = (auctionState?.current_round ?? 1) + 1;
+    const nextMeta = TCL_ROUNDS[nextRoundNum - 1];
+    if (!confirm(`Start ${nextMeta?.title ?? `Round ${nextRoundNum}`}?`)) return;
 
-    const { data, error } = await supabase.rpc("start_unsold_round");
-    if (error || data?.error) {
-      toast.error(data?.error || error?.message || "Failed to start unsold round");
+    setProcessingAction("advance");
+    try {
+      const { data, error } = await supabase.rpc("advance_auction_round");
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to advance round");
+        return;
+      }
+      toast.success(`${nextMeta?.title ?? `Round ${data.round}`} started!`);
+      refetch();
+      fetchUnsoldPlayers();
+    } finally {
+      setProcessingAction(null);
+    }
+  };
+
+  const handleStartUnsoldRound = async () => {
+    if (processingAction) return;
+    const nextCycle = roundInfo.isUnsoldRound ? roundInfo.cycle + 1 : 1;
+    if (
+      !confirm(
+        `Start Round 5 — Unsold Round (Cycle ${nextCycle}) with ${unsoldCount} unsold player(s)?`
+      )
+    ) {
       return;
     }
-    toast.success(`Unsold Round ${data.round} started with ${data.players_queued} players`);
-    refetch();
+
+    setProcessingAction("unsold_round");
+    try {
+      const { data, error } = await supabase.rpc("start_unsold_round");
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to start unsold round");
+        return;
+      }
+      toast.success(
+        `Unsold Round (Cycle ${data.cycle}) started with ${data.players_queued} players`
+      );
+      refetch();
+      fetchUnsoldPlayers();
+    } finally {
+      setProcessingAction(null);
+    }
+  };
+
+  const handleCompleteAuction = async () => {
+    if (processingAction) return;
+    if (!completionCheck.ready) {
+      toast.error(completionCheck.message ?? "Auction cannot be completed yet");
+      return;
+    }
+    if (!confirm("All 64 players are sold and all teams have 8+ players. Mark auction COMPLETE?")) {
+      return;
+    }
+
+    setProcessingAction("complete");
+    try {
+      const { data, error } = await supabase.rpc("complete_auction");
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to complete auction");
+        return;
+      }
+      toast.success("Auction completed!");
+      refetch();
+    } finally {
+      setProcessingAction(null);
+    }
   };
 
   const isLive = auctionState?.status === "live";
   const hasPlayerOnBlock = !!auctionState?.current_player_id;
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
+  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundRemainingPlayers = getRoundRemainingPlayers(allPlayers, auctionState);
+  const roundRemainingCount = roundRemainingPlayers.length;
+  const completionCheck = checkAuctionCompletionReady(
+    allPlayers,
+    teams,
+    settings?.min_players_per_team
+  );
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center"><div className="skeleton w-96 h-64 rounded-2xl" /></div>;
@@ -383,7 +457,7 @@ const handleNextPlayer = async () => {
               {auctionState?.status?.toUpperCase()}
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gold/20 text-gold">
-              Round {auctionState?.current_round ?? 1}
+              {roundInfo.shortTitle}
             </span>
           </div>
           <div className="flex items-center gap-4">
@@ -404,6 +478,14 @@ const handleNextPlayer = async () => {
       <div className="max-w-[1600px] mx-auto px-6 py-6 flex gap-6">
         {/* Left Panel */}
         <div className="flex-1 min-w-0 space-y-6">
+          <RoundRoadmapBanner
+            auctionState={auctionState}
+            extraRight={
+              <span className="text-xs font-mono text-gold">
+                {roundRemainingCount} left in round · {unsoldCount} total unsold
+              </span>
+            }
+          />
           {/* Auction Hero */}
           {currentPlayer ? (
             <div className="relative bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-8 animate-slide-up">
@@ -510,10 +592,10 @@ const handleNextPlayer = async () => {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={handleNextPlayer}
-              disabled={!isLive || hasPlayerOnBlock || processingAction !== null}
+              disabled={!isLive || hasPlayerOnBlock || roundRemainingCount === 0 || processingAction !== null}
               className="flex items-center gap-2 px-6 py-3 bg-gold hover:bg-gold-dim text-surface-primary font-display tracking-wider rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
-              <SkipForward size={18} /> NEXT PLAYER
+              <SkipForward size={18} /> NEXT PLAYER ({roundRemainingCount})
             </button>
             <button
               onClick={handleSell}
@@ -539,12 +621,35 @@ const handleNextPlayer = async () => {
                 <Undo2 size={18} /> UNDO
               </button>
             )}
-            {!hasPlayerOnBlock && unsoldCount > 0 && isLive && (
+            {isLive && !hasPlayerOnBlock && roundRemainingCount === 0 && !roundInfo.isUnsoldRound && roundInfo.displayRound < 4 && (
+              <button
+                onClick={handleAdvanceRound}
+                disabled={processingAction !== null}
+                className="flex items-center gap-2 px-6 py-3 bg-accent-blue hover:bg-accent-blue/80 text-white font-display tracking-wider rounded-lg transition-colors disabled:opacity-40"
+              >
+                <ArrowRight size={18} /> START ROUND {roundInfo.displayRound + 1}
+              </button>
+            )}
+            {isLive && !hasPlayerOnBlock && roundRemainingCount === 0 && (roundInfo.displayRound >= 4 || roundInfo.isUnsoldRound) && unsoldCount > 0 && (
               <button
                 onClick={handleStartUnsoldRound}
-                className="flex items-center gap-2 px-6 py-3 border border-gold/50 text-gold hover:bg-gold/10 font-display tracking-wider rounded-lg transition-colors"
+                disabled={processingAction !== null}
+                className="flex items-center gap-2 px-6 py-3 border border-gold/60 bg-gold/10 text-gold hover:bg-gold/20 font-display tracking-wider rounded-lg transition-colors disabled:opacity-40"
               >
-                <RotateCcw size={18} /> UNSOLD ROUND ({unsoldCount})
+                <RotateCcw size={18} />{" "}
+                {roundInfo.isUnsoldRound
+                  ? `UNSOLD CYCLE ${roundInfo.cycle + 1} (${unsoldCount})`
+                  : `START ROUND 5 — UNSOLD (${unsoldCount})`}
+              </button>
+            )}
+            {isLive && !hasPlayerOnBlock && unsoldCount === 0 && (
+              <button
+                onClick={handleCompleteAuction}
+                disabled={!completionCheck.ready || processingAction !== null}
+                title={completionCheck.message ?? undefined}
+                className="flex items-center gap-2 px-6 py-3 bg-accent-green hover:bg-accent-green/80 text-white font-display tracking-wider rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <CheckCircle2 size={18} /> COMPLETE AUCTION
               </button>
             )}
           </div>
@@ -571,7 +676,7 @@ const handleNextPlayer = async () => {
           )}
 
           {/* Remaining Players Queue */}
-          <RemainingPlayersPanel players={unsoldPlayers} categories={playerCategories} />
+          <RemainingPlayersPanel players={unsoldPlayers} auctionState={auctionState} />
         </div>
 
         {/* Right Sidebar — Teams */}
@@ -585,6 +690,7 @@ const handleNextPlayer = async () => {
                 key={team.id}
                 team={team}
                 settings={settings}
+                auctionState={auctionState}
                 isHighest={team.id === auctionState?.current_highest_team_id}
               />
             ))}
@@ -596,10 +702,11 @@ const handleNextPlayer = async () => {
 }
 
 function TeamSidebarCard({
-  team, settings, isHighest,
+  team, settings, auctionState, isHighest,
 }: {
   team: Team;
   settings: import("@/types").AuctionSettings | null;
+  auctionState: AuctionState | null;
   isHighest: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -622,12 +729,19 @@ function TeamSidebarCard({
 
   const maxBid = settings ? calculateMaxBid(team, squad.length, settings) : team.budget_remaining;
   const isSquadFull = settings ? squad.length >= settings.max_players_per_team : false;
+  const roundInfo = getActiveRoundInfo(auctionState);
+  const arCount = squad.filter((p) => p.role === "All-rounder").length;
+  const bowlerCount = squad.filter((p) => p.role === "Bowler").length;
+  const isRoundRestricted =
+    !roundInfo.isUnsoldRound &&
+    ((roundInfo.displayRound === 2 && arCount >= 2) ||
+      (roundInfo.displayRound === 4 && bowlerCount >= 1));
 
   return (
     <div className={clsx(
       "bg-surface-card border rounded-xl overflow-hidden transition-all",
       isHighest ? "border-gold animate-gold-glow" : "border-border",
-      isSquadFull && "opacity-50"
+      (isSquadFull || isRoundRestricted) && "opacity-60"
     )}>
       <button
         onClick={() => setExpanded(!expanded)}
@@ -636,10 +750,23 @@ function TeamSidebarCard({
         <div className="w-2 h-10 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
         <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
         <div className="flex-1 min-w-0">
-          <p className="font-medium text-sm truncate">{team.name}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium text-sm truncate">{team.name}</p>
+            {isRoundRestricted && (
+              <span className="px-1.5 py-0.5 rounded bg-accent-red/20 text-accent-red text-[9px] font-bold uppercase shrink-0">
+                R{roundInfo.displayRound} Cap
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-3 text-xs text-txt-secondary">
             <span className="font-mono">{formatPrice(team.budget_remaining)}</span>
             <span>{squad.length}{settings ? `/${settings.max_players_per_team}` : ""}</span>
+            {!roundInfo.isUnsoldRound && roundInfo.displayRound === 2 && (
+              <span className="font-mono text-[10px] text-gold">AR {arCount}/2</span>
+            )}
+            {!roundInfo.isUnsoldRound && roundInfo.displayRound === 4 && (
+              <span className="font-mono text-[10px] text-gold">BWL {bowlerCount}/1</span>
+            )}
           </div>
           <p className="text-[10px] text-txt-secondary font-mono mt-0.5">
             Max bid: {formatPrice(Math.max(0, maxBid))}
@@ -663,26 +790,49 @@ function TeamSidebarCard({
 
 function RemainingPlayersPanel({
   players,
-  categories,
+  auctionState,
 }: {
   players: Player[];
-  categories: { id: string; name: string; sort_order: number }[];
+  auctionState: AuctionState | null;
 }) {
   const [expanded, setExpanded] = useState(false);
 
   if (players.length === 0) return null;
 
-  const categoryNames = [
-    ...categories.map((category) => category.name),
-    ...Array.from(new Set(players.map((player) => player.category || "Category 1")))
-      .filter((name) => !categories.some((category) => category.name === name)),
-  ];
-  const groupedPlayers = categoryNames
-    .map((name) => ({
-      name,
-      players: players.filter((player) => (player.category || "Category 1") === name),
-    }))
-    .filter((group) => group.players.length > 0);
+  const isUnsoldRound = Boolean(auctionState?.unsold_round_active) || (auctionState?.current_round ?? 1) >= 5;
+
+  const groupedPlayers = isUnsoldRound
+    ? [
+        {
+          name: "Round 5 — Unsold Pool (All Categories)",
+          players: [...players].sort(
+            (a, b) =>
+              (a.queue_order ?? Number.MAX_SAFE_INTEGER) -
+              (b.queue_order ?? Number.MAX_SAFE_INTEGER)
+          ),
+        },
+      ]
+    : TCL_ROUNDS.slice(0, 4)
+        .map((meta) => ({
+          name: meta.title,
+          players: players
+            .filter(
+              (p) =>
+                (p.auction_round ?? 1) === meta.round && !Boolean(p.main_auction_done)
+            )
+            .sort(
+              (a, b) =>
+                (a.queue_order ?? Number.MAX_SAFE_INTEGER) -
+                (b.queue_order ?? Number.MAX_SAFE_INTEGER)
+            ),
+        }))
+        .concat([
+          {
+            name: "Deferred to Round 5 (Unsold)",
+            players: players.filter((p) => Boolean(p.main_auction_done)),
+          },
+        ])
+        .filter((group) => group.players.length > 0);
 
   return (
     <div className="bg-surface-card border border-border rounded-xl overflow-hidden">
@@ -692,11 +842,10 @@ function RemainingPlayersPanel({
       >
         <div className="flex items-center gap-2">
           <List size={16} className="text-txt-secondary" />
-          <h3 className="font-display text-lg tracking-wider">REMAINING PLAYERS</h3>
+          <h3 className="font-display text-lg tracking-wider">REMAINING PLAYERS BY ROUND</h3>
           <span className="ml-1 px-2.5 py-0.5 bg-gold/20 text-gold text-xs font-semibold rounded-full">
             {players.length}
           </span>
-          <span className="text-xs text-txt-secondary">({groupedPlayers.length} categories)</span>
         </div>
         <div className="flex items-center gap-3">
           {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}

@@ -5,10 +5,12 @@ import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
+import { getActiveRoundInfo } from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
+import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import type { Player, Team } from "@/types";
 import { Gavel, Search, ArrowUpDown, Monitor } from "lucide-react";
 import Link from "next/link";
@@ -45,6 +47,7 @@ export default function SpectatorPage() {
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
   const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
+  const roundInfo = getActiveRoundInfo(auctionState);
 
   if (isLoading) {
     return (
@@ -71,11 +74,9 @@ export default function SpectatorPage() {
             )}>
               {auctionState?.status === "live" ? "LIVE" : auctionState?.status?.toUpperCase()}
             </span>
-            {auctionState && auctionState.current_round > 1 && (
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gold/20 text-gold">
-                Round {auctionState.current_round}
-              </span>
-            )}
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gold/20 text-gold">
+              {roundInfo.shortTitle}
+            </span>
           </div>
           <div className="flex items-center gap-4">
             <Link
@@ -90,6 +91,8 @@ export default function SpectatorPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-6 space-y-8">
+        <RoundRoadmapBanner auctionState={auctionState} />
+
         {/* Section 1: Auction Hero */}
         <section>
           {currentPlayer ? (

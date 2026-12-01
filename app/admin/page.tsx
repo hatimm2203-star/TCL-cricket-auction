@@ -18,6 +18,12 @@ import clsx from "clsx";
 import { toast } from "sonner";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
+import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
+import {
+  getRoundRemainingPlayers,
+  getActiveRoundInfo,
+  checkAuctionCompletionReady,
+} from "@/lib/auctionRules";
 
 type Tab = "players" | "teams" | "management" | "settings" | "overview";
 
@@ -272,6 +278,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             auctionState={auctionState}
             locked={locked}
             teams={teams}
+            players={players}
             onRefresh={() => { fetchSettings(); fetchAuctionState(); fetchLocked(); fetchPlayers(); fetchTeams(); }}
           />
         )}
@@ -317,18 +324,18 @@ function PlayersTab({
 
   const handleRandomize = async () => {
     if (shuffling) return;
-    const unsold = players.filter((p) => p.status === "unsold");
-    if (unsold.length === 0) { toast.error("No unsold players to shuffle"); return; }
-
     setShuffling(true);
     try {
-      const shuffled = [...unsold].sort(() => Math.random() - 0.5);
-      await Promise.all(
-        shuffled.map((p, i) =>
-          supabase.from("players").update({ queue_order: i + 1 }).eq("id", p.id)
-        )
+      const { data, error } = await supabase.rpc("randomize_tcl_queue");
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to randomize queue");
+        return;
+      }
+      toast.success(
+        data?.mode === "tcl_4_rounds"
+          ? `Assigned & shuffled ${data.shuffled} players into Rounds 1–4`
+          : `Shuffled ${data?.shuffled ?? 0} players in the active round`
       );
-      toast.success(`Shuffled ${shuffled.length} players`);
       onRefresh();
     } finally {
       setShuffling(false);
@@ -420,6 +427,7 @@ function PlayersTab({
           <thead>
             <tr className="border-b border-border text-txt-secondary text-left">
               <th className="pb-3 pr-4">#</th>
+              <th className="pb-3 pr-4">Round</th>
               <th className="pb-3 pr-4">Name</th>
               <th className="pb-3 pr-4">Role</th>
               <th className="pb-3 pr-4">Base Price</th>
@@ -433,6 +441,11 @@ function PlayersTab({
             {filtered.map((player, i) => (
               <tr key={player.id} className="border-b border-border/50 hover:bg-surface-secondary/50">
                 <td className="py-3 pr-4 text-txt-secondary">{player.queue_order ?? i + 1}</td>
+                <td className="py-3 pr-4">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-secondary text-gold">
+                    R{player.auction_round ?? "—"}
+                  </span>
+                </td>
                 <td className="py-3 pr-4">
                   <div className="flex items-center gap-2.5">
                     <PlayerPhoto
@@ -566,9 +579,11 @@ function PlayerForm({
           .limit(1)
           .maybeSingle();
         const nextOrder = (maxRow?.queue_order ?? 0) + 1;
+        const defaultRound =
+          role === "All-rounder" ? 2 : role === "Bowler" ? 4 : 3;
         const { error } = await supabase
           .from("players")
-          .insert({ ...payload, queue_order: nextOrder });
+          .insert({ ...payload, queue_order: nextOrder, auction_round: defaultRound });
         if (error) {
           toast.error(error.message);
           return;
@@ -986,12 +1001,13 @@ if (logoFile) {
 
 // ─── Settings Tab ───────────────────────────────────────────────────────────
 function SettingsTab({
-  settings, auctionState, locked, teams, onRefresh,
+  settings, auctionState, locked, teams, players, onRefresh,
 }: {
   settings: AuctionSettings | null;
   auctionState: AuctionState | null;
   locked: boolean;
   teams: Team[];
+  players: Player[];
   onRefresh: () => void;
 }) {
   const [bidIncrement, setBidIncrement] = useState(settings?.bid_increment ?? 100);
@@ -1128,10 +1144,32 @@ function SettingsTab({
   }).eq("id", 1);
 
   await supabase.from("app_config").update({ value: "false" }).eq("key", "auction_locked");
+  await supabase.rpc("randomize_tcl_queue");
 
-  toast.success("Auction has been fully reset");
+  toast.success("Auction has been fully reset into Rounds 1–4");
   onRefresh();
 };
+
+  const completionCheck = checkAuctionCompletionReady(
+    players,
+    teams,
+    settings?.min_players_per_team
+  );
+
+  const handleCompleteAuction = async () => {
+    if (!completionCheck.ready) {
+      toast.error(completionCheck.message ?? "Cannot complete auction yet");
+      return;
+    }
+    if (!confirm("Mark this auction as COMPLETED?")) return;
+    const { data, error } = await supabase.rpc("complete_auction");
+    if (error || data?.error) {
+      toast.error(data?.error || error?.message || "Failed to complete auction");
+      return;
+    }
+    toast.success("Auction marked COMPLETED!");
+    onRefresh();
+  };
 
   const updateAdminPasscode = async () => {
     if (!currentAdminPass.trim() || !adminPass.trim() || updatingPasscode) return;
@@ -1338,10 +1376,25 @@ function SettingsTab({
               RESUME AUCTION
             </button>
           )}
+          {auctionState?.status === "live" && (
+            <button
+              onClick={handleCompleteAuction}
+              disabled={!completionCheck.ready}
+              title={completionCheck.message ?? undefined}
+              className="px-6 py-3 bg-accent-blue hover:bg-accent-blue/80 text-white font-display tracking-wider rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              COMPLETE AUCTION
+            </button>
+          )}
           <button onClick={handleReset} className="px-6 py-3 bg-accent-red/20 border border-accent-red/50 text-accent-red hover:bg-accent-red/30 font-display tracking-wider rounded-lg transition-colors">
             RESET ENTIRE AUCTION
           </button>
         </div>
+        {!completionCheck.ready && auctionState?.status !== "completed" && (
+          <p className="text-xs text-txt-secondary mt-3">
+            Completion rule: {completionCheck.message}
+          </p>
+        )}
         <p className="text-txt-secondary text-xs mt-4">
           Current status: <span className="font-mono text-gold">{auctionState?.status ?? "loading..."}</span>
           {locked && <span className="ml-3 text-accent-red">(Locked)</span>}
@@ -1484,7 +1537,7 @@ function TeamManagementTab({
   const isAnyActionBusy =
     releasingPlayerId !== null || assigning || adjustingBudget || savingReassign || queueBusy;
 
-  const isUnsoldRound = Boolean(auctionState?.unsold_round_active);
+  const roundInfo = getActiveRoundInfo(auctionState);
   const currentPlayer =
     (auctionState?.current_player_id
       ? players.find((p) => p.id === auctionState.current_player_id)
@@ -1493,14 +1546,8 @@ function TeamManagementTab({
     ? teams.find((t) => t.id === auctionState.current_highest_team_id)
     : undefined;
 
-  // Derive upcoming queue using the exact same filter/sort as AuctioneerPage handleNextPlayer
-  const upcomingQueue = players
-    .filter((p) => p.status === "unsold" && Boolean(p.main_auction_done) === isUnsoldRound)
-    .sort(
-      (a, b) =>
-        (a.queue_order ?? Number.MAX_SAFE_INTEGER) -
-        (b.queue_order ?? Number.MAX_SAFE_INTEGER)
-    );
+  // Derive upcoming queue for the currently active round/cycle
+  const upcomingQueue = getRoundRemainingPlayers(players, auctionState);
   const nextUpPlayers = upcomingQueue.slice(0, 5);
 
   const unsoldAssignablePlayers = players
@@ -1915,8 +1962,11 @@ function TeamManagementTab({
   const commitQueueOrder = async (ordered: Player[], successMessage: string) => {
     setQueueBusy(true);
     try {
+      const baseOrder = Math.min(
+        ...ordered.map((p, idx) => p.queue_order ?? idx + 1)
+      );
       for (let i = 0; i < ordered.length; i++) {
-        const nextOrder = i + 1;
+        const nextOrder = baseOrder + i;
         if (ordered[i].queue_order !== nextOrder) {
           const { error } = await supabase
             .from("players")
@@ -2004,13 +2054,11 @@ function TeamManagementTab({
         return;
       }
 
-      const currentRoundFlag = Boolean(freshState.unsold_round_active);
-
       const { error: returnErr } = await supabase
         .from("players")
         .update({
           status: "unsold",
-          main_auction_done: currentRoundFlag,
+          main_auction_done: false,
         })
         .eq("id", currentPlayer.id);
 
@@ -2082,14 +2130,15 @@ function TeamManagementTab({
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span className="px-2.5 py-1 rounded-full bg-surface-secondary text-txt-secondary">
-              Round {auctionState?.current_round ?? 1}
-              {isUnsoldRound ? " (Unsold Round)" : ""}
+              {roundInfo.shortTitle}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-gold/15 text-gold font-mono">
-              {upcomingQueue.length} waiting in queue
+              {upcomingQueue.length} waiting in round
             </span>
           </div>
         </div>
+
+        <RoundRoadmapBanner auctionState={auctionState} showGuideToggle={false} />
 
         {/* Currently Active Player */}
         <div>

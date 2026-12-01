@@ -25,6 +25,7 @@ export interface Player {
   sold_to?: string | null;
   sold_price?: number | null;
   queue_order?: number | null;
+  auction_round?: number | null;
   main_auction_done?: boolean | null;
   created_at?: string;
 }
