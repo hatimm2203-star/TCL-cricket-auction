@@ -34,6 +34,10 @@ interface BroadcastOverlayViewProps {
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
 
+// Solid dark navy card surfaces (never 100% transparent so text is readable over any OBS video)
+const PANEL_BG = "rgba(11, 18, 34, 0.94)";
+const INNER_TILE_BG = "rgba(20, 29, 49, 0.96)";
+
 export default function BroadcastOverlayView({
   broadcastSettings,
   auctionState,
@@ -135,7 +139,6 @@ export default function BroadcastOverlayView({
     broadcastSettings.show_team_strip &&
     teams.length > 0;
 
-  // Bottom offset calculations so independently placed elements stack cleanly over open video
   const tickerBottomPx = 22;
   const teamStripBottomPx = hasTicker ? 78 : 24;
   const lowerThirdBottomPx = hasTeamStrip
@@ -150,7 +153,7 @@ export default function BroadcastOverlayView({
       className="relative w-full h-full overflow-hidden select-none text-white"
       style={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
     >
-      {/* 1920x1080 Fixed Design Canvas — strictly transparent outside floating graphic widgets */}
+      {/* 1920x1080 Fixed OBS Canvas — transparent canvas with readable dark-backed graphic tiles */}
       <div
         className="absolute pointer-events-none"
         style={{
@@ -166,8 +169,11 @@ export default function BroadcastOverlayView({
         <AuctionOutcomeOverlay outcome={outcome} transparentBackdrop />
 
         {/* TOP-LEFT WIDGET: Live Bug + Brand + Round Badge */}
-        <div className="absolute top-7 left-9 flex items-center gap-3.5">
-          <div className="flex items-center gap-3.5 px-5 py-2.5 rounded-2xl bg-[#0b1222]/90 border border-gold/45 shadow-2xl">
+        <div className="absolute top-7 left-9 z-20 flex items-center gap-3.5">
+          <div
+            className="flex items-center gap-3.5 px-5 py-2.5 rounded-2xl border border-gold/50 shadow-2xl"
+            style={{ backgroundColor: PANEL_BG }}
+          >
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-red-600 text-white text-sm font-bold tracking-wider">
               <Radio size={15} /> LIVE
             </span>
@@ -175,7 +181,10 @@ export default function BroadcastOverlayView({
               TCL ALIRAJPUR
             </h1>
             {broadcastSettings.show_round_banner && (
-              <span className="px-3.5 py-1 rounded-full bg-gold/20 border border-gold/40 text-gold text-sm font-bold">
+              <span
+                className="px-3.5 py-1 rounded-full border border-gold/45 text-gold text-sm font-bold"
+                style={{ backgroundColor: "rgba(245, 180, 0, 0.16)" }}
+              >
                 {roundInfo.title}
               </span>
             )}
@@ -183,10 +192,16 @@ export default function BroadcastOverlayView({
 
           {!isMinimal && (
             <div className="flex items-center gap-2.5 text-sm font-mono font-bold">
-              <span className="px-3.5 py-2.5 rounded-2xl bg-[#0b1222]/90 border border-border text-slate-200 shadow-xl">
+              <span
+                className="px-3.5 py-2.5 rounded-2xl border border-border text-slate-100 shadow-xl"
+                style={{ backgroundColor: PANEL_BG }}
+              >
                 SOLD <span className="text-accent-green">{soldCount}</span>/{allPlayers.length}
               </span>
-              <span className="px-3.5 py-2.5 rounded-2xl bg-[#0b1222]/90 border border-border text-slate-200 shadow-xl">
+              <span
+                className="px-3.5 py-2.5 rounded-2xl border border-border text-slate-100 shadow-xl"
+                style={{ backgroundColor: PANEL_BG }}
+              >
                 LEFT <span className="text-gold">{unsoldCount}</span>
               </span>
             </div>
@@ -194,9 +209,12 @@ export default function BroadcastOverlayView({
         </div>
 
         {/* TOP-RIGHT WIDGET: Independent Sponsor Bug & Auction Timer */}
-        <div className="absolute top-7 right-9 flex items-start gap-4">
+        <div className="absolute top-7 right-9 z-20 flex items-start gap-4">
           {showSponsorCard && (
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#0b1222]/90 border border-gold/45 shadow-2xl">
+            <div
+              className="flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-gold/50 shadow-2xl"
+              style={{ backgroundColor: PANEL_BG }}
+            >
               {sponsorLogo && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -224,17 +242,23 @@ export default function BroadcastOverlayView({
             broadcastSettings.show_timer &&
             auctionSettings?.timer_enabled &&
             currentPlayer && (
-              <div className="rounded-2xl bg-[#0b1222]/90 border border-gold/45 p-2 shadow-2xl">
+              <div
+                className="rounded-2xl border border-gold/50 p-2 shadow-2xl"
+                style={{ backgroundColor: PANEL_BG }}
+              >
                 <CountdownTimer timerExpiresAt={auctionState?.timer_expires_at} />
               </div>
             )}
         </div>
 
-        {/* MODE-SPECIFIC FLOATING GRAPHICS (Middle area stays transparent in live_auction!) */}
+        {/* MODE-SPECIFIC FLOATING GRAPHICS */}
         {broadcastSettings.broadcast_mode === "standby" ? (
           <div className="absolute inset-0 flex items-center justify-center px-16">
-            <div className="max-w-4xl w-full bg-[#0b1222]/92 border border-gold/50 border-t-4 border-t-gold rounded-3xl p-12 text-center shadow-2xl space-y-5">
-              <Gavel size={68} className="mx-auto text-gold opacity-80" />
+            <div
+              className="max-w-4xl w-full border border-gold/55 border-t-4 border-t-gold rounded-3xl p-12 text-center shadow-2xl space-y-5"
+              style={{ backgroundColor: PANEL_BG }}
+            >
+              <Gavel size={68} className="mx-auto text-gold opacity-85" />
               <h2 className="font-display text-6xl tracking-wider text-white leading-tight">
                 {broadcastSettings.standby_title || "LIVE AUCTION BROADCAST STARTING SOON"}
               </h2>
@@ -245,7 +269,10 @@ export default function BroadcastOverlayView({
           </div>
         ) : broadcastSettings.broadcast_mode === "intermission" ? (
           <div className="absolute inset-0 flex items-center justify-center px-16">
-            <div className="max-w-5xl w-full bg-[#0b1222]/92 border border-border border-t-4 border-t-gold rounded-3xl p-10 shadow-2xl space-y-7">
+            <div
+              className="max-w-5xl w-full border border-border border-t-4 border-t-gold rounded-3xl p-10 shadow-2xl space-y-7"
+              style={{ backgroundColor: PANEL_BG }}
+            >
               <div className="text-center">
                 <p className="text-sm font-bold uppercase tracking-[0.25em] text-gold mb-2">
                   BROADCAST INTERMISSION
@@ -255,19 +282,28 @@ export default function BroadcastOverlayView({
                 </h2>
               </div>
               <div className="grid grid-cols-3 gap-6">
-                <div className="bg-surface-secondary/90 border border-border rounded-2xl p-6 text-center">
+                <div
+                  className="border border-border rounded-2xl p-6 text-center"
+                  style={{ backgroundColor: INNER_TILE_BG }}
+                >
                   <p className="text-sm font-bold uppercase text-slate-300">Players Sold</p>
                   <p className="font-mono text-5xl font-extrabold text-accent-green mt-2">
                     {soldCount} / {allPlayers.length}
                   </p>
                 </div>
-                <div className="bg-surface-secondary/90 border border-border rounded-2xl p-6 text-center">
+                <div
+                  className="border border-border rounded-2xl p-6 text-center"
+                  style={{ backgroundColor: INNER_TILE_BG }}
+                >
                   <p className="text-sm font-bold uppercase text-slate-300">Remaining</p>
                   <p className="font-mono text-5xl font-extrabold text-gold mt-2">
                     {unsoldCount}
                   </p>
                 </div>
-                <div className="bg-surface-secondary/90 border border-border rounded-2xl p-6 text-center">
+                <div
+                  className="border border-border rounded-2xl p-6 text-center"
+                  style={{ backgroundColor: INNER_TILE_BG }}
+                >
                   <p className="text-sm font-bold uppercase text-slate-300 flex items-center justify-center gap-1.5">
                     <Trophy size={16} className="text-gold" /> Top Buy
                   </p>
@@ -283,7 +319,10 @@ export default function BroadcastOverlayView({
           </div>
         ) : broadcastSettings.broadcast_mode === "squad_showcase" ? (
           <div className="absolute inset-x-10 top-32 bottom-24 flex items-center justify-center">
-            <div className="w-full max-w-[1720px] bg-[#0b1222]/90 border border-gold/35 rounded-3xl p-8 shadow-2xl">
+            <div
+              className="w-full max-w-[1720px] border border-gold/45 rounded-3xl p-8 shadow-2xl"
+              style={{ backgroundColor: PANEL_BG }}
+            >
               <div className="flex items-center justify-between mb-6">
                 <h2 className="font-display text-4xl tracking-wider text-gold flex items-center gap-3">
                   <Users size={28} /> FRANCHISE PURSES & SQUADS
@@ -299,7 +338,8 @@ export default function BroadcastOverlayView({
                   return (
                     <div
                       key={team.id}
-                      className="relative overflow-hidden bg-surface-card/95 border border-border rounded-2xl p-5 flex flex-col justify-between min-h-[155px]"
+                      className="relative overflow-hidden border border-border rounded-2xl p-5 flex flex-col justify-between min-h-[155px]"
+                      style={{ backgroundColor: INNER_TILE_BG }}
                     >
                       <TeamCardWatermark src={team.logo_url} name={team.name} />
                       <div className="relative z-10 flex items-center gap-3">
@@ -334,7 +374,10 @@ export default function BroadcastOverlayView({
           </div>
         ) : broadcastSettings.broadcast_mode === "round_summary" ? (
           <div className="absolute inset-0 flex items-center justify-center px-12">
-            <div className="w-full max-w-[1720px] bg-[#0b1222]/92 border border-border border-t-4 border-t-gold rounded-3xl p-8 space-y-6 shadow-2xl">
+            <div
+              className="w-full max-w-[1720px] border border-border border-t-4 border-t-gold rounded-3xl p-8 space-y-6 shadow-2xl"
+              style={{ backgroundColor: PANEL_BG }}
+            >
               <h2 className="font-display text-4xl tracking-wider text-gold">
                 TCL AUCTION ROUNDS ROADMAP
               </h2>
@@ -348,11 +391,18 @@ export default function BroadcastOverlayView({
                       className={clsx(
                         "rounded-2xl border p-5 space-y-2",
                         isActive
-                          ? "border-gold bg-gold/15"
+                          ? "border-gold"
                           : isDone
-                            ? "border-accent-green/50 bg-accent-green/10"
-                            : "border-border bg-surface-secondary/80"
+                            ? "border-accent-green/60"
+                            : "border-border"
                       )}
+                      style={{
+                        backgroundColor: isActive
+                          ? "rgba(45, 36, 12, 0.94)"
+                          : isDone
+                            ? "rgba(12, 39, 26, 0.94)"
+                            : INNER_TILE_BG,
+                      }}
                     >
                       <p className="font-display text-2xl text-gold">{meta.shortTitle}</p>
                       <p className="text-sm font-mono font-bold text-white">{meta.countLabel}</p>
@@ -370,8 +420,8 @@ export default function BroadcastOverlayView({
               isMinimal ? (
                 /* Compact Minimal Lower-Third floating graphic */
                 <div
-                  className="absolute left-9 right-9 flex items-center justify-between gap-6 px-7 py-4 rounded-2xl bg-[#0b1222]/92 border border-gold/55 border-l-8 border-l-gold shadow-2xl"
-                  style={{ bottom: lowerThirdBottomPx }}
+                  className="absolute left-9 right-9 flex items-center justify-between gap-6 px-7 py-4 rounded-2xl border border-gold/55 border-l-8 border-l-gold shadow-2xl"
+                  style={{ bottom: lowerThirdBottomPx, backgroundColor: PANEL_BG }}
                 >
                   <div className="flex items-center gap-5 min-w-0">
                     <PlayerPhoto
@@ -392,7 +442,10 @@ export default function BroadcastOverlayView({
 
                   <div className="flex items-center gap-8 shrink-0">
                     {highestTeam && (
-                      <div className="flex items-center gap-3.5 bg-surface-card/95 border border-gold/40 rounded-xl px-4 py-2.5">
+                      <div
+                        className="flex items-center gap-3.5 border border-gold/45 rounded-xl px-4 py-2.5"
+                        style={{ backgroundColor: INNER_TILE_BG }}
+                      >
                         <TeamLogo
                           src={highestTeam.logo_url}
                           name={highestTeam.name}
@@ -426,10 +479,10 @@ export default function BroadcastOverlayView({
                   {/* LOWER-LEFT: Player Photo, Identity & Stats Card */}
                   <div
                     className={clsx(
-                      "absolute left-9 rounded-2xl bg-[#0b1222]/92 border border-gold/50 border-t-4 border-t-gold p-5 shadow-2xl",
+                      "absolute left-9 rounded-2xl border border-gold/55 border-t-4 border-t-gold p-5 shadow-2xl",
                       isFullCard ? "w-[980px]" : "w-[860px]"
                     )}
-                    style={{ bottom: lowerThirdBottomPx }}
+                    style={{ bottom: lowerThirdBottomPx, backgroundColor: PANEL_BG }}
                   >
                     <div className="flex items-center gap-5">
                       <PlayerPhoto
@@ -462,7 +515,10 @@ export default function BroadcastOverlayView({
                             {currentPlayer.role}
                           </span>
                           {currentPlayer.category && (
-                            <span className="px-3 py-0.5 rounded-full bg-gold/20 border border-gold/30 text-gold text-xs font-bold">
+                            <span
+                              className="px-3 py-0.5 rounded-full border border-gold/35 text-gold text-xs font-bold"
+                              style={{ backgroundColor: "rgba(245, 180, 0, 0.16)" }}
+                            >
                               {currentPlayer.category}
                             </span>
                           )}
@@ -478,7 +534,8 @@ export default function BroadcastOverlayView({
                             {statItems.slice(0, isFullCard ? 8 : 4).map(([key, label]) => (
                               <div
                                 key={key}
-                                className="bg-surface-secondary/90 border border-border rounded-lg px-3 py-1.5"
+                                className="border border-border rounded-lg px-3 py-1.5"
+                                style={{ backgroundColor: INNER_TILE_BG }}
                               >
                                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
                                   {label}
@@ -496,8 +553,8 @@ export default function BroadcastOverlayView({
 
                   {/* LOWER-RIGHT: Independent Current Bid, Leading Team & Recent Bids Card */}
                   <div
-                    className="absolute right-9 w-[660px] rounded-2xl bg-[#0b1222]/92 border border-gold/50 border-r-8 border-r-gold p-5 shadow-2xl"
-                    style={{ bottom: lowerThirdBottomPx }}
+                    className="absolute right-9 w-[660px] rounded-2xl border border-gold/55 border-r-8 border-r-gold p-5 shadow-2xl"
+                    style={{ bottom: lowerThirdBottomPx, backgroundColor: PANEL_BG }}
                   >
                     <div className="flex items-center justify-between gap-5">
                       <div>
@@ -513,7 +570,10 @@ export default function BroadcastOverlayView({
                       </div>
 
                       {highestTeam ? (
-                        <div className="flex items-center gap-3.5 bg-surface-card/95 border border-gold/45 rounded-xl px-4 py-3 min-w-0">
+                        <div
+                          className="flex items-center gap-3.5 border border-gold/45 rounded-xl px-4 py-3 min-w-0"
+                          style={{ backgroundColor: INNER_TILE_BG }}
+                        >
                           <TeamLogo
                             src={highestTeam.logo_url}
                             name={highestTeam.name}
@@ -567,8 +627,8 @@ export default function BroadcastOverlayView({
             ) : broadcastSettings.show_player_card ? (
               /* Compact waiting pill so camera underneath remains visible */
               <div
-                className="absolute left-1/2 -translate-x-1/2 px-8 py-3.5 rounded-2xl bg-[#0b1222]/90 border border-gold/45 flex items-center gap-3.5 shadow-2xl"
-                style={{ bottom: lowerThirdBottomPx }}
+                className="absolute left-1/2 -translate-x-1/2 px-8 py-3.5 rounded-2xl border border-gold/50 flex items-center gap-3.5 shadow-2xl"
+                style={{ bottom: lowerThirdBottomPx, backgroundColor: PANEL_BG }}
               >
                 <Gavel size={24} className="text-gold" />
                 <span className="font-display text-3xl tracking-wider text-white">
@@ -583,7 +643,7 @@ export default function BroadcastOverlayView({
           </>
         )}
 
-        {/* BOTTOM TEAM PURSES STRIP (Only covers bottom row, never full screen) */}
+        {/* BOTTOM TEAM PURSES STRIP */}
         {hasTeamStrip && (
           <div
             className="absolute left-9 right-9 grid grid-cols-8 gap-2.5"
@@ -597,9 +657,10 @@ export default function BroadcastOverlayView({
                 <div
                   key={team.id}
                   className={clsx(
-                    "relative overflow-hidden rounded-xl border px-3 py-2.5 bg-[#0b1222]/92 shadow-lg",
+                    "relative overflow-hidden rounded-xl border px-3 py-2.5 shadow-lg",
                     isLead ? "border-gold" : "border-border"
                   )}
+                  style={{ backgroundColor: PANEL_BG }}
                 >
                   <TeamCardWatermark src={team.logo_url} name={team.name} />
                   <div className="relative z-10">
@@ -625,8 +686,8 @@ export default function BroadcastOverlayView({
         {/* BOTTOM TICKER BAR */}
         {hasTicker && (
           <div
-            className="absolute left-9 right-9 px-6 py-2.5 rounded-xl bg-[#0b1222]/92 border border-gold/40 text-gold text-sm font-bold tracking-wider uppercase flex items-center justify-between shadow-xl"
-            style={{ bottom: tickerBottomPx }}
+            className="absolute left-9 right-9 z-20 px-6 py-2.5 rounded-xl border border-gold/45 text-gold text-sm font-bold tracking-wider uppercase flex items-center justify-between shadow-xl"
+            style={{ bottom: tickerBottomPx, backgroundColor: PANEL_BG }}
           >
             <span className="truncate">{broadcastSettings.ticker_text}</span>
             <span className="text-slate-200 font-mono text-xs shrink-0 ml-6">

@@ -93,7 +93,10 @@ function ObsOverlayInner() {
   if (checking) {
     return (
       <div className="w-screen h-screen bg-transparent flex items-end justify-end p-6 pointer-events-none">
-        <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface-card/90 border border-border text-xs font-mono text-txt-secondary">
+        <div
+          className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full border border-border text-xs font-mono text-txt-secondary"
+          style={{ backgroundColor: "rgba(20, 29, 49, 0.94)" }}
+        >
           <Radio size={14} className="text-gold animate-pulse" />
           Connecting OBS Overlay...
         </div>
@@ -104,7 +107,10 @@ function ObsOverlayInner() {
   if (!authorized || !broadcastSettings) {
     return (
       <div className="w-screen h-screen bg-transparent flex items-center justify-center p-6 text-white">
-        <div className="max-w-md w-full bg-surface-card/95 border border-accent-red/60 rounded-2xl p-8 text-center space-y-3 shadow-2xl">
+        <div
+          className="max-w-md w-full border border-accent-red/60 rounded-2xl p-8 text-center space-y-3 shadow-2xl"
+          style={{ backgroundColor: "rgba(20, 29, 49, 0.96)" }}
+        >
           <div className="w-14 h-14 mx-auto rounded-full bg-accent-red/15 flex items-center justify-center">
             <ShieldAlert size={28} className="text-accent-red" />
           </div>

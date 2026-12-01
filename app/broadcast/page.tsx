@@ -647,7 +647,7 @@ export default function LiveBroadcastControlPage() {
               <div className="flex items-center gap-2">
                 <Eye size={18} className="text-gold" />
                 <h2 className="font-display text-xl tracking-wider text-gold">
-                  LIVE BROADCAST PREVIEW (1920×1080)
+                  LIVE BROADCAST PREVIEW (1920×1080 PX)
                 </h2>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
