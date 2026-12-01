@@ -33,7 +33,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${bebasNeue.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${bebasNeue.variable} ${dmSans.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(window.location.pathname.indexOf('/overlay')===0){document.documentElement.classList.add('obs-overlay-mode');}}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="font-body antialiased bg-[var(--bg-primary)] text-[var(--text-primary)] min-h-screen">
         <RefreshToHome />
         {children}

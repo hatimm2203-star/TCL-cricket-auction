@@ -17,9 +17,13 @@ export interface AuctionOutcome {
 
 interface AuctionOutcomeOverlayProps {
   outcome: AuctionOutcome | null;
+  transparentBackdrop?: boolean;
 }
 
-export default function AuctionOutcomeOverlay({ outcome }: AuctionOutcomeOverlayProps) {
+export default function AuctionOutcomeOverlay({
+  outcome,
+  transparentBackdrop = false,
+}: AuctionOutcomeOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -80,7 +84,11 @@ export default function AuctionOutcomeOverlay({ outcome }: AuctionOutcomeOverlay
   const isSold = outcome.type === "sold";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm animate-fade-in pointer-events-none px-4">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center animate-fade-in pointer-events-none px-4 ${
+        transparentBackdrop ? "bg-transparent" : "bg-black/75 backdrop-blur-sm"
+      }`}
+    >
       {isSold && (
         <canvas
           ref={canvasRef}

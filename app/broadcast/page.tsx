@@ -72,6 +72,7 @@ export default function LiveBroadcastControlPage() {
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
 
   const lockControlRoom = useCallback((message?: string) => {
     const existing = getSession();
@@ -646,19 +647,56 @@ export default function LiveBroadcastControlPage() {
               <div className="flex items-center gap-2">
                 <Eye size={18} className="text-gold" />
                 <h2 className="font-display text-xl tracking-wider text-gold">
-                  LIVE BROADCAST PREVIEW (16:9)
+                  LIVE BROADCAST PREVIEW (1920×1080)
                 </h2>
               </div>
-              <div className="flex items-center gap-2 text-xs text-txt-secondary">
-                <MonitorPlay size={15} className="text-accent-blue" />
-                <span>
-                  OBS Overlay URL & Token are managed securely in{" "}
-                  <strong className="text-txt-primary">Admin → Settings → Live Broadcast Security</strong>.
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] text-txt-secondary uppercase tracking-wider">
+                  Preview BG:
                 </span>
+                <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBg("checkerboard")}
+                    className={clsx(
+                      "px-2.5 py-1 rounded-md font-medium transition-colors",
+                      previewBg === "checkerboard"
+                        ? "bg-gold text-surface-primary font-semibold"
+                        : "text-txt-secondary hover:text-txt-primary"
+                    )}
+                  >
+                    Checkerboard (Transparent)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBg("dark")}
+                    className={clsx(
+                      "px-2.5 py-1 rounded-md font-medium transition-colors",
+                      previewBg === "dark"
+                        ? "bg-gold text-surface-primary font-semibold"
+                        : "text-txt-secondary hover:text-txt-primary"
+                    )}
+                  >
+                    Dark
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="w-full aspect-video rounded-xl overflow-hidden border border-gold/40 bg-[#050811] shadow-2xl">
+            <p className="text-xs text-txt-secondary flex items-center gap-1.5">
+              <MonitorPlay size={14} className="text-accent-blue shrink-0" />
+              <span>
+                Checkerboard areas are 100% transparent in OBS Browser Source (
+                <code className="font-mono text-gold">rgba(0,0,0,0)</code>), allowing your camera/video to appear underneath.
+              </span>
+            </p>
+
+            <div
+              className={clsx(
+                "w-full aspect-video rounded-xl overflow-hidden border border-gold/40 shadow-2xl",
+                previewBg === "checkerboard" ? "bg-checkerboard" : "bg-[#050811]"
+              )}
+            >
               <BroadcastOverlayView
                 broadcastSettings={draft}
                 auctionState={auctionState}
@@ -668,7 +706,6 @@ export default function LiveBroadcastControlPage() {
                 teams={teams}
                 allPlayers={allPlayers}
                 outcome={outcome}
-                compactPreview
               />
             </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ShieldAlert, Radio } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -24,6 +24,20 @@ function ObsOverlayInner() {
     null
   );
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
+
+  // Enforce 100% transparent html & body for OBS Browser Source
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    html.classList.add("obs-overlay-mode");
+    html.style.background = "rgba(0, 0, 0, 0)";
+    body.style.background = "rgba(0, 0, 0, 0)";
+    return () => {
+      html.classList.remove("obs-overlay-mode");
+      html.style.background = "";
+      body.style.background = "";
+    };
+  }, []);
 
   const verifyAndFetchOverlay = useCallback(async () => {
     if (!token) {
@@ -78,10 +92,10 @@ function ObsOverlayInner() {
 
   if (checking) {
     return (
-      <div className="w-screen h-screen bg-surface-primary flex items-center justify-center text-txt-secondary">
-        <div className="flex items-center gap-3 text-sm font-mono">
-          <Radio size={18} className="text-gold animate-pulse" />
-          Verifying OBS Overlay access...
+      <div className="w-screen h-screen bg-transparent flex items-end justify-end p-6 pointer-events-none">
+        <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface-card/90 border border-border text-xs font-mono text-txt-secondary">
+          <Radio size={14} className="text-gold animate-pulse" />
+          Connecting OBS Overlay...
         </div>
       </div>
     );
@@ -89,8 +103,8 @@ function ObsOverlayInner() {
 
   if (!authorized || !broadcastSettings) {
     return (
-      <div className="w-screen h-screen bg-surface-primary flex items-center justify-center p-6 text-white">
-        <div className="max-w-md w-full bg-surface-card border border-accent-red/50 rounded-2xl p-8 text-center space-y-3">
+      <div className="w-screen h-screen bg-transparent flex items-center justify-center p-6 text-white">
+        <div className="max-w-md w-full bg-surface-card/95 border border-accent-red/60 rounded-2xl p-8 text-center space-y-3 shadow-2xl">
           <div className="w-14 h-14 mx-auto rounded-full bg-accent-red/15 flex items-center justify-center">
             <ShieldAlert size={28} className="text-accent-red" />
           </div>
@@ -106,7 +120,10 @@ function ObsOverlayInner() {
   }
 
   return (
-    <div className="w-screen h-screen overflow-hidden">
+    <div
+      className="w-screen h-screen overflow-hidden"
+      style={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
+    >
       <BroadcastOverlayView
         broadcastSettings={broadcastSettings}
         auctionState={auctionState}
@@ -125,7 +142,7 @@ export default function ObsOverlayPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-screen h-screen bg-surface-primary flex items-center justify-center text-txt-secondary text-sm font-mono">
+        <div className="w-screen h-screen bg-transparent flex items-end justify-end p-6 text-txt-secondary text-xs font-mono">
           Loading OBS Overlay...
         </div>
       }
