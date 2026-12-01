@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useRealtime } from "@/lib/useRealtime";
 import { formatPrice } from "@/lib/formatPrice";
 import { PLAYER_ROLES } from "@/lib/constants";
-import type { Player, Team, AuctionSettings, AuctionState } from "@/types";
+import type { Player, Team, AuctionSettings, AuctionState, RoundConfig, RoundRoleFilter } from "@/types";
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
@@ -20,6 +20,8 @@ import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import {
+  DEFAULT_ROUND_CONFIGS,
+  getEffectiveRoundConfigs,
   getRoundRemainingPlayers,
   getActiveRoundInfo,
   checkAuctionCompletionReady,
@@ -304,13 +306,34 @@ function PlayersTab({
   const [showForm, setShowForm] = useState(false);
   const [editPlayer, setEditPlayer] = useState<Player | null>(null);
   const [search, setSearch] = useState("");
+  const [roundFilter, setRoundFilter] = useState<number | "all">("all");
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [shuffling, setShuffling] = useState(false);
 
-  const filtered = players.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const roundCounts = [1, 2, 3, 4].map((r) => ({
+    round: r,
+    count: players.filter((p) => (p.auction_round ?? 1) === r).length,
+  }));
+
+  const filtered = players.filter((p) => {
+    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
+    const matchesRound = roundFilter === "all" || (p.auction_round ?? 1) === roundFilter;
+    return matchesSearch && matchesRound;
+  });
+
+  const handleRoundChange = async (player: Player, newRound: number) => {
+    const { error } = await supabase
+      .from("players")
+      .update({ auction_round: newRound })
+      .eq("id", player.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${player.name} moved to Round ${newRound}`);
+    onRefresh();
+  };
 
   const teamMap = new Map(teams.map((t) => [t.id, t]));
 
@@ -421,6 +444,37 @@ function PlayersTab({
         </div>
       )}
 
+      {/* Round Filter & Counts */}
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <button
+          type="button"
+          onClick={() => setRoundFilter("all")}
+          className={clsx(
+            "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+            roundFilter === "all"
+              ? "border-gold bg-gold/15 text-gold"
+              : "border-border text-txt-secondary hover:text-txt-primary"
+          )}
+        >
+          All ({players.length})
+        </button>
+        {roundCounts.map((rc) => (
+          <button
+            key={rc.round}
+            type="button"
+            onClick={() => setRoundFilter(rc.round)}
+            className={clsx(
+              "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+              roundFilter === rc.round
+                ? "border-gold bg-gold/15 text-gold"
+                : "border-border text-txt-secondary hover:text-txt-primary"
+            )}
+          >
+            Round {rc.round} ({rc.count})
+          </button>
+        ))}
+      </div>
+
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -442,9 +496,22 @@ function PlayersTab({
               <tr key={player.id} className="border-b border-border/50 hover:bg-surface-secondary/50">
                 <td className="py-3 pr-4 text-txt-secondary">{player.queue_order ?? i + 1}</td>
                 <td className="py-3 pr-4">
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-secondary text-gold">
-                    R{player.auction_round ?? "—"}
-                  </span>
+                  {player.status === "unsold" && !locked ? (
+                    <select
+                      value={player.auction_round ?? 1}
+                      onChange={(e) => handleRoundChange(player, Number(e.target.value))}
+                      className="px-2 py-1 rounded-md text-xs font-mono bg-surface-secondary border border-border text-gold focus:outline-none focus:border-gold"
+                    >
+                      <option value={1}>R1</option>
+                      <option value={2}>R2</option>
+                      <option value={3}>R3</option>
+                      <option value={4}>R4</option>
+                    </select>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-surface-secondary text-gold">
+                      R{player.auction_round ?? "—"}
+                    </span>
+                  )}
                 </td>
                 <td className="py-3 pr-4">
                   <div className="flex items-center gap-2.5">
@@ -504,6 +571,10 @@ function PlayerForm({
 }) {
   const [name, setName] = useState(player?.name ?? "");
   const [role, setRole] = useState(player?.role ?? "Batsman");
+  const [auctionRound, setAuctionRound] = useState<number>(
+    player?.auction_round ??
+      (player?.role === "All-rounder" ? 2 : player?.role === "Bowler" ? 4 : 1)
+  );
   const [basePrice, setBasePrice] = useState(player?.base_price ?? defaultBasePrice);
   const [photoUrl, setPhotoUrl] = useState(player?.photo_url ?? "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -553,6 +624,7 @@ function PlayerForm({
     const payload = {
       name: name.trim(),
       role,
+      auction_round: auctionRound,
       base_price: basePrice,
       photo_url: finalPhotoUrl || null,
       country: country || null,
@@ -579,11 +651,9 @@ function PlayerForm({
           .limit(1)
           .maybeSingle();
         const nextOrder = (maxRow?.queue_order ?? 0) + 1;
-        const defaultRound =
-          role === "All-rounder" ? 2 : role === "Bowler" ? 4 : 3;
         const { error } = await supabase
           .from("players")
-          .insert({ ...payload, queue_order: nextOrder, auction_round: defaultRound });
+          .insert({ ...payload, queue_order: nextOrder });
         if (error) {
           toast.error(error.message);
           return;
@@ -613,10 +683,34 @@ function PlayerForm({
 </Field>
 
 <Field label="Role">
-  <select value={role} onChange={(e) => setRole(e.target.value as Player["role"])} className="form-input">
+  <select
+    value={role}
+    onChange={(e) => {
+      const nextRole = e.target.value as Player["role"];
+      setRole(nextRole);
+      if (!player) {
+        setAuctionRound(
+          nextRole === "All-rounder" ? 2 : nextRole === "Bowler" ? 4 : 1
+        );
+      }
+    }}
+    className="form-input"
+  >
     {PLAYER_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
   </select>
 </Field>
+          <Field label="Auction Round (1–4)">
+            <select
+              value={auctionRound}
+              onChange={(e) => setAuctionRound(Number(e.target.value))}
+              className="form-input font-mono"
+            >
+              <option value={1}>Round 1</option>
+              <option value={2}>Round 2</option>
+              <option value={3}>Round 3</option>
+              <option value={4}>Round 4</option>
+            </select>
+          </Field>
           <Field label="Base Price">
             <input type="number" value={basePrice} onChange={(e) => setBasePrice(Number(e.target.value))} min={0} step={1} className="form-input font-mono" />
           </Field>
@@ -1029,6 +1123,10 @@ function SettingsTab({
   const [timerDuration, setTimerDuration] = useState(settings?.timer_duration_seconds ?? 30);
   const [defaultBudget, setDefaultBudget] = useState(settings?.default_team_budget ?? 1000000);
   const [defaultBase, setDefaultBase] = useState(settings?.default_base_price ?? 100);
+  const [roundConfigs, setRoundConfigs] = useState<RoundConfig[]>(() =>
+    getEffectiveRoundConfigs(settings)
+  );
+  const [savingRounds, setSavingRounds] = useState(false);
   const [currentAdminPass, setCurrentAdminPass] = useState("");
   const [adminPass, setAdminPass] = useState("");
   const [auctioneerPass, setAuctioneerPass] = useState("");
@@ -1047,8 +1145,70 @@ function SettingsTab({
       setTimerDuration(settings.timer_duration_seconds);
       setDefaultBudget(settings.default_team_budget);
       setDefaultBase(settings.default_base_price);
+      setRoundConfigs(getEffectiveRoundConfigs(settings));
     }
   }, [settings]);
+
+  const updateRoundConfigField = <K extends keyof RoundConfig>(
+    roundNumber: 1 | 2 | 3 | 4,
+    field: K,
+    value: RoundConfig[K]
+  ) => {
+    setRoundConfigs((prev) =>
+      prev.map((item) =>
+        item.round === roundNumber ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const saveRoundSettings = async (applyToQueue = false) => {
+    for (const rc of roundConfigs) {
+      if (!rc.title.trim()) {
+        toast.error(`Round ${rc.round} title cannot be empty`);
+        return;
+      }
+      if (rc.player_count < 0 || rc.max_per_team < 0) {
+        toast.error(`Round ${rc.round} counts and limits cannot be negative`);
+        return;
+      }
+    }
+
+    setSavingRounds(true);
+    try {
+      const normalizedConfigs = roundConfigs.map((rc) => ({
+        ...rc,
+        title: rc.title.trim(),
+        short_title: rc.short_title.trim() || `R${rc.round}`,
+        player_count: Math.max(0, Math.round(rc.player_count)),
+        max_per_team: Math.max(0, Math.round(rc.max_per_team)),
+      }));
+
+      const { error } = await supabase
+        .from("auction_settings")
+        .update({ round_configs: normalizedConfigs })
+        .eq("id", 1);
+
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+
+      if (applyToQueue) {
+        const { data: qData, error: qErr } = await supabase.rpc("randomize_tcl_queue");
+        if (qErr || qData?.error) {
+          toast.error(qData?.error || qErr?.message || "Saved settings, but failed to apply queue");
+          onRefresh();
+          return;
+        }
+        toast.success(`Saved & applied Rounds 1–4 to ${qData?.shuffled ?? players.length} players`);
+      } else {
+        toast.success("Round 1–4 customization saved");
+      }
+      onRefresh();
+    } finally {
+      setSavingRounds(false);
+    }
+  };
 
   const saveSettings = async () => {
     if (minPlayers > maxPlayers) {
@@ -1229,8 +1389,162 @@ function SettingsTab({
     }
   };
 
+  const isSetupStart =
+    auctionState?.status === "setup" && (auctionState?.current_round ?? 1) === 1;
+
   return (
-    <div className="space-y-8 max-w-2xl">
+    <div className="space-y-8 max-w-4xl">
+      {/* Rounds 1–4 Customization */}
+      <section className="bg-surface-card border border-border rounded-xl p-6 space-y-5">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h3 className="font-display text-xl tracking-wider text-gold">
+              ROUNDS 1–4 CUSTOMIZATION
+            </h3>
+            <p className="text-xs text-txt-secondary mt-1">
+              Customize round names, role filters, player counts (0 = all remaining), and per-team caps (0 = no limit).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRoundConfigs(DEFAULT_ROUND_CONFIGS.map((r) => ({ ...r })))}
+            className="px-3 py-1.5 border border-border rounded-lg text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors"
+          >
+            Reset TCL Defaults
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {roundConfigs.map((cfg) => (
+            <div
+              key={cfg.round}
+              className="rounded-xl bg-surface-secondary/60 border border-border p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-display text-base tracking-wider text-gold">
+                  ROUND {cfg.round}
+                </span>
+                <span className="text-[11px] font-mono text-txt-secondary">
+                  {players.filter((p) => (p.auction_round ?? 1) === cfg.round).length} assigned
+                </span>
+              </div>
+
+              <Field label="Round Title">
+                <input
+                  value={cfg.title}
+                  onChange={(e) => updateRoundConfigField(cfg.round, "title", e.target.value)}
+                  className="w-full px-3 py-2 bg-surface-primary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Short Badge">
+                  <input
+                    value={cfg.short_title}
+                    onChange={(e) =>
+                      updateRoundConfigField(cfg.round, "short_title", e.target.value)
+                    }
+                    className="w-full px-3 py-2 bg-surface-primary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                  />
+                </Field>
+                <Field label="Category / Role">
+                  <select
+                    value={cfg.role}
+                    onChange={(e) =>
+                      updateRoundConfigField(
+                        cfg.round,
+                        "role",
+                        e.target.value as RoundRoleFilter
+                      )
+                    }
+                    className="w-full px-3 py-2 bg-surface-primary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                  >
+                    <option value="Batsman">Batsman</option>
+                    <option value="All-rounder">All-rounder</option>
+                    <option value="Bowler">Bowler</option>
+                    <option value="Wicket-keeper">Wicket-keeper</option>
+                    <option value="Any">Any Role</option>
+                  </select>
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Players Count (0 = All)">
+                  <input
+                    type="number"
+                    min={0}
+                    value={cfg.player_count}
+                    onChange={(e) =>
+                      updateRoundConfigField(
+                        cfg.round,
+                        "player_count",
+                        Math.max(0, Number(e.target.value) || 0)
+                      )
+                    }
+                    className="w-full px-3 py-2 bg-surface-primary border border-border rounded-lg text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
+                  />
+                </Field>
+                <Field label="Max / Team Cap (0 = None)">
+                  <input
+                    type="number"
+                    min={0}
+                    value={cfg.max_per_team}
+                    onChange={(e) =>
+                      updateRoundConfigField(
+                        cfg.round,
+                        "max_per_team",
+                        Math.max(0, Number(e.target.value) || 0)
+                      )
+                    }
+                    className="w-full px-3 py-2 bg-surface-primary border border-border rounded-lg text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
+                  />
+                </Field>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Live Role Distribution Info */}
+        <div className="rounded-lg bg-surface-secondary/50 border border-border px-4 py-2.5 text-xs text-txt-secondary flex flex-wrap gap-x-5 gap-y-1">
+          <span>
+            Database Roster:{" "}
+            <strong className="text-txt-primary">
+              {players.filter((p) => p.role === "Batsman").length} Batters
+            </strong>{" "}
+            ·{" "}
+            <strong className="text-txt-primary">
+              {players.filter((p) => p.role === "All-rounder").length} All-rounders
+            </strong>{" "}
+            ·{" "}
+            <strong className="text-txt-primary">
+              {players.filter((p) => p.role === "Bowler").length} Bowlers
+            </strong>{" "}
+            (Total: {players.length})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={savingRounds}
+            onClick={() => saveRoundSettings(false)}
+            className="px-5 py-2.5 bg-gold hover:bg-gold-dim text-surface-primary font-display tracking-wider rounded-lg transition-colors disabled:opacity-50"
+          >
+            {savingRounds ? "SAVING..." : "SAVE ROUND SETTINGS"}
+          </button>
+          {isSetupStart && (
+            <button
+              type="button"
+              disabled={savingRounds}
+              onClick={() => saveRoundSettings(true)}
+              className="px-5 py-2.5 border border-gold text-gold hover:bg-gold/10 font-display tracking-wider rounded-lg transition-colors disabled:opacity-50"
+            >
+              SAVE & APPLY TO PLAYERS QUEUE
+            </button>
+          )}
+        </div>
+      </section>
+
       {/* Auction Parameters */}
       <section className="bg-surface-card border border-border rounded-xl p-6">
         <h3 className="font-display text-xl tracking-wider mb-6">AUCTION PARAMETERS</h3>
@@ -2138,7 +2452,7 @@ function TeamManagementTab({
           </div>
         </div>
 
-        <RoundRoadmapBanner auctionState={auctionState} showGuideToggle={false} />
+        <RoundRoadmapBanner auctionState={auctionState} settings={settings} showGuideToggle={false} />
 
         {/* Currently Active Player */}
         <div>

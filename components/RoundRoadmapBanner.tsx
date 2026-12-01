@@ -3,28 +3,31 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
-import { TCL_ROUNDS, getActiveRoundInfo } from "@/lib/auctionRules";
-import type { AuctionState } from "@/types";
+import { getActiveRoundInfo, getRoundMetas } from "@/lib/auctionRules";
+import type { AuctionSettings, AuctionState } from "@/types";
 
 interface RoundRoadmapBannerProps {
   auctionState: AuctionState | null;
+  settings?: AuctionSettings | null;
   showGuideToggle?: boolean;
   extraRight?: React.ReactNode;
 }
 
 export default function RoundRoadmapBanner({
   auctionState,
+  settings,
   showGuideToggle = true,
   extraRight,
 }: RoundRoadmapBannerProps) {
   const [showAllRules, setShowAllRules] = useState(false);
-  const info = getActiveRoundInfo(auctionState);
+  const rounds = getRoundMetas(settings);
+  const info = getActiveRoundInfo(auctionState, settings);
 
   return (
     <div className="bg-surface-card border border-border rounded-xl p-4 space-y-3">
       {/* 5-Round Stepper */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        {TCL_ROUNDS.map((step) => {
+        {rounds.map((step) => {
           const isActive = step.round === info.displayRound;
           const isCompleted = step.round < info.displayRound;
 
@@ -43,7 +46,7 @@ export default function RoundRoadmapBanner({
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={clsx(
-                    "font-display text-xs tracking-wider",
+                    "font-display text-xs tracking-wider truncate",
                     isActive
                       ? "text-gold"
                       : isCompleted
@@ -53,7 +56,7 @@ export default function RoundRoadmapBanner({
                 >
                   {step.shortTitle}
                 </span>
-                <span className="text-[10px] font-mono text-txt-secondary">
+                <span className="text-[10px] font-mono text-txt-secondary shrink-0">
                   {isCompleted ? "DONE" : isActive ? "NOW" : step.countLabel.split(" ")[0]}
                 </span>
               </div>
@@ -92,7 +95,7 @@ export default function RoundRoadmapBanner({
       {/* Full Rules Guide */}
       {showAllRules && (
         <div className="pt-2 border-t border-border/60 grid gap-2 sm:grid-cols-2 lg:grid-cols-5 text-xs">
-          {TCL_ROUNDS.map((step) => (
+          {rounds.map((step) => (
             <div
               key={step.round}
               className="rounded-lg bg-surface-secondary/70 border border-border p-3 space-y-1"

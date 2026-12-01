@@ -183,12 +183,13 @@ export default function TeamPage() {
   const hasPlayerOnBlock = !!auctionState?.current_player_id;
   const squadFull = settings ? mySquad.length >= settings.max_players_per_team : false;
   const cantAfford = maxBid < minNextBid;
-  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
   const roundRestriction = getTeamRoundRestriction(
     session?.teamId,
     currentPlayer?.role,
     mySquad,
-    auctionState
+    auctionState,
+    settings
   );
 
   const getBidDisabledReason = (): string | null => {
@@ -279,6 +280,7 @@ export default function TeamPage() {
       <div className="max-w-4xl mx-auto px-6 py-6 space-y-6">
         <RoundRoadmapBanner
           auctionState={auctionState}
+          settings={settings}
           extraRight={
             roundRestriction.label ? (
               <span

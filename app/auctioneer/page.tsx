@@ -10,9 +10,10 @@ import { useCountdown } from "@/lib/useCountdown";
 import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid } from "@/lib/budgetCalc";
 import {
-  TCL_ROUNDS,
+  getRoundMetas,
   getActiveRoundInfo,
   getRoundRemainingPlayers,
+  getTeamRoundRestriction,
   checkAuctionCompletionReady,
 } from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
@@ -20,7 +21,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
-import type { AuctionState, Player, Team } from "@/types";
+import type { AuctionSettings, AuctionState, Player, Team } from "@/types";
 import {
   LogOut, SkipForward, Gavel, XCircle, Undo2, RotateCcw,
   ChevronDown, ChevronUp, Users, List, Monitor, CheckCircle2, ArrowRight,
@@ -353,7 +354,7 @@ const handleNextPlayer = async () => {
   const handleAdvanceRound = async () => {
     if (processingAction) return;
     const nextRoundNum = (auctionState?.current_round ?? 1) + 1;
-    const nextMeta = TCL_ROUNDS[nextRoundNum - 1];
+    const nextMeta = getRoundMetas(settings)[nextRoundNum - 1];
     if (!confirm(`Start ${nextMeta?.title ?? `Round ${nextRoundNum}`}?`)) return;
 
     setProcessingAction("advance");
@@ -426,7 +427,7 @@ const handleNextPlayer = async () => {
   const isLive = auctionState?.status === "live";
   const hasPlayerOnBlock = !!auctionState?.current_player_id;
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
-  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
   const roundRemainingPlayers = getRoundRemainingPlayers(allPlayers, auctionState);
   const roundRemainingCount = roundRemainingPlayers.length;
   const completionCheck = checkAuctionCompletionReady(
@@ -480,6 +481,7 @@ const handleNextPlayer = async () => {
         <div className="flex-1 min-w-0 space-y-6">
           <RoundRoadmapBanner
             auctionState={auctionState}
+            settings={settings}
             extraRight={
               <span className="text-xs font-mono text-gold">
                 {roundRemainingCount} left in round · {unsoldCount} total unsold
@@ -676,7 +678,7 @@ const handleNextPlayer = async () => {
           )}
 
           {/* Remaining Players Queue */}
-          <RemainingPlayersPanel players={unsoldPlayers} auctionState={auctionState} />
+          <RemainingPlayersPanel players={unsoldPlayers} auctionState={auctionState} settings={settings} />
         </div>
 
         {/* Right Sidebar — Teams */}
@@ -729,13 +731,15 @@ function TeamSidebarCard({
 
   const maxBid = settings ? calculateMaxBid(team, squad.length, settings) : team.budget_remaining;
   const isSquadFull = settings ? squad.length >= settings.max_players_per_team : false;
-  const roundInfo = getActiveRoundInfo(auctionState);
-  const arCount = squad.filter((p) => p.role === "All-rounder").length;
-  const bowlerCount = squad.filter((p) => p.role === "Bowler").length;
-  const isRoundRestricted =
-    !roundInfo.isUnsoldRound &&
-    ((roundInfo.displayRound === 2 && arCount >= 2) ||
-      (roundInfo.displayRound === 4 && bowlerCount >= 1));
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
+  const restriction = getTeamRoundRestriction(
+    team.id,
+    roundInfo.roleFilter === "Any" ? undefined : roundInfo.roleFilter,
+    squad,
+    auctionState,
+    settings
+  );
+  const isRoundRestricted = restriction.blocked;
 
   return (
     <div className={clsx(
@@ -761,11 +765,8 @@ function TeamSidebarCard({
           <div className="flex items-center gap-3 text-xs text-txt-secondary">
             <span className="font-mono">{formatPrice(team.budget_remaining)}</span>
             <span>{squad.length}{settings ? `/${settings.max_players_per_team}` : ""}</span>
-            {!roundInfo.isUnsoldRound && roundInfo.displayRound === 2 && (
-              <span className="font-mono text-[10px] text-gold">AR {arCount}/2</span>
-            )}
-            {!roundInfo.isUnsoldRound && roundInfo.displayRound === 4 && (
-              <span className="font-mono text-[10px] text-gold">BWL {bowlerCount}/1</span>
+            {restriction.label && (
+              <span className="font-mono text-[10px] text-gold">{restriction.label}</span>
             )}
           </div>
           <p className="text-[10px] text-txt-secondary font-mono mt-0.5">
@@ -791,15 +792,18 @@ function TeamSidebarCard({
 function RemainingPlayersPanel({
   players,
   auctionState,
+  settings,
 }: {
   players: Player[];
   auctionState: AuctionState | null;
+  settings: AuctionSettings | null;
 }) {
   const [expanded, setExpanded] = useState(false);
 
   if (players.length === 0) return null;
 
   const isUnsoldRound = Boolean(auctionState?.unsold_round_active) || (auctionState?.current_round ?? 1) >= 5;
+  const roundMetas = getRoundMetas(settings);
 
   const groupedPlayers = isUnsoldRound
     ? [
@@ -812,7 +816,7 @@ function RemainingPlayersPanel({
           ),
         },
       ]
-    : TCL_ROUNDS.slice(0, 4)
+    : roundMetas.slice(0, 4)
         .map((meta) => ({
           name: meta.title,
           players: players

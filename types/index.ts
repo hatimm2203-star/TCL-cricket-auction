@@ -51,6 +51,22 @@ export interface AuctionState {
   last_updated: string;
 }
 
+export type RoundRoleFilter =
+  | "Batsman"
+  | "All-rounder"
+  | "Bowler"
+  | "Wicket-keeper"
+  | "Any";
+
+export interface RoundConfig {
+  round: 1 | 2 | 3 | 4;
+  title: string;
+  short_title: string;
+  role: RoundRoleFilter;
+  player_count: number; // 0 = all remaining matching players
+  max_per_team: number; // 0 = no limit per team in this round
+}
+
 export interface AuctionSettings {
   id: number;
   bid_increment: number;
@@ -64,6 +80,7 @@ export interface AuctionSettings {
   timer_duration_seconds: number;
   default_team_budget: number;
   default_base_price: number;
+  round_configs?: RoundConfig[] | null;
 }
 
 export type UserRole = "admin" | "auctioneer" | "team" | "spectator";

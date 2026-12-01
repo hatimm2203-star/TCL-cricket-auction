@@ -47,7 +47,7 @@ export default function SpectatorPage() {
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
   const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
-  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
 
   if (isLoading) {
     return (
@@ -91,7 +91,7 @@ export default function SpectatorPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-6 space-y-8">
-        <RoundRoadmapBanner auctionState={auctionState} />
+        <RoundRoadmapBanner auctionState={auctionState} settings={settings} />
 
         {/* Section 1: Auction Hero */}
         <section>

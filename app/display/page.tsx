@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
-import { getActiveRoundInfo } from "@/lib/auctionRules";
+import { getActiveRoundInfo, getTeamRoundRestriction } from "@/lib/auctionRules";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo, TeamCardWatermark } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
@@ -36,7 +36,9 @@ export default function ProjectorDisplayPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const fetchAllPlayers = useCallback(async () => {
-    const { data } = await supabase.from("players").select("id, role, status, sold_to, sold_price");
+    const { data } = await supabase
+      .from("players")
+      .select("id, role, status, sold_to, sold_price, auction_round");
     if (data) setAllPlayers(data as Player[]);
   }, []);
 
@@ -80,7 +82,15 @@ export default function ProjectorDisplayPage() {
   );
 
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
-  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
+  const roundCapBadge =
+    !roundInfo.isUnsoldRound && roundInfo.maxPerTeam > 0
+      ? `Max ${roundInfo.maxPerTeam} ${
+          roundInfo.roleFilter === "Any"
+            ? "Player"
+            : roundInfo.roleFilter
+        }${roundInfo.maxPerTeam > 1 ? "s" : ""}/Team`
+      : null;
 
   if (isLoading) {
     return (
@@ -91,64 +101,64 @@ export default function ProjectorDisplayPage() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-surface-primary text-txt-primary relative z-10 border-t-4 border-t-gold">
+    <div className="min-h-screen xl:h-screen xl:overflow-hidden flex flex-col bg-surface-primary text-txt-primary relative z-10 border-t-4 border-t-gold">
       <AuctionOutcomeOverlay outcome={outcome} />
 
       {/* Top Broadcast Bar */}
-      <header className="shrink-0 bg-surface-secondary/90 border-b border-border px-5 py-2.5">
+      <header className="shrink-0 bg-surface-secondary/95 border-b border-border px-5 py-2.5">
         <div className="max-w-[1920px] mx-auto flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider leading-none">
+          <div className="flex items-center gap-3.5 flex-wrap">
+            <h1 className="font-display text-3xl xl:text-4xl text-gold tracking-wider leading-none">
               TCL ALIRAJPUR
             </h1>
-            <span className="text-xs uppercase tracking-[0.2em] text-txt-secondary hidden sm:inline">
+            <span className="text-xs sm:text-sm font-medium uppercase tracking-[0.18em] text-slate-200 hidden sm:inline">
               • Live Auction Projector
             </span>
             <span
               className={clsx(
-                "px-3 py-0.5 rounded-full text-xs font-semibold tracking-wider",
+                "px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wider",
                 auctionState?.status === "live"
-                  ? "bg-accent-green/20 text-accent-green"
+                  ? "bg-accent-green/25 text-accent-green border border-accent-green/40"
                   : auctionState?.status === "paused"
-                    ? "bg-yellow-500/20 text-yellow-400"
+                    ? "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40"
                     : auctionState?.status === "completed"
-                      ? "bg-accent-blue/20 text-accent-blue"
-                      : "bg-txt-secondary/20 text-txt-secondary"
+                      ? "bg-accent-blue/25 text-blue-300 border border-accent-blue/40"
+                      : "bg-slate-700/60 text-slate-200"
               )}
             >
               {auctionState?.status === "live"
                 ? "LIVE"
                 : auctionState?.status?.toUpperCase()}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gold/15 text-gold">
+            <span className="px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-gold/20 text-gold border border-gold/40">
               {roundInfo.title}
             </span>
-            {!roundInfo.isUnsoldRound && (roundInfo.displayRound === 2 || roundInfo.displayRound === 4) && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-accent-blue/20 text-accent-blue hidden md:inline">
-                {roundInfo.displayRound === 2 ? "Max 2 All-rounders/Team" : "Max 1 Bowler/Team"}
+            {roundCapBadge && (
+              <span className="px-3 py-1 rounded-full text-xs sm:text-sm font-semibold bg-accent-blue/25 text-blue-200 border border-accent-blue/40 hidden md:inline">
+                {roundCapBadge}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <span className="px-2.5 py-1 rounded-lg bg-surface-card border border-border font-mono text-txt-secondary">
+          <div className="flex items-center gap-3 text-sm">
+            <span className="px-3 py-1 rounded-lg bg-surface-card border border-border font-mono font-semibold text-slate-200">
               Sold: <span className="text-accent-green font-bold">{soldCount}</span> / {allPlayers.length}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-surface-card border border-border font-mono text-txt-secondary">
+            <span className="px-3 py-1 rounded-lg bg-surface-card border border-border font-mono font-semibold text-slate-200">
               Left: <span className="text-gold font-bold">{remainingCount}</span>
             </span>
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-border bg-surface-card text-txt-secondary hover:text-gold hover:border-gold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface-card text-slate-200 hover:text-gold hover:border-gold transition-colors text-xs sm:text-sm font-medium"
               title="Toggle Fullscreen"
             >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
               <span className="hidden sm:inline">{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
             </button>
             <Link
               href="/"
-              className="text-txt-secondary hover:text-txt-primary px-2 py-1 transition-colors"
+              className="text-slate-200 hover:text-gold px-2 py-1 text-sm font-medium transition-colors"
             >
               Home
             </Link>
@@ -157,16 +167,16 @@ export default function ProjectorDisplayPage() {
       </header>
 
       {/* Main 16:9 Landscape Stage */}
-      <main className="flex-1 min-h-0 max-w-[1920px] w-full mx-auto p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
+      <main className="flex-1 min-h-0 max-w-[1920px] w-full mx-auto p-3.5 lg:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left: Active Player Full Profile & Bidding */}
         <section className="lg:col-span-7 flex flex-col min-h-0">
           {currentPlayer ? (
-            <div className="flex-1 min-h-0 flex flex-col justify-between bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-5 xl:p-6 animate-slide-up overflow-y-auto lg:overflow-hidden">
+            <div className="flex-1 min-h-0 flex flex-col justify-between bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-4 xl:p-5 animate-slide-up overflow-y-auto xl:overflow-hidden">
               {/* Top Card Meta */}
               <div>
-                <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-gold mb-4">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-gold mb-3">
                   <span>TCL • PLAYER AUCTION</span>
-                  <span className="font-mono text-txt-secondary">
+                  <span className="font-mono text-slate-200">
                     {currentPlayer.queue_order != null
                       ? `PLAYER ${String(currentPlayer.queue_order).padStart(2, "0")} / ${allPlayers.length || 64}`
                       : "ON THE BLOCK"}
@@ -174,43 +184,43 @@ export default function ProjectorDisplayPage() {
                 </div>
 
                 {/* Player Header + Base Price + Timer */}
-                <div className="flex items-start justify-between gap-5 flex-wrap xl:flex-nowrap mb-5">
-                  <div className="flex items-start gap-6 min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-4 flex-wrap xl:flex-nowrap mb-4">
+                  <div className="flex items-start gap-5 min-w-0 flex-1">
                     <PlayerPhoto
                       src={currentPlayer.photo_url}
                       alt={currentPlayer.name}
                       fallbackText="PLAYER PHOTO"
-                      className="w-44 h-52 xl:w-56 xl:h-64 rounded-2xl border-2 border-gold/40 shadow-lg shrink-0"
+                      className="w-36 h-44 xl:w-48 xl:h-56 rounded-2xl border-2 border-gold/50 shadow-lg shrink-0"
                       iconSize={48}
                     />
                     <div className="min-w-0 flex-1">
-                      <h2 className="font-display text-4xl xl:text-6xl tracking-wider text-txt-primary leading-none mb-2 truncate">
+                      <h2 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold tracking-wide text-white leading-tight mb-2 truncate">
                         {currentPlayer.name}
                       </h2>
-                      <div className="flex items-center gap-2.5 flex-wrap mb-2">
-                        <span className="font-display text-xl tracking-wider text-gold uppercase">
+                      <div className="flex items-center gap-2.5 flex-wrap mb-2.5">
+                        <span className="font-display text-xl xl:text-2xl tracking-wider text-gold uppercase font-bold">
                           {currentPlayer.role}
                         </span>
                         {currentPlayer.category && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-xs font-medium">
+                          <span className="px-3 py-0.5 rounded-full bg-gold/20 text-gold border border-gold/30 text-xs sm:text-sm font-semibold">
                             {currentPlayer.category}
                           </span>
                         )}
                         {currentPlayer.country && (
-                          <span className="text-xs text-txt-secondary">
+                          <span className="text-sm font-medium text-slate-200">
                             • {currentPlayer.country}
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-txt-secondary">
+                      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm sm:text-base text-slate-200">
                         {currentPlayer.batting_style && (
                           <span>
-                            Bat: <span className="text-txt-primary">{currentPlayer.batting_style}</span>
+                            Bat: <span className="text-white font-semibold">{currentPlayer.batting_style}</span>
                           </span>
                         )}
                         {currentPlayer.bowling_style && (
                           <span>
-                            Bowl: <span className="text-txt-primary">{currentPlayer.bowling_style}</span>
+                            Bowl: <span className="text-white font-semibold">{currentPlayer.bowling_style}</span>
                           </span>
                         )}
                       </div>
@@ -218,14 +228,14 @@ export default function ProjectorDisplayPage() {
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    <div className="bg-surface-secondary border border-border rounded-xl px-4 py-3 min-w-[145px]">
-                      <p className="text-[10px] uppercase tracking-wider text-txt-secondary">
+                    <div className="bg-surface-secondary border border-border rounded-xl px-4 py-3 min-w-[160px]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
                         Base Price
                       </p>
-                      <p className="font-mono text-2xl xl:text-3xl font-bold text-gold">
+                      <p className="font-mono text-3xl xl:text-4xl font-extrabold text-gold leading-tight mt-0.5">
                         {formatPrice(currentPlayer.base_price)}
                       </p>
-                      <p className="text-[10px] uppercase tracking-wider text-accent-red font-semibold mt-0.5">
+                      <p className="text-xs uppercase tracking-wider text-red-400 font-bold mt-1">
                         Status: {currentPlayer.status.replace("_", " ")}
                       </p>
                     </div>
@@ -236,7 +246,7 @@ export default function ProjectorDisplayPage() {
                 </div>
 
                 {/* Player Statistics Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5">
                   {DISPLAY_STAT_FIELDS.map(([key, label], idx) => {
                     const rawValue = currentPlayer.stats?.[key];
                     const hasValue =
@@ -247,14 +257,19 @@ export default function ProjectorDisplayPage() {
                       <div
                         key={key}
                         className={clsx(
-                          "bg-surface-secondary border border-border rounded-xl px-3.5 py-2.5 border-l-4",
+                          "bg-surface-secondary border border-border rounded-xl px-3.5 py-2 border-l-4",
                           idx % 2 === 0 ? "border-l-accent-blue" : "border-l-gold"
                         )}
                       >
-                        <p className="text-[10px] uppercase tracking-wider text-txt-secondary truncate">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-300 truncate">
                           {label}
                         </p>
-                        <p className="font-mono text-xl font-bold text-txt-primary mt-0.5">
+                        <p
+                          className={clsx(
+                            "font-mono text-2xl xl:text-3xl font-extrabold mt-0.5 leading-tight",
+                            hasValue ? "text-white" : "text-slate-400"
+                          )}
+                        >
                           {hasValue ? String(rawValue) : "—"}
                         </p>
                       </div>
@@ -264,13 +279,13 @@ export default function ProjectorDisplayPage() {
               </div>
 
               {/* Current Bid & Leading Team Banner */}
-              <div className="bg-surface-secondary border border-border border-l-4 border-l-gold rounded-xl px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+              <div className="bg-surface-secondary border border-border border-l-4 border-l-gold rounded-xl px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-txt-secondary">
+                  <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300">
                     Current Highest Bid
                   </p>
                   <p
-                    className="font-mono text-4xl xl:text-5xl font-bold text-gold animate-bid-pulse"
+                    className="font-mono text-4xl xl:text-5xl font-extrabold text-gold animate-bid-pulse leading-tight"
                     key={auctionState?.current_highest_bid}
                   >
                     {formatPrice(auctionState?.current_highest_bid ?? 0)}
@@ -279,7 +294,7 @@ export default function ProjectorDisplayPage() {
 
                 <div className="flex items-center gap-3">
                   {highestTeam ? (
-                    <div className="flex items-center gap-3 bg-surface-card border border-gold/40 rounded-xl px-4 py-2.5">
+                    <div className="flex items-center gap-3 bg-surface-card border border-gold/50 rounded-xl px-4 py-2.5">
                       <TeamLogo
                         src={highestTeam.logo_url}
                         name={highestTeam.name}
@@ -287,20 +302,20 @@ export default function ProjectorDisplayPage() {
                         size="md"
                       />
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-txt-secondary">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
                           Highest Bidder
                         </p>
-                        <p className="font-display text-2xl tracking-wider text-txt-primary leading-none">
+                        <p className="font-display text-2xl xl:text-3xl font-bold tracking-wider text-white leading-none mt-0.5">
                           {highestTeam.name}
                         </p>
                       </div>
                     </div>
                   ) : (
                     <div className="text-right">
-                      <p className="text-xs uppercase tracking-wider text-txt-secondary">
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-300">
                         Bid By
                       </p>
-                      <p className="text-sm text-txt-secondary">
+                      <p className="text-base sm:text-lg font-semibold text-slate-200">
                         Opening Bid — Waiting for Teams
                       </p>
                     </div>
@@ -308,16 +323,16 @@ export default function ProjectorDisplayPage() {
                 </div>
 
                 {bids.length > 0 && (
-                  <div className="hidden xl:flex flex-col items-end text-xs space-y-1">
-                    <span className="text-[10px] uppercase tracking-wider text-txt-secondary">
+                  <div className="hidden xl:flex flex-col items-end text-sm space-y-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
                       Recent Bids
                     </span>
                     {bids.slice(0, 2).map((b) => {
                       const bt = teams.find((t) => t.id === b.team_id);
                       return (
                         <div key={b.id} className="flex items-center gap-2">
-                          <span className="text-txt-secondary">{bt?.name ?? "Team"}</span>
-                          <span className="font-mono text-gold">{formatPrice(b.amount)}</span>
+                          <span className="text-slate-200 font-medium">{bt?.name ?? "Team"}</span>
+                          <span className="font-mono font-bold text-gold">{formatPrice(b.amount)}</span>
                         </div>
                       );
                     })}
@@ -327,8 +342,8 @@ export default function ProjectorDisplayPage() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center bg-surface-card border border-border border-t-4 border-t-gold rounded-2xl p-12 text-center">
-              <Gavel size={72} className="mb-4 text-gold opacity-30" />
-              <p className="font-display text-4xl xl:text-5xl tracking-wider text-txt-primary mb-2">
+              <Gavel size={72} className="mb-4 text-gold opacity-40" />
+              <p className="font-display text-4xl xl:text-5xl font-bold tracking-wider text-white mb-2">
                 {auctionState?.status === "setup"
                   ? "AUCTION STARTING SOON"
                   : auctionState?.status === "paused"
@@ -337,8 +352,8 @@ export default function ProjectorDisplayPage() {
                       ? "AUCTION COMPLETE"
                       : "WAITING FOR NEXT PLAYER"}
               </p>
-              <p className="text-sm text-txt-secondary uppercase tracking-[0.2em]">
-                TCL Alirajpur • Round {auctionState?.current_round ?? 1}
+              <p className="text-base font-semibold text-slate-200 uppercase tracking-[0.18em]">
+                TCL Alirajpur • {roundInfo.title}
               </p>
             </div>
           )}
@@ -346,11 +361,11 @@ export default function ProjectorDisplayPage() {
 
         {/* Right: All Teams Purse & Player Count (2x4 grid on 16:9) */}
         <section className="lg:col-span-5 flex flex-col min-h-0">
-          <div className="flex items-center justify-between mb-2.5 shrink-0">
-            <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
-              <Users size={18} /> TEAM PURSES & SQUADS
+          <div className="flex items-center justify-between mb-2 shrink-0">
+            <h2 className="font-display text-2xl font-bold tracking-wider text-gold flex items-center gap-2">
+              <Users size={20} /> TEAM PURSES & SQUADS
             </h2>
-            <span className="text-xs text-txt-secondary font-mono">
+            <span className="text-sm font-semibold text-slate-200 font-mono">
               {teams.length} Teams{settings ? ` · Max ${settings.max_players_per_team} Players` : ""}
             </span>
           </div>
@@ -364,16 +379,14 @@ export default function ProjectorDisplayPage() {
                   ? Math.max(0, Math.min(100, (team.budget_remaining / team.budget) * 100))
                   : 0;
               const isLeading = team.id === auctionState?.current_highest_team_id;
-              const arCount = allPlayers.filter(
-                (p) => p.sold_to === team.id && p.status === "sold" && p.role === "All-rounder"
-              ).length;
-              const bowlerCount = allPlayers.filter(
-                (p) => p.sold_to === team.id && p.status === "sold" && p.role === "Bowler"
-              ).length;
-              const isRoundCapped =
-                !roundInfo.isUnsoldRound &&
-                ((roundInfo.displayRound === 2 && arCount >= 2) ||
-                  (roundInfo.displayRound === 4 && bowlerCount >= 1));
+              const restriction = getTeamRoundRestriction(
+                team.id,
+                roundInfo.roleFilter === "Any" ? undefined : roundInfo.roleFilter,
+                allPlayers,
+                auctionState,
+                settings
+              );
+              const isRoundCapped = restriction.blocked;
 
               return (
                 <div
@@ -392,11 +405,11 @@ export default function ProjectorDisplayPage() {
                         style={{ backgroundColor: team.primary_color }}
                       />
                       <div className="min-w-0">
-                        <h3 className="font-medium text-base text-txt-primary truncate leading-tight drop-shadow-sm">
+                        <h3 className="font-display text-xl xl:text-2xl font-bold tracking-wide text-white truncate leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
                           {team.name}
                         </h3>
                         {team.captain_name && (
-                          <p className="text-[11px] text-txt-secondary truncate">
+                          <p className="text-xs sm:text-sm font-medium text-slate-200 truncate drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
                             Capt: {team.captain_name}
                           </p>
                         )}
@@ -405,12 +418,12 @@ export default function ProjectorDisplayPage() {
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isRoundCapped && (
-                        <span className="px-2 py-0.5 rounded-full bg-accent-red/20 text-accent-red text-[10px] font-bold uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full bg-surface-primary/90 border border-accent-red/60 text-red-400 text-xs font-bold uppercase tracking-wider">
                           R{roundInfo.displayRound} Cap
                         </span>
                       )}
                       {isLeading && (
-                        <span className="px-2 py-0.5 rounded-full bg-gold/20 text-gold text-[10px] font-bold uppercase tracking-wider">
+                        <span className="px-2.5 py-0.5 rounded-full bg-surface-primary/90 border border-gold/60 text-gold text-xs font-bold uppercase tracking-wider">
                           Leading
                         </span>
                       )}
@@ -420,21 +433,21 @@ export default function ProjectorDisplayPage() {
                   <div className="relative z-10 mt-2 space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-txt-secondary">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-200 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
                           Purse Left
                         </p>
-                        <p className="font-mono text-xl font-bold text-gold leading-tight">
+                        <p className="font-mono text-2xl xl:text-3xl font-extrabold text-gold leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
                           {formatPrice(team.budget_remaining)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] uppercase tracking-wider text-txt-secondary">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-200 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
                           Players
                         </p>
-                        <p className="font-mono text-lg font-bold text-txt-primary leading-tight">
+                        <p className="font-mono text-2xl xl:text-3xl font-extrabold text-white leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
                           {squadCount}
                           {maxPlayers ? (
-                            <span className="text-xs text-txt-secondary font-normal">
+                            <span className="text-base text-slate-200 font-semibold">
                               /{maxPlayers}
                             </span>
                           ) : null}
@@ -442,7 +455,7 @@ export default function ProjectorDisplayPage() {
                       </div>
                     </div>
 
-                    <div className="h-1.5 bg-surface-secondary/90 rounded-full overflow-hidden">
+                    <div className="h-2 bg-surface-primary/90 rounded-full overflow-hidden border border-white/10">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{

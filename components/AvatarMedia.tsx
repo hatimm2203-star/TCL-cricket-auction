@@ -169,19 +169,19 @@ export function TeamCardWatermark({
         className="object-cover object-center opacity-50"
         onError={() => setFailed(true)}
       />
-      {/* Fade logo from 50% in open areas down to ~20% behind text */}
+      {/* Dark scrim around text zones so team names, purses, and counts stay sharp over bright logos */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(105deg, rgba(20, 29, 49, 0.68) 0%, rgba(20, 29, 49, 0.56) 45%, rgba(20, 29, 49, 0.08) 100%)",
+            "linear-gradient(105deg, rgba(13, 21, 38, 0.86) 0%, rgba(13, 21, 38, 0.70) 48%, rgba(13, 21, 38, 0.36) 100%)",
         }}
       />
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(0deg, rgba(20, 29, 49, 0.60) 0%, rgba(20, 29, 49, 0.15) 55%, rgba(20, 29, 49, 0.35) 100%)",
+            "linear-gradient(0deg, rgba(13, 21, 38, 0.84) 0%, rgba(13, 21, 38, 0.25) 55%, rgba(13, 21, 38, 0.68) 100%)",
         }}
       />
     </div>

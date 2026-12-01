@@ -1,4 +1,4 @@
-import type { AuctionState, Player, Team } from "@/types";
+import type { AuctionSettings, AuctionState, Player, RoundConfig, RoundRoleFilter, Team } from "@/types";
 
 export interface RoundRuleMeta {
   round: 1 | 2 | 3 | 4 | 5;
@@ -6,45 +6,117 @@ export interface RoundRuleMeta {
   title: string;
   countLabel: string;
   rule: string;
+  maxPerTeam?: number;
+  roleFilter?: RoundRoleFilter;
 }
 
-export const TCL_ROUNDS: RoundRuleMeta[] = [
+export const DEFAULT_ROUND_CONFIGS: RoundConfig[] = [
   {
     round: 1,
-    shortTitle: "R1 • Batters (P1)",
     title: "Round 1 — Batters (Phase 1)",
-    countLabel: "16 Batters",
-    rule: "First 16 batters. Open bidding for all teams (no category cap). Unsold players move to Round 5.",
+    short_title: "R1 • Batters (P1)",
+    role: "Batsman",
+    player_count: 16,
+    max_per_team: 0,
   },
   {
     round: 2,
-    shortTitle: "R2 • All-rounders",
     title: "Round 2 — All-rounders",
-    countLabel: "16 All-rounders",
-    rule: "Max 2 All-rounders per team in this round. Teams reaching 2 are locked for the rest of Round 2.",
+    short_title: "R2 • All-rounders",
+    role: "All-rounder",
+    player_count: 16,
+    max_per_team: 2,
   },
   {
     round: 3,
-    shortTitle: "R3 • Batters (P2)",
     title: "Round 3 — Batters (Phase 2)",
-    countLabel: "22 Batters",
-    rule: "Remaining 22 batters. Open bidding for all teams (subject to budget & squad limits). Unsold move to Round 5.",
+    short_title: "R3 • Batters (P2)",
+    role: "Batsman",
+    player_count: 22,
+    max_per_team: 0,
   },
   {
     round: 4,
-    shortTitle: "R4 • Bowlers",
     title: "Round 4 — Bowlers",
-    countLabel: "10 Bowlers",
-    rule: "Max 1 Bowler per team in this round. Teams buying 1 are locked for the rest of Round 4.",
-  },
-  {
-    round: 5,
-    shortTitle: "R5 • Unsold",
-    title: "Round 5 — Unsold Round (Final)",
-    countLabel: "All Unsold",
-    rule: "Open to all teams (budget & squad limits apply). Repeats with no cycle limit until all 64 players are sold and all 8 teams have 8+ players.",
+    short_title: "R4 • Bowlers",
+    role: "Bowler",
+    player_count: 10,
+    max_per_team: 1,
   },
 ];
+
+export function getEffectiveRoundConfigs(settings?: AuctionSettings | null): RoundConfig[] {
+  const incoming = Array.isArray(settings?.round_configs) ? settings.round_configs : [];
+  return DEFAULT_ROUND_CONFIGS.map((def) => {
+    const found = incoming.find((item) => item.round === def.round);
+    if (!found) return { ...def };
+    return {
+      round: def.round,
+      title: found.title?.trim() || def.title,
+      short_title: found.short_title?.trim() || def.short_title,
+      role: found.role || def.role,
+      player_count:
+        typeof found.player_count === "number" && found.player_count >= 0
+          ? found.player_count
+          : def.player_count,
+      max_per_team:
+        typeof found.max_per_team === "number" && found.max_per_team >= 0
+          ? found.max_per_team
+          : def.max_per_team,
+    };
+  });
+}
+
+function buildRoundRuleText(cfg: RoundConfig): string {
+  const roleLabel =
+    cfg.role === "Any"
+      ? "All Roles"
+      : cfg.role === "Batsman"
+        ? "Batters"
+        : `${cfg.role}s`;
+  const countPart =
+    cfg.player_count > 0 ? `${cfg.player_count} ${roleLabel}` : `All ${roleLabel}`;
+  const limitPart =
+    cfg.max_per_team > 0
+      ? `Max ${cfg.max_per_team} ${cfg.role === "Any" ? "player(s)" : `${cfg.role}${cfg.max_per_team > 1 ? "s" : ""}`} per team in this round; teams reaching the cap lock for Round ${cfg.round}.`
+      : "Open bidding for all teams (subject to budget & squad limits).";
+  return `${countPart}. ${limitPart} Unsold players move to Round 5.`;
+}
+
+export function getRoundMetas(settings?: AuctionSettings | null): RoundRuleMeta[] {
+  const configs = getEffectiveRoundConfigs(settings);
+  const minSquad = Math.max(8, settings?.min_players_per_team ?? 8);
+  const rounds1To4: RoundRuleMeta[] = configs.map((cfg) => {
+    const rolePlural =
+      cfg.role === "Any"
+        ? "Players"
+        : cfg.role === "Batsman"
+          ? "Batters"
+          : `${cfg.role}s`;
+    return {
+      round: cfg.round,
+      shortTitle: cfg.short_title,
+      title: cfg.title,
+      countLabel: cfg.player_count > 0 ? `${cfg.player_count} ${rolePlural}` : `All ${rolePlural}`,
+      rule: buildRoundRuleText(cfg),
+      maxPerTeam: cfg.max_per_team,
+      roleFilter: cfg.role,
+    };
+  });
+
+  return [
+    ...rounds1To4,
+    {
+      round: 5,
+      shortTitle: "R5 • Unsold",
+      title: "Round 5 — Unsold Round (Final)",
+      countLabel: "All Unsold",
+      rule: `Open to all teams (budget & squad limits apply). Repeats with no cycle limit until all players are sold and every team has ${minSquad}+ players.`,
+    },
+  ];
+}
+
+export const TCL_ROUNDS: RoundRuleMeta[] = getRoundMetas(null);
 
 export interface ActiveRoundInfo {
   roundNumber: number;
@@ -54,15 +126,22 @@ export interface ActiveRoundInfo {
   title: string;
   shortTitle: string;
   rule: string;
+  maxPerTeam: number;
+  roleFilter: RoundRoleFilter;
 }
 
-export function getActiveRoundInfo(auctionState: AuctionState | null): ActiveRoundInfo {
-  const isUnsoldRound = Boolean(auctionState?.unsold_round_active) || (auctionState?.current_round ?? 1) >= 5;
+export function getActiveRoundInfo(
+  auctionState: AuctionState | null,
+  settings?: AuctionSettings | null
+): ActiveRoundInfo {
+  const metas = getRoundMetas(settings);
+  const isUnsoldRound =
+    Boolean(auctionState?.unsold_round_active) || (auctionState?.current_round ?? 1) >= 5;
   const rawRound = auctionState?.current_round ?? 1;
 
   if (isUnsoldRound) {
     const cycle = Math.max(1, rawRound - 4);
-    const meta = TCL_ROUNDS[4];
+    const meta = metas[4];
     return {
       roundNumber: rawRound,
       displayRound: 5,
@@ -71,11 +150,13 @@ export function getActiveRoundInfo(auctionState: AuctionState | null): ActiveRou
       title: cycle > 1 ? `${meta.title} — Cycle ${cycle}` : meta.title,
       shortTitle: cycle > 1 ? `R5 • Unsold (C${cycle})` : meta.shortTitle,
       rule: meta.rule,
+      maxPerTeam: 0,
+      roleFilter: "Any",
     };
   }
 
   const clamped = Math.min(4, Math.max(1, rawRound)) as 1 | 2 | 3 | 4;
-  const meta = TCL_ROUNDS[clamped - 1];
+  const meta = metas[clamped - 1];
   return {
     roundNumber: clamped,
     displayRound: clamped,
@@ -84,6 +165,8 @@ export function getActiveRoundInfo(auctionState: AuctionState | null): ActiveRou
     title: meta.title,
     shortTitle: meta.shortTitle,
     rule: meta.rule,
+    maxPerTeam: meta.maxPerTeam ?? 0,
+    roleFilter: meta.roleFilter ?? "Any",
   };
 }
 
@@ -110,49 +193,55 @@ export function getRoundRemainingPlayers(
 }
 
 /**
- * Checks whether a team is restricted from bidding due to Round 2 (max 2 All-rounders)
- * or Round 4 (max 1 Bowler) rules. Lifted in Round 5 Unsold Round.
+ * Checks whether a team is restricted from bidding due to the active round's max_per_team rule.
+ * Lifted automatically in Round 5 Unsold Round.
  */
 export function getTeamRoundRestriction(
   teamId: string | undefined,
   currentPlayerRole: Player["role"] | undefined,
   allPlayers: Player[],
-  auctionState: AuctionState | null
+  auctionState: AuctionState | null,
+  settings?: AuctionSettings | null
 ): { blocked: boolean; reason: string | null; count: number; limit: number | null; label: string | null } {
-  const info = getActiveRoundInfo(auctionState);
-  if (!teamId || info.isUnsoldRound) {
+  const info = getActiveRoundInfo(auctionState, settings);
+  if (!teamId || info.isUnsoldRound || info.maxPerTeam <= 0) {
     return { blocked: false, reason: null, count: 0, limit: null, label: null };
   }
 
-  if (info.displayRound === 2) {
+  const limit = info.maxPerTeam;
+  const roleFilter = info.roleFilter;
+
+  if (roleFilter === "Any") {
     const count = allPlayers.filter(
-      (p) => p.sold_to === teamId && p.status === "sold" && p.role === "All-rounder"
+      (p) =>
+        p.sold_to === teamId &&
+        p.status === "sold" &&
+        p.auction_round === info.displayRound
     ).length;
-    const blocked = count >= 2 && currentPlayerRole === "All-rounder";
+    const blocked = count >= limit;
     return {
       blocked,
-      reason: blocked ? "Round 2 limit reached (2/2 All-rounders bought)" : null,
+      reason: blocked ? `Round ${info.displayRound} limit reached (${count}/${limit} bought)` : null,
       count,
-      limit: 2,
-      label: `All-rounders: ${count}/2`,
+      limit,
+      label: `R${info.displayRound} Buys: ${count}/${limit}`,
     };
   }
 
-  if (info.displayRound === 4) {
-    const count = allPlayers.filter(
-      (p) => p.sold_to === teamId && p.status === "sold" && p.role === "Bowler"
-    ).length;
-    const blocked = count >= 1 && currentPlayerRole === "Bowler";
-    return {
-      blocked,
-      reason: blocked ? "Round 4 limit reached (1/1 Bowler bought)" : null,
-      count,
-      limit: 1,
-      label: `Bowlers: ${count}/1`,
-    };
-  }
-
-  return { blocked: false, reason: null, count: 0, limit: null, label: null };
+  const count = allPlayers.filter(
+    (p) => p.sold_to === teamId && p.status === "sold" && p.role === roleFilter
+  ).length;
+  const blocked = count >= limit && currentPlayerRole === roleFilter;
+  const rolePlural = roleFilter === "Batsman" ? "Batters" : `${roleFilter}s`;
+  return {
+    blocked,
+    reason: blocked
+      ? `Round ${info.displayRound} limit reached (${count}/${limit} ${rolePlural} bought)`
+      : null,
+    count,
+    limit,
+    label: `${rolePlural}: ${count}/${limit}`,
+  };
 }
 
 /**
