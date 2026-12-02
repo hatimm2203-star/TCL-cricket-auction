@@ -6,10 +6,10 @@ alter table public.players
 
 alter table public.auction_settings
   add column if not exists round_configs jsonb not null default '[
-    {"round": 1, "title": "Round 1 — Batters (Phase 1)", "short_title": "R1 • Batters (P1)", "role": "Batsman", "player_count": 16, "max_per_team": 0},
-    {"round": 2, "title": "Round 2 — All-rounders", "short_title": "R2 • All-rounders", "role": "All-rounder", "player_count": 16, "max_per_team": 2},
-    {"round": 3, "title": "Round 3 — Batters (Phase 2)", "short_title": "R3 • Batters (P2)", "role": "Batsman", "player_count": 22, "max_per_team": 0},
-    {"round": 4, "title": "Round 4 — Bowlers", "short_title": "R4 • Bowlers", "role": "Bowler", "player_count": 10, "max_per_team": 1}
+    {"round": 1, "title": "Round 1 — Batters (Phase 1)", "short_title": "R1 • Batters (P1)", "role": "Batsman", "player_count": 21, "max_per_team": 0},
+    {"round": 2, "title": "Round 2 — Bowlers", "short_title": "R2 • Bowlers", "role": "Bowler", "player_count": 0, "max_per_team": 1},
+    {"round": 3, "title": "Round 3 — Batters (Phase 2)", "short_title": "R3 • Batters (P2)", "role": "Batsman", "player_count": 16, "max_per_team": 0},
+    {"round": 4, "title": "Round 4 — All-rounders", "short_title": "R4 • All-rounders", "role": "All-rounder", "player_count": 0, "max_per_team": 2}
   ]'::jsonb;
 
 -- ============================================================

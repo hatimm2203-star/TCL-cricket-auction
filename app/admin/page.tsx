@@ -582,7 +582,7 @@ function PlayerForm({
   const [role, setRole] = useState(player?.role ?? "Batsman");
   const [auctionRound, setAuctionRound] = useState<number>(
     player?.auction_round ??
-      (player?.role === "All-rounder" ? 2 : player?.role === "Bowler" ? 4 : 1)
+      (player?.role === "Bowler" ? 2 : player?.role === "All-rounder" ? 4 : 1)
   );
   const [basePrice, setBasePrice] = useState(player?.base_price ?? defaultBasePrice);
   const [photoUrl, setPhotoUrl] = useState(player?.photo_url ?? "");
@@ -699,7 +699,7 @@ function PlayerForm({
       setRole(nextRole);
       if (!player) {
         setAuctionRound(
-          nextRole === "All-rounder" ? 2 : nextRole === "Bowler" ? 4 : 1
+          nextRole === "Bowler" ? 2 : nextRole === "All-rounder" ? 4 : 1
         );
       }
     }}
