@@ -128,3 +128,61 @@ alter table public.broadcast_sessions enable row level security;
 revoke all on public.broadcast_settings from anon, authenticated;
 revoke all on public.broadcast_security from anon, authenticated;
 revoke all on public.broadcast_sessions from anon, authenticated;
+
+-- ============================================================
+-- Multi-Camera Studio Tables & Strict RLS
+-- ============================================================
+create table if not exists public.camera_slots (
+  slot_number integer primary key check (slot_number in (1, 2, 3)),
+  camera_name text not null,
+  enabled boolean not null default true,
+  is_connected boolean not null default false,
+  device_label text,
+  facing_mode text not null default 'environment',
+  resolution text not null default '720p',
+  fps integer not null default 30,
+  network_quality text not null default 'offline',
+  bitrate_kbps integer,
+  packet_loss numeric,
+  rtt_ms integer,
+  audio_muted boolean not null default true,
+  active_session_id uuid,
+  claimed_device_id text,
+  signal_key text,
+  last_heartbeat_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.camera_sessions (
+  id uuid primary key default gen_random_uuid(),
+  slot_number integer not null references public.camera_slots(slot_number) on delete cascade,
+  token_hash text not null unique,
+  token_hint text not null,
+  revoked boolean not null default false,
+  claimed_device_id text,
+  expires_at timestamptz not null,
+  last_seen_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.camera_broadcast_config (
+  id integer primary key default 1,
+  main_slot integer not null default 1 check (main_slot in (1, 2, 3)),
+  secondary_slot integer not null default 2 check (secondary_slot in (1, 2, 3)),
+  third_slot integer not null default 3 check (third_slot in (1, 2, 3)),
+  active_layout text not null default 'cam1_full',
+  primary_mic_slot integer default 1 check (primary_mic_slot is null or primary_mic_slot in (1, 2, 3)),
+  obs_token_hash text,
+  obs_token_hint text,
+  obs_output_enabled boolean not null default false,
+  ice_servers_json jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.camera_slots enable row level security;
+alter table public.camera_sessions enable row level security;
+alter table public.camera_broadcast_config enable row level security;
+
+revoke all on public.camera_slots from anon, authenticated;
+revoke all on public.camera_sessions from anon, authenticated;
+revoke all on public.camera_broadcast_config from anon, authenticated;

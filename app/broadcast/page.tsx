@@ -23,6 +23,7 @@ import { clearSession, getSession, setSession } from "@/lib/session";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import BroadcastOverlayView from "@/components/BroadcastOverlayView";
+import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
 import type {
   BroadcastMode,
   BroadcastSettings,
@@ -405,6 +406,12 @@ export default function LiveBroadcastControlPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <Link
+              href="/camera-studio"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/40 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
+            >
+              Camera Studio
+            </Link>
             {protectionEnabled && (
               <button
                 type="button"
@@ -721,6 +728,16 @@ export default function LiveBroadcastControlPage() {
               </span>
             </div>
           </section>
+
+          {/* Live Camera Control (Integrated Multi-Camera Switcher & 10 Layouts) */}
+          <LiveCameraControlPanel
+            sessionToken={sessionToken}
+            onReturnToMainAuctionLayout={async () => {
+              if (draft.broadcast_mode !== "live_auction") {
+                await persistSettings({ broadcast_mode: "live_auction" }, true);
+              }
+            }}
+          />
         </div>
       </main>
     </div>

@@ -37,7 +37,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(window.location.pathname.indexOf('/overlay')===0){document.documentElement.classList.add('obs-overlay-mode');}}catch(e){}`,
+            __html: `try{var p=window.location.pathname;if(p.indexOf('/overlay')===0||p.indexOf('/live/camera-output')===0){document.documentElement.classList.add('obs-overlay-mode');}}catch(e){}`,
           }}
         />
       </head>

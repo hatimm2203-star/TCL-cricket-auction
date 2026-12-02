@@ -14,7 +14,14 @@ export default function RefreshToHome() {
     if (checkedRef.current) return;
     checkedRef.current = true;
 
-    if (window.location.pathname === "/" || window.location.pathname.startsWith("/overlay")) return;
+    if (
+      window.location.pathname === "/" ||
+      window.location.pathname.startsWith("/overlay") ||
+      window.location.pathname.startsWith("/live/camera-output") ||
+      window.location.pathname.startsWith("/camera/connect")
+    ) {
+      return;
+    }
 
     const navEntries = performance.getEntriesByType?.("navigation") as
       | PerformanceNavigationTiming[]

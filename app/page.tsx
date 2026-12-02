@@ -3,14 +3,14 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Shield, Gavel, Users, Eye, Monitor, Radio } from "lucide-react";
+import { Shield, Gavel, Users, Eye, Monitor, Radio, Video } from "lucide-react";
 import clsx from "clsx";
 import { supabase } from "@/lib/supabase";
-import { setSession } from "@/lib/session";
+import { getSession, setSession } from "@/lib/session";
 import PasscodeGate from "@/components/PasscodeGate";
 import type { Team } from "@/types";
 
-type GateMode = null | "admin" | "auctioneer" | "team_step1" | "team_step2";
+type GateMode = null | "admin" | "camera_studio" | "auctioneer" | "team_step1" | "team_step2";
 
 const MODE_CARDS = [
   {
@@ -51,6 +51,16 @@ export default function Home() {
     if (mode === "spectator") {
       setSession({ role: "spectator" });
       router.push("/spectator");
+      return;
+    }
+
+    if (mode === "camera_studio") {
+      const existing = getSession();
+      if (existing?.role === "admin" && existing.adminToken) {
+        router.push("/camera-studio");
+        return;
+      }
+      setGateMode("camera_studio");
       return;
     }
 
@@ -96,6 +106,15 @@ export default function Home() {
     });
     pendingAdminTokenRef.current = null;
     router.push("/admin");
+  };
+
+  const handleCameraStudioSuccess = () => {
+    setSession({
+      role: "admin",
+      adminToken: pendingAdminTokenRef.current ?? undefined,
+    });
+    pendingAdminTokenRef.current = null;
+    router.push("/camera-studio");
   };
 
   const handleAuctioneerSuccess = () => {
@@ -182,27 +201,27 @@ export default function Home() {
         ))}
       </div>
 
-      {/* PROJECTOR DISPLAY (16:9) & LIVE BROADCAST */}
-      <div className="max-w-3xl w-full mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* PROJECTOR DISPLAY (16:9), LIVE BROADCAST & CAMERA STUDIO */}
+      <div className="max-w-3xl w-full mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <button
           onClick={() => router.push("/display")}
           className="group relative overflow-hidden w-full flex items-center justify-between gap-3 p-5 rounded-2xl border border-gold/40 bg-surface-card hover:border-gold hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
         >
           <div className="absolute top-0 left-0 w-full h-1 bg-gold scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors shrink-0">
-              <Monitor size={22} className="text-gold" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-gold/10 transition-colors shrink-0">
+              <Monitor size={20} className="text-gold" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-xl tracking-wider text-txt-primary group-hover:text-gold transition-colors">
+              <h2 className="font-display text-lg tracking-wider text-txt-primary group-hover:text-gold transition-colors truncate">
                 PROJECTOR DISPLAY
               </h2>
-              <p className="text-txt-secondary text-xs">
-                16:9 landscape hall display
+              <p className="text-txt-secondary text-xs truncate">
+                16:9 hall big-screen
               </p>
             </div>
           </div>
-          <span className="font-display text-xs tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold shrink-0">
+          <span className="font-display text-[11px] tracking-wider px-2 py-0.5 rounded-full bg-gold/15 text-gold shrink-0">
             OPEN
           </span>
         </button>
@@ -212,21 +231,44 @@ export default function Home() {
           className="group relative overflow-hidden w-full flex items-center justify-between gap-3 p-5 rounded-2xl border border-accent-blue/40 bg-surface-card hover:border-accent-blue hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
         >
           <div className="absolute top-0 left-0 w-full h-1 bg-accent-blue scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-accent-blue/10 transition-colors shrink-0">
-              <Radio size={22} className="text-accent-blue" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-accent-blue/10 transition-colors shrink-0">
+              <Radio size={20} className="text-accent-blue" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-xl tracking-wider text-txt-primary group-hover:text-accent-blue transition-colors">
+              <h2 className="font-display text-lg tracking-wider text-txt-primary group-hover:text-accent-blue transition-colors truncate">
                 LIVE BROADCAST
               </h2>
-              <p className="text-txt-secondary text-xs">
-                Password-protected control room
+              <p className="text-txt-secondary text-xs truncate">
+                Control room & overlay
               </p>
             </div>
           </div>
-          <span className="font-display text-xs tracking-wider px-2.5 py-1 rounded-full bg-accent-blue/15 text-accent-blue shrink-0">
+          <span className="font-display text-[11px] tracking-wider px-2 py-0.5 rounded-full bg-accent-blue/15 text-accent-blue shrink-0">
             STUDIO
+          </span>
+        </button>
+
+        <button
+          onClick={() => handleModeClick("camera_studio")}
+          className="group relative overflow-hidden w-full flex items-center justify-between gap-3 p-5 rounded-2xl border border-accent-green/40 bg-surface-card hover:border-accent-green hover:-translate-y-0.5 transition-all duration-300 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green"
+        >
+          <div className="absolute top-0 left-0 w-full h-1 bg-accent-green scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-accent-green/10 transition-colors shrink-0">
+              <Video size={20} className="text-accent-green" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-lg tracking-wider text-txt-primary group-hover:text-accent-green transition-colors truncate">
+                CAMERA STUDIO
+              </h2>
+              <p className="text-txt-secondary text-xs truncate">
+                3-phone wireless cams
+              </p>
+            </div>
+          </div>
+          <span className="font-display text-[11px] tracking-wider px-2 py-0.5 rounded-full bg-accent-green/15 text-accent-green shrink-0">
+            CAMS
           </span>
         </button>
       </div>
@@ -251,6 +293,16 @@ export default function Home() {
         <PasscodeGate
           title="ADMIN ACCESS"
           onSuccess={handleAdminSuccess}
+          onCancel={() => setGateMode(null)}
+          validatePasscode={validateAdminPasscode}
+        />
+      )}
+
+      {/* CAMERA STUDIO PASSCODE (REUSES ADMIN AUTH) */}
+      {gateMode === "camera_studio" && (
+        <PasscodeGate
+          title="CAMERA STUDIO ACCESS"
+          onSuccess={handleCameraStudioSuccess}
           onCancel={() => setGateMode(null)}
           validatePasscode={validateAdminPasscode}
         />

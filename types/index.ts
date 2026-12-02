@@ -129,3 +129,55 @@ export interface BroadcastSecurityStatus {
   obs_token_hint: string | null;
   obs_token_updated_at: string | null;
 }
+
+export type CameraSlotNumber = 1 | 2 | 3;
+export type CameraResolution = "720p" | "1080p";
+export type CameraFps = 24 | 30;
+export type CameraFacingMode = "user" | "environment";
+export type CameraNetworkQuality = "excellent" | "good" | "fair" | "poor" | "offline";
+
+export type CameraLayoutId =
+  | "cam1_full"
+  | "cam2_full"
+  | "cam3_full"
+  | "split_1_2"
+  | "split_1_3"
+  | "split_2_3"
+  | "grid_3"
+  | "pip"
+  | "main1_pip23"
+  | "auction_plus_main";
+
+export interface CameraSlotState {
+  slot_number: CameraSlotNumber;
+  camera_name: string;
+  enabled: boolean;
+  is_connected: boolean;
+  device_label: string | null;
+  facing_mode: CameraFacingMode;
+  resolution: CameraResolution;
+  fps: CameraFps;
+  network_quality: CameraNetworkQuality;
+  bitrate_kbps: number | null;
+  packet_loss: number | null;
+  rtt_ms: number | null;
+  audio_muted: boolean;
+  active_session_id: string | null;
+  signal_key: string | null;
+  last_heartbeat_at?: string | null;
+  has_active_token?: boolean;
+  token_hint?: string | null;
+  token_expires_at?: string | null;
+}
+
+export interface CameraBroadcastConfig {
+  main_slot: CameraSlotNumber;
+  secondary_slot: CameraSlotNumber;
+  third_slot: CameraSlotNumber;
+  active_layout: CameraLayoutId;
+  primary_mic_slot: CameraSlotNumber | null;
+  obs_output_enabled?: boolean;
+  has_obs_token?: boolean;
+  obs_token_hint?: string | null;
+  ice_servers_json?: RTCIceServer[] | null;
+}

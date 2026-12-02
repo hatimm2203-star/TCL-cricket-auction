@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession, clearSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -176,6 +177,12 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             )}
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              href="/camera-studio"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/40 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
+            >
+              Camera Studio
+            </Link>
             {auctionState?.status === "live" && (
               <button
                 type="button"
