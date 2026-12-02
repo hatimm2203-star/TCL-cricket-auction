@@ -12,7 +12,7 @@ import type { Player, Team, AuctionSettings, AuctionState, RoundConfig, RoundRol
 import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
-  ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play,
+  ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play, RotateCcw,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -344,6 +344,20 @@ function PlayersTab({
     onRefresh();
   };
 
+  const handleRequeueInPlayersTab = async (player: Player) => {
+    const { error } = await supabase
+      .from("players")
+      .update({ main_auction_done: false })
+      .eq("id", player.id)
+      .eq("status", "unsold");
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${player.name} re-queued into Round ${player.auction_round ?? 1}`);
+    onRefresh();
+  };
+
   const teamMap = new Map(teams.map((t) => [t.id, t]));
 
   const handleDelete = async (player: Player) => {
@@ -544,7 +558,17 @@ function PlayersTab({
                 </td>
                 <td className="py-3 pr-4">
                   {player.status === "unsold" && !locked && (
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
+                      {Boolean(player.main_auction_done) && (
+                        <button
+                          type="button"
+                          onClick={() => handleRequeueInPlayersTab(player)}
+                          title="Re-queue into this round"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-gold/40 text-[11px] text-gold hover:bg-gold/10 transition-colors"
+                        >
+                          <RotateCcw size={11} /> Re-queue
+                        </button>
+                      )}
                       <button onClick={() => { setEditPlayer(player); setShowForm(true); }} className="p-1.5 hover:text-gold transition-colors"><Pencil size={14} /></button>
                       <button onClick={() => handleDelete(player)} className="p-1.5 hover:text-accent-red transition-colors"><Trash2 size={14} /></button>
                     </div>
@@ -1859,11 +1883,13 @@ function TeamManagementTab({
   const [queueBusy, setQueueBusy] = useState(false);
   const [jumpPlayerId, setJumpPlayerId] = useState("");
   const [swapPlayerId, setSwapPlayerId] = useState("");
+  const [requeuePlayerId, setRequeuePlayerId] = useState("");
+  const [requeuePlacement, setRequeuePlacement] = useState<"end" | "front">("end");
 
   const isAnyActionBusy =
     releasingPlayerId !== null || assigning || adjustingBudget || savingReassign || queueBusy;
 
-  const roundInfo = getActiveRoundInfo(auctionState);
+  const roundInfo = getActiveRoundInfo(auctionState, settings);
   const currentPlayer =
     (auctionState?.current_player_id
       ? players.find((p) => p.id === auctionState.current_player_id)
@@ -1875,6 +1901,20 @@ function TeamManagementTab({
   // Derive upcoming queue for the currently active round/cycle
   const upcomingQueue = getRoundRemainingPlayers(players, auctionState);
   const nextUpPlayers = upcomingQueue.slice(0, 5);
+
+  // Unsold players already presented in their round (deferred to Round 5 / next cycle by default)
+  const deferredUnsoldPlayers = players
+    .filter((p) => p.status === "unsold" && Boolean(p.main_auction_done))
+    .sort((a, b) => {
+      const aInRound = roundInfo.isUnsoldRound || (a.auction_round ?? 1) === roundInfo.displayRound ? 0 : 1;
+      const bInRound = roundInfo.isUnsoldRound || (b.auction_round ?? 1) === roundInfo.displayRound ? 0 : 1;
+      if (aInRound !== bInRound) return aInRound - bInRound;
+      return a.name.localeCompare(b.name);
+    });
+
+  const wentUnsoldInCurrentRound = deferredUnsoldPlayers.filter(
+    (p) => roundInfo.isUnsoldRound || (p.auction_round ?? 1) === roundInfo.displayRound
+  );
 
   const unsoldAssignablePlayers = players
     .filter((p) => p.status === "unsold")
@@ -2438,6 +2478,104 @@ function TeamManagementTab({
     }
   };
 
+  const handleRequeueUnsoldPlayer = async () => {
+    if (isAnyActionBusy || !requeuePlayerId) return;
+    const target = deferredUnsoldPlayers.find((p) => p.id === requeuePlayerId);
+    if (!target) {
+      toast.error("Selected player is no longer deferred unsold");
+      return;
+    }
+
+    setQueueBusy(true);
+    try {
+      const targetRound = roundInfo.isUnsoldRound
+        ? target.auction_round ?? 1
+        : roundInfo.displayRound;
+
+      const updatedQueue =
+        requeuePlacement === "front"
+          ? [target, ...upcomingQueue]
+          : [...upcomingQueue, target];
+
+      const { error: resetErr } = await supabase
+        .from("players")
+        .update({
+          main_auction_done: false,
+          auction_round: targetRound,
+        })
+        .eq("id", target.id)
+        .eq("status", "unsold");
+
+      if (resetErr) {
+        toast.error(resetErr.message);
+        return;
+      }
+
+      const baseOrder = Math.max(
+        1,
+        Math.min(...updatedQueue.map((p, idx) => p.queue_order ?? idx + 1))
+      );
+
+      for (let i = 0; i < updatedQueue.length; i++) {
+        const nextOrder = baseOrder + i;
+        if (updatedQueue[i].queue_order !== nextOrder) {
+          const { error: orderErr } = await supabase
+            .from("players")
+            .update({ queue_order: nextOrder })
+            .eq("id", updatedQueue[i].id);
+          if (orderErr) {
+            toast.error(orderErr.message);
+            return;
+          }
+        }
+      }
+
+      toast.success(
+        `${target.name} re-queued into ${roundInfo.shortTitle} (${
+          requeuePlacement === "front" ? "Next #1" : "end of queue"
+        })`
+      );
+      setRequeuePlayerId("");
+      onRefresh();
+    } finally {
+      setQueueBusy(false);
+    }
+  };
+
+  const handleRequeueAllUnsoldInRound = async () => {
+    if (isAnyActionBusy || wentUnsoldInCurrentRound.length === 0) return;
+    if (
+      !window.confirm(
+        `Re-queue all ${wentUnsoldInCurrentRound.length} unsold player(s) back into ${roundInfo.shortTitle}?`
+      )
+    ) {
+      return;
+    }
+
+    setQueueBusy(true);
+    try {
+      const ids = wentUnsoldInCurrentRound.map((p) => p.id);
+      const { error } = await supabase
+        .from("players")
+        .update({ main_auction_done: false })
+        .in("id", ids)
+        .eq("status", "unsold");
+
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+
+      toast.success(
+        `Re-queued ${ids.length} unsold player(s) back into ${roundInfo.shortTitle}`
+      );
+      setRequeuePlayerId("");
+      onRefresh();
+    } finally {
+      setQueueBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Auction Queue Preview */}
@@ -2671,6 +2809,69 @@ function TeamManagementTab({
               )}
             </div>
           )}
+
+          {/* Optional: Re-queue Deferred / Unsold Players back into Same Round */}
+          <div className="mt-4 rounded-xl bg-surface-secondary/40 border border-border p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <p className="text-xs font-semibold text-gold uppercase tracking-wider flex items-center gap-1.5">
+                  <RotateCcw size={13} /> Re-queue Unsold Player Into Active Round (Admin Option)
+                </p>
+                <p className="text-[11px] text-txt-secondary mt-0.5">
+                  By default, unsold players wait for Round 5. Use this option whenever you want to bring an unsold player back into {roundInfo.shortTitle} immediately.
+                </p>
+              </div>
+              {wentUnsoldInCurrentRound.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isAnyActionBusy}
+                  onClick={handleRequeueAllUnsoldInRound}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-gold/50 text-gold hover:bg-gold/10 rounded-lg transition-colors disabled:opacity-50 shrink-0"
+                >
+                  <RotateCcw size={12} /> Re-queue All Unsold in Round ({wentUnsoldInCurrentRound.length})
+                </button>
+              )}
+            </div>
+
+            {deferredUnsoldPlayers.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={requeuePlayerId}
+                  onChange={(e) => setRequeuePlayerId(e.target.value)}
+                  className="flex-1 min-w-[220px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                >
+                  <option value="">Select an unsold player to re-queue...</option>
+                  {deferredUnsoldPlayers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.role}) — Went Unsold in R{p.auction_round ?? 1}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={requeuePlacement}
+                  onChange={(e) =>
+                    setRequeuePlacement(e.target.value as "end" | "front")
+                  }
+                  className="px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                >
+                  <option value="end">Place at End of Round</option>
+                  <option value="front">Place as Next #1</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={!requeuePlayerId || isAnyActionBusy}
+                  onClick={handleRequeueUnsoldPlayer}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs bg-gold hover:bg-gold-dim text-surface-primary font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RotateCcw size={13} /> Re-queue Player
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-txt-secondary">
+                No deferred unsold players yet. Any player marked UNSOLD during this round will appear here for optional re-queueing.
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
