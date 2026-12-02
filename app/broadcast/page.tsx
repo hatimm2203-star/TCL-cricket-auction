@@ -17,6 +17,7 @@ import {
   Sparkles,
   Tv,
   Upload,
+  Video,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { clearSession, getSession, setSession } from "@/lib/session";
@@ -27,6 +28,10 @@ import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
 import type {
   BroadcastMode,
   BroadcastSettings,
+  CameraBroadcastConfig,
+  CameraLayoutId,
+  CameraSlotNumber,
+  CameraSlotState,
   OverlayTheme,
   Player,
 } from "@/types";
@@ -71,6 +76,9 @@ export default function LiveBroadcastControlPage() {
   }>({ enabled: false, hasToken: false, hint: null });
 
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
+  const [cameraSlots, setCameraSlots] = useState<CameraSlotState[]>([]);
+  const [cameraConfig, setCameraConfig] = useState<CameraBroadcastConfig | null>(null);
+  const [savingCamera, setSavingCamera] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
@@ -86,7 +94,20 @@ export default function LiveBroadcastControlPage() {
     setAuthorized(false);
     setBroadcastSettings(null);
     setDraft(null);
+    setCameraSlots([]);
+    setCameraConfig(null);
     if (message) setAuthError(message);
+  }, []);
+
+  const fetchCameraControl = useCallback(async (token: string) => {
+    if (!token) return;
+    const { data, error } = await supabase.rpc("get_live_camera_control_state", {
+      p_session_token: token,
+    });
+    if (!error && data?.authorized && data?.config) {
+      setCameraSlots((data.slots ?? []) as CameraSlotState[]);
+      setCameraConfig(data.config as CameraBroadcastConfig);
+    }
   }, []);
 
   const fetchControlRoomData = useCallback(
@@ -113,10 +134,48 @@ export default function LiveBroadcastControlPage() {
       if (syncDraft) {
         setDraft(loaded);
       }
+      await fetchCameraControl(token);
       return true;
     },
-    [lockControlRoom]
+    [lockControlRoom, fetchCameraControl]
   );
+
+  const handleCameraControlUpdate = useCallback(
+    async (payload: Record<string, unknown>, message?: string) => {
+      if (!sessionToken || savingCamera) return;
+      setSavingCamera(true);
+      try {
+        const { data, error } = await supabase.rpc("update_live_camera_control", {
+          p_session_token: sessionToken,
+          p_payload: payload,
+        });
+        if (error || !data?.authorized) {
+          toast.error(data?.error || error?.message || "Failed to switch camera");
+          return;
+        }
+        if (message) toast.success(message);
+        await fetchCameraControl(sessionToken);
+      } finally {
+        setSavingCamera(false);
+      }
+    },
+    [sessionToken, savingCamera, fetchCameraControl]
+  );
+
+  const handleQuickSwitchCamera = async (num: CameraSlotNumber) => {
+    if (!cameraConfig) return;
+    const keepMultiView =
+      cameraConfig.active_layout === "pip" ||
+      cameraConfig.active_layout === "auction_plus_main" ||
+      cameraConfig.active_layout === "grid_3";
+    const nextLayout = keepMultiView
+      ? cameraConfig.active_layout
+      : (`cam${num}_full` as CameraLayoutId);
+    await handleCameraControlUpdate(
+      { main_slot: num, active_layout: nextLayout },
+      `Camera 0${num} active`
+    );
+  };
 
   // Initial auth check
   useEffect(() => {
@@ -429,6 +488,94 @@ export default function LiveBroadcastControlPage() {
             </Link>
           </div>
         </div>
+
+        {/* Sticky Quick Camera Switch Bar (1-click switching from anywhere in Broadcast Control Room) */}
+        {cameraConfig && (
+          <div className="border-t border-border/70 bg-surface-secondary/70">
+            <div className="max-w-[1600px] mx-auto px-6 py-2 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gold flex items-center gap-1.5 mr-1">
+                  <Video size={14} className="text-accent-green" /> Quick Camera Switch:
+                </span>
+                {([1, 2, 3] as CameraSlotNumber[]).map((num) => {
+                  const slot = cameraSlots.find((s) => s.slot_number === num);
+                  const fullId = `cam${num}_full` as CameraLayoutId;
+                  const isActive =
+                    cameraConfig.active_layout === fullId ||
+                    ((cameraConfig.active_layout === "pip" ||
+                      cameraConfig.active_layout === "auction_plus_main" ||
+                      cameraConfig.active_layout === "grid_3") &&
+                      cameraConfig.main_slot === num);
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      disabled={savingCamera}
+                      onClick={() => handleQuickSwitchCamera(num)}
+                      className={clsx(
+                        "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border text-xs font-display tracking-wider transition-all disabled:opacity-50",
+                        isActive
+                          ? "border-gold bg-gold text-surface-primary font-bold shadow"
+                          : "border-border bg-surface-card text-txt-primary hover:border-gold/60"
+                      )}
+                    >
+                      <span
+                        className={clsx(
+                          "w-2 h-2 rounded-full",
+                          slot?.is_connected && slot?.enabled
+                            ? isActive
+                              ? "bg-surface-primary"
+                              : "bg-accent-green animate-pulse"
+                            : "bg-slate-500"
+                        )}
+                      />
+                      <span>
+                        CAM 0{num}
+                        {slot?.camera_name && slot.camera_name !== `Camera 0${num}`
+                          ? ` • ${slot.camera_name}`
+                          : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                {(
+                  [
+                    ["split_1_2", "Split 1+2"],
+                    ["grid_3", "3-Cam Grid"],
+                    ["pip", "PiP"],
+                    ["auction_plus_main", "Auction + Main"],
+                  ] as const
+                ).map(([layoutId, label]) => {
+                  const active = cameraConfig.active_layout === layoutId;
+                  return (
+                    <button
+                      key={layoutId}
+                      type="button"
+                      disabled={savingCamera}
+                      onClick={() =>
+                        handleCameraControlUpdate(
+                          { active_layout: layoutId },
+                          `Layout: ${label}`
+                        )
+                      }
+                      className={clsx(
+                        "px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors disabled:opacity-50",
+                        active
+                          ? "border-accent-blue bg-accent-blue/20 text-accent-blue"
+                          : "border-border bg-surface-card text-txt-secondary hover:text-white"
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="max-w-[1600px] mx-auto px-6 py-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -732,6 +879,10 @@ export default function LiveBroadcastControlPage() {
           {/* Live Camera Control (Integrated Multi-Camera Switcher & 10 Layouts) */}
           <LiveCameraControlPanel
             sessionToken={sessionToken}
+            slots={cameraSlots}
+            config={cameraConfig}
+            saving={savingCamera}
+            onUpdateControl={handleCameraControlUpdate}
             onReturnToMainAuctionLayout={async () => {
               if (draft.broadcast_mode !== "live_auction") {
                 await persistSettings({ broadcast_mode: "live_auction" }, true);

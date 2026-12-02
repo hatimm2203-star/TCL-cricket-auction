@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import clsx from "clsx";
-import { toast } from "sonner";
 import {
   LayoutGrid,
   Mic,
@@ -11,7 +10,6 @@ import {
   Video,
   Volume2,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { CAMERA_LAYOUTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
 import CameraStageView from "@/components/CameraStageView";
@@ -24,34 +22,21 @@ import type {
 
 interface LiveCameraControlPanelProps {
   sessionToken: string;
+  slots: CameraSlotState[];
+  config: CameraBroadcastConfig | null;
+  saving: boolean;
+  onUpdateControl: (payload: Record<string, unknown>, message?: string) => Promise<void>;
   onReturnToMainAuctionLayout?: () => Promise<void> | void;
 }
 
 export default function LiveCameraControlPanel({
   sessionToken,
+  slots,
+  config,
+  saving,
+  onUpdateControl,
   onReturnToMainAuctionLayout,
 }: LiveCameraControlPanelProps) {
-  const [slots, setSlots] = useState<CameraSlotState[]>([]);
-  const [config, setConfig] = useState<CameraBroadcastConfig | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const fetchCameraControl = useCallback(async () => {
-    if (!sessionToken) return;
-    const { data, error } = await supabase.rpc("get_live_camera_control_state", {
-      p_session_token: sessionToken,
-    });
-    if (!error && data?.authorized && data?.config) {
-      setSlots((data.slots ?? []) as CameraSlotState[]);
-      setConfig(data.config as CameraBroadcastConfig);
-    }
-  }, [sessionToken]);
-
-  useEffect(() => {
-    fetchCameraControl();
-    const timer = setInterval(fetchCameraControl, 3000);
-    return () => clearInterval(timer);
-  }, [fetchCameraControl]);
-
   const iceServers = useMemo(
     () => getEffectiveIceServers(config?.ice_servers_json ?? null),
     [config?.ice_servers_json]
@@ -64,24 +49,7 @@ export default function LiveCameraControlPanel({
     viewerPrefix: "broadcast",
   });
 
-  const updateControl = async (payload: Record<string, unknown>, message?: string) => {
-    if (!sessionToken || saving) return;
-    setSaving(true);
-    try {
-      const { data, error } = await supabase.rpc("update_live_camera_control", {
-        p_session_token: sessionToken,
-        p_payload: payload,
-      });
-      if (error || !data?.authorized) {
-        toast.error(data?.error || error?.message || "Failed to update live camera");
-        return;
-      }
-      if (message) toast.success(message);
-      await fetchCameraControl();
-    } finally {
-      setSaving(false);
-    }
-  };
+  const updateControl = onUpdateControl;
 
   if (!config) {
     return (
