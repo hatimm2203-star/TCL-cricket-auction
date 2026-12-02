@@ -17,7 +17,7 @@ export default function RefreshToHome() {
     if (
       window.location.pathname === "/" ||
       window.location.pathname.startsWith("/overlay") ||
-      window.location.pathname.startsWith("/live/camera-output") ||
+      window.location.pathname.startsWith("/live/") ||
       window.location.pathname.startsWith("/camera/connect")
     ) {
       return;

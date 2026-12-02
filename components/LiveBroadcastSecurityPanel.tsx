@@ -184,9 +184,9 @@ export default function LiveBroadcastSecurityPanel() {
       }
 
       const origin = typeof window !== "undefined" ? window.location.origin : "";
-      setIssuedObsUrl(`${origin}/overlay?token=${data.token}`);
+      setIssuedObsUrl(`${origin}/live/final-output?token=${data.token}`);
       setCopiedUrl(false);
-      toast.success("New OBS Overlay Access Token issued — copy your URL now");
+      toast.success("New OBS Broadcast Access Token issued — copy your URL now");
       await fetchSecurityStatus();
     } finally {
       setObsBusy(false);
@@ -414,7 +414,7 @@ export default function LiveBroadcastSecurityPanel() {
             {issuedObsUrl && (
               <div className="rounded-lg bg-surface-primary border border-gold/40 p-3 space-y-2">
                 <p className="text-[11px] font-semibold text-gold">
-                  One-Time OBS Browser Source URL (copy now — hidden after leaving this page):
+                  One-Link Final OBS Broadcast URL (Cameras + Overlay Combined, 1920×1080 — copy now):
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -431,6 +431,9 @@ export default function LiveBroadcastSecurityPanel() {
                     {copiedUrl ? "Copied" : "Copy URL"}
                   </button>
                 </div>
+                <p className="text-[11px] text-txt-secondary">
+                  Need overlay-only without cameras? Replace <code className="text-gold">/live/final-output</code> with <code className="text-gold">/overlay</code> using the same token.
+                </p>
               </div>
             )}
           </div>

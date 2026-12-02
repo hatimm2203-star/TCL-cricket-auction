@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import clsx from "clsx";
 import {
   LayoutGrid,
@@ -10,8 +9,7 @@ import {
   Video,
   Volume2,
 } from "lucide-react";
-import { CAMERA_LAYOUTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
-import { useCameraViewer } from "@/lib/cameraWebRTC";
+import { CAMERA_LAYOUTS } from "@/lib/cameraLayouts";
 import CameraStageView from "@/components/CameraStageView";
 import type {
   CameraBroadcastConfig,
@@ -24,31 +22,20 @@ interface LiveCameraControlPanelProps {
   sessionToken: string;
   slots: CameraSlotState[];
   config: CameraBroadcastConfig | null;
+  streams: Partial<Record<CameraSlotNumber, MediaStream>>;
   saving: boolean;
   onUpdateControl: (payload: Record<string, unknown>, message?: string) => Promise<void>;
   onReturnToMainAuctionLayout?: () => Promise<void> | void;
 }
 
 export default function LiveCameraControlPanel({
-  sessionToken,
   slots,
   config,
+  streams,
   saving,
   onUpdateControl,
   onReturnToMainAuctionLayout,
 }: LiveCameraControlPanelProps) {
-  const iceServers = useMemo(
-    () => getEffectiveIceServers(config?.ice_servers_json ?? null),
-    [config?.ice_servers_json]
-  );
-
-  const { streams } = useCameraViewer({
-    slots,
-    enabled: Boolean(sessionToken && config),
-    iceServers,
-    viewerPrefix: "broadcast",
-  });
-
   const updateControl = onUpdateControl;
 
   if (!config) {

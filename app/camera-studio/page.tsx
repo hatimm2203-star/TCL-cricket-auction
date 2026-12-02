@@ -256,9 +256,9 @@ export default function CameraStudioPage() {
         toast.error(data?.error || error?.message || "Failed to issue OBS camera token");
         return;
       }
-      setIssuedObsCamUrl(`${window.location.origin}/live/camera-output?token=${data.token}`);
+      setIssuedObsCamUrl(`${window.location.origin}/live/final-output?token=${data.token}`);
       setCopiedObsUrl(false);
-      toast.success("OBS Camera Output token generated — copy URL now");
+      toast.success("OBS Final Output link generated — copy URL now");
       await fetchStudioState();
     } finally {
       setObsBusy(false);
@@ -892,7 +892,7 @@ export default function CameraStudioPage() {
             {issuedObsCamUrl && (
               <div className="rounded-xl bg-surface-primary border border-gold/40 p-4 space-y-2">
                 <p className="text-xs font-semibold text-gold">
-                  One-Time OBS Browser Source URL (Width: 1920, Height: 1080):
+                  One-Link Final OBS Broadcast URL (Cameras + Auction Overlay Combined, 1920×1080):
                 </p>
                 <div className="flex items-center gap-2">
                   <input
@@ -905,7 +905,7 @@ export default function CameraStudioPage() {
                     onClick={async () => {
                       await navigator.clipboard.writeText(issuedObsCamUrl);
                       setCopiedObsUrl(true);
-                      toast.success("OBS Camera Output URL copied");
+                      toast.success("OBS Final Broadcast URL copied");
                       setTimeout(() => setCopiedObsUrl(false), 2500);
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gold hover:bg-gold-dim text-surface-primary text-xs font-semibold shrink-0"
@@ -914,16 +914,16 @@ export default function CameraStudioPage() {
                     {copiedObsUrl ? "Copied" : "Copy"}
                   </button>
                 </div>
+                <p className="text-[11px] text-txt-secondary">
+                  Prefer camera-only feed? Swap <code className="text-gold">/live/final-output</code> with <code className="text-gold">/live/camera-output</code> using the same token.
+                </p>
               </div>
             )}
 
             <div className="rounded-xl bg-surface-secondary/50 border border-border p-3.5 text-xs text-txt-secondary space-y-1">
-              <p className="font-semibold text-txt-primary">Two-Layer OBS Setup:</p>
+              <p className="font-semibold text-txt-primary">Single OBS Link Setup (Recommended):</p>
               <p>
-                1. Bottom Browser Source: <code className="text-gold">/live/camera-output?token=...</code> (1920×1080, transparent)
-              </p>
-              <p>
-                2. Top Browser Source: <code className="text-gold">/overlay?token=...</code> (1920×1080, TCL Auction HUD)
+                Add just <strong>one Browser Source</strong> (<code className="text-gold">1920×1080</code>) pointing to <code className="text-gold">/live/final-output?token=...</code> — it already overlays the auction graphics directly on top of your switched cameras and mic audio.
               </p>
             </div>
           </section>

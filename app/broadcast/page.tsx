@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
@@ -23,7 +23,9 @@ import { supabase } from "@/lib/supabase";
 import { clearSession, getSession, setSession } from "@/lib/session";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
-import BroadcastOverlayView from "@/components/BroadcastOverlayView";
+import { getEffectiveIceServers } from "@/lib/cameraLayouts";
+import { useCameraViewer } from "@/lib/cameraWebRTC";
+import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
 import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
 import type {
   BroadcastMode,
@@ -82,6 +84,19 @@ export default function LiveBroadcastControlPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
+  const [previewMode, setPreviewMode] = useState<"combined" | "overlay_only">("combined");
+
+  const iceServers = useMemo(
+    () => getEffectiveIceServers(cameraConfig?.ice_servers_json ?? null),
+    [cameraConfig?.ice_servers_json]
+  );
+
+  const { streams: cameraStreams } = useCameraViewer({
+    slots: cameraSlots,
+    enabled: Boolean(authorized && sessionToken && cameraConfig),
+    iceServers,
+    viewerPrefix: "broadcast",
+  });
 
   const lockControlRoom = useCallback((message?: string) => {
     const existing = getSession();
@@ -801,13 +816,36 @@ export default function LiveBroadcastControlPage() {
               <div className="flex items-center gap-2">
                 <Eye size={18} className="text-gold" />
                 <h2 className="font-display text-xl tracking-wider text-gold">
-                  LIVE BROADCAST PREVIEW (1920×1080 PX)
+                  FINAL BROADCAST PREVIEW (1920×1080 PX)
                 </h2>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] text-txt-secondary uppercase tracking-wider">
-                  Preview BG:
-                </span>
+                <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("combined")}
+                    className={clsx(
+                      "px-2.5 py-1 rounded-md font-medium transition-colors",
+                      previewMode === "combined"
+                        ? "bg-accent-green text-white font-semibold"
+                        : "text-txt-secondary hover:text-txt-primary"
+                    )}
+                  >
+                    Cam + Overlay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("overlay_only")}
+                    className={clsx(
+                      "px-2.5 py-1 rounded-md font-medium transition-colors",
+                      previewMode === "overlay_only"
+                        ? "bg-gold text-surface-primary font-semibold"
+                        : "text-txt-secondary hover:text-txt-primary"
+                    )}
+                  >
+                    Overlay Only
+                  </button>
+                </div>
                 <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5 text-xs">
                   <button
                     type="button"
@@ -819,7 +857,7 @@ export default function LiveBroadcastControlPage() {
                         : "text-txt-secondary hover:text-txt-primary"
                     )}
                   >
-                    Checkerboard (Transparent)
+                    Checkerboard
                   </button>
                   <button
                     type="button"
@@ -840,8 +878,7 @@ export default function LiveBroadcastControlPage() {
             <p className="text-xs text-txt-secondary flex items-center gap-1.5">
               <MonitorPlay size={14} className="text-accent-blue shrink-0" />
               <span>
-                Checkerboard areas are 100% transparent in OBS Browser Source (
-                <code className="font-mono text-gold">rgba(0,0,0,0)</code>), allowing your camera/video to appear underneath.
+                Final OBS single-link output (<code className="font-mono text-gold">/live/final-output?token=...</code>) merges live cameras underneath the auction HUD.
               </span>
             </p>
 
@@ -851,7 +888,7 @@ export default function LiveBroadcastControlPage() {
                 previewBg === "checkerboard" ? "bg-checkerboard" : "bg-[#050811]"
               )}
             >
-              <BroadcastOverlayView
+              <CombinedBroadcastStage
                 broadcastSettings={draft}
                 auctionState={auctionState}
                 auctionSettings={auctionSettings}
@@ -860,6 +897,11 @@ export default function LiveBroadcastControlPage() {
                 teams={teams}
                 allPlayers={allPlayers}
                 outcome={outcome}
+                cameraSlots={cameraSlots}
+                cameraConfig={cameraConfig}
+                streams={cameraStreams}
+                forceMuteAll={true}
+                overlayOnly={previewMode === "overlay_only"}
               />
             </div>
 
@@ -881,6 +923,7 @@ export default function LiveBroadcastControlPage() {
             sessionToken={sessionToken}
             slots={cameraSlots}
             config={cameraConfig}
+            streams={cameraStreams}
             saving={savingCamera}
             onUpdateControl={handleCameraControlUpdate}
             onReturnToMainAuctionLayout={async () => {
