@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import clsx from "clsx";
 import {
   Camera,
+  Moon,
   RefreshCw,
   ShieldAlert,
   Square,
@@ -60,6 +61,8 @@ export default function MobileCameraConnectPage() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [blackoutMode, setBlackoutMode] = useState(false);
+  const [osPausedNotice, setOsPausedNotice] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [stats, setStats] = useState<CameraStatsSample>({
     bitrateKbps: null,
@@ -71,6 +74,8 @@ export default function MobileCameraConnectPage() {
 
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const lastTapRef = useRef<number>(0);
   const statsRef = useRef<CameraStatsSample>(stats);
   statsRef.current = stats;
 
@@ -116,15 +121,33 @@ export default function MobileCameraConnectPage() {
     validateToken();
   }, [validateToken]);
 
-  // Attach local camera stream to preview element (playsInline + muted for iPhone Safari)
+  // Attach local camera stream only when not in Screen-Off Saver (saves GPU/battery while WebRTC stays live)
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
+    if (blackoutMode) {
+      el.srcObject = null;
+      return;
+    }
     el.srcObject = stream;
     if (stream) {
       el.play().catch(() => {});
     }
-  }, [stream]);
+  }, [stream, blackoutMode]);
+
+  const requestWakeLock = useCallback(() => {
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    const wl = (
+      navigator as unknown as {
+        wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> };
+      }
+    ).wakeLock;
+    wl?.request("screen")
+      .then((lock) => {
+        wakeLockRef.current = lock;
+      })
+      .catch(() => {});
+  }, []);
 
   const releaseWakeLock = useCallback(() => {
     if (wakeLockRef.current) {
@@ -133,9 +156,55 @@ export default function MobileCameraConnectPage() {
     }
   }, []);
 
+  const startKeepAliveAudio = useCallback(
+    (camLabel: string) => {
+      try {
+        if (!audioCtxRef.current && typeof window !== "undefined") {
+          const Ctx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext })
+              .webkitAudioContext;
+          if (Ctx) {
+            const ctx = new Ctx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            gain.gain.value = 0.00001; // Inaudible background keep-alive for Android Chrome
+            osc.frequency.value = 40;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            audioCtxRef.current = ctx;
+          }
+        }
+        if ("mediaSession" in navigator && typeof MediaMetadata !== "undefined") {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `${camLabel} Live`,
+            artist: "TCL Cricket Auction Studio",
+          });
+        }
+      } catch {
+        // Ignore if browser restricts WebAudio
+      }
+    },
+    []
+  );
+
+  const stopKeepAliveAudio = useCallback(() => {
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+  }, []);
+
   const stopCamera = useCallback(async () => {
     setStreaming(false);
+    setBlackoutMode(false);
+    setOsPausedNotice(false);
     releaseWakeLock();
+    stopKeepAliveAudio();
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
     setStream((prev) => {
       prev?.getTracks().forEach((t) => t.stop());
       return null;
@@ -146,7 +215,7 @@ export default function MobileCameraConnectPage() {
         p_device_id: deviceId,
       });
     }
-  }, [token, deviceId, releaseWakeLock]);
+  }, [token, deviceId, releaseWakeLock, stopKeepAliveAudio]);
 
   // Cleanup on page close
   useEffect(() => {
@@ -162,8 +231,9 @@ export default function MobileCameraConnectPage() {
     return () => {
       window.removeEventListener("pagehide", onUnload);
       releaseWakeLock();
+      stopKeepAliveAudio();
     };
-  }, [streaming, token, deviceId, releaseWakeLock]);
+  }, [streaming, token, deviceId, releaseWakeLock, stopKeepAliveAudio]);
 
   const acquireCameraStream = useCallback(
     async (
@@ -236,18 +306,74 @@ export default function MobileCameraConnectPage() {
         return nextStream;
       });
       setStreaming(true);
-
-      // Keep phone screen awake if browser supports WakeLock API
-      if ("wakeLock" in navigator) {
-        const wl = (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock;
-        wl?.request("screen").then((lock) => {
-          wakeLockRef.current = lock;
-        }).catch(() => {});
-      }
+      setOsPausedNotice(false);
+      requestWakeLock();
+      startKeepAliveAudio(cameraName);
     } finally {
       setStarting(false);
     }
   };
+
+  // Re-acquire WakeLock + auto-recover camera tracks if phone OS paused or ended them when locked
+  useEffect(() => {
+    if (!streaming) return;
+
+    const videoTrack = stream?.getVideoTracks()[0];
+    const onMute = () => {
+      if (document.visibilityState === "hidden") {
+        setOsPausedNotice(true);
+      }
+    };
+    const onUnmute = () => {
+      setOsPausedNotice(false);
+    };
+    const onEnded = () => {
+      setOsPausedNotice(true);
+    };
+
+    if (videoTrack) {
+      videoTrack.addEventListener("mute", onMute);
+      videoTrack.addEventListener("unmute", onUnmute);
+      videoTrack.addEventListener("ended", onEnded);
+    }
+
+    const onVisibility = async () => {
+      if (document.visibilityState !== "visible") return;
+      requestWakeLock();
+
+      const curVideo = stream?.getVideoTracks()[0];
+      if (!curVideo || curVideo.readyState === "ended") {
+        const recovered = await acquireCameraStream(resolution, fps, facingMode);
+        if (recovered) {
+          setStream((prev) => {
+            prev?.getTracks().forEach((t) => t.stop());
+            return recovered;
+          });
+          setOsPausedNotice(false);
+        }
+      } else {
+        setOsPausedNotice(curVideo.muted);
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (videoTrack) {
+        videoTrack.removeEventListener("mute", onMute);
+        videoTrack.removeEventListener("unmute", onUnmute);
+        videoTrack.removeEventListener("ended", onEnded);
+      }
+    };
+  }, [
+    streaming,
+    stream,
+    resolution,
+    fps,
+    facingMode,
+    requestWakeLock,
+    acquireCameraStream,
+  ]);
 
   const swapStreamLive = async (
     nextRes: CameraResolution,
@@ -502,6 +628,12 @@ export default function MobileCameraConnectPage() {
           </button>
         </div>
 
+        {osPausedNotice && (
+          <div className="mt-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 p-3 text-xs text-yellow-200">
+            Phone OS paused camera while locked. Use <strong>Screen Off Saver Mode</strong> below instead of the power button to keep camera live continuously.
+          </div>
+        )}
+
         {!streaming ? (
           <button
             type="button"
@@ -513,16 +645,66 @@ export default function MobileCameraConnectPage() {
             {starting ? "CONNECTING..." : "START CAMERA"}
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={stopCamera}
-            className="w-full py-4 rounded-xl bg-accent-red hover:bg-accent-red/90 text-white font-display text-2xl tracking-wider flex items-center justify-center gap-2.5 shadow-lg transition-colors"
-          >
-            <Square size={20} />
-            STOP CAMERA
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                requestWakeLock();
+                document.documentElement.requestFullscreen?.().catch(() => {});
+                setBlackoutMode(true);
+              }}
+              className="w-full py-3.5 rounded-xl bg-surface-card border border-gold/50 hover:border-gold text-gold font-display text-xl tracking-wider flex items-center justify-center gap-2 shadow transition-colors"
+            >
+              <Moon size={18} />
+              SCREEN OFF MODE (KEEP CAM LIVE)
+            </button>
+
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="w-full py-4 rounded-xl bg-accent-red hover:bg-accent-red/90 text-white font-display text-2xl tracking-wider flex items-center justify-center gap-2.5 shadow-lg transition-colors"
+            >
+              <Square size={20} />
+              STOP CAMERA
+            </button>
+          </div>
         )}
       </div>
+
+      {/* Pure Black OLED Screen-Off Saver (double-tap to wake controls, keeps WebRTC streaming) */}
+      {streaming && blackoutMode && (
+        <div
+          onClick={() => {
+            const now = Date.now();
+            if (now - lastTapRef.current < 450) {
+              setBlackoutMode(false);
+              if (document.fullscreenElement) {
+                document.exitFullscreen?.().catch(() => {});
+              }
+            } else {
+              lastTapRef.current = now;
+            }
+          }}
+          className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-between py-12 px-6 select-none cursor-pointer"
+        >
+          <div className="opacity-25 flex items-center gap-2 text-xs font-mono text-white">
+            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            {slotLabel} • LIVE ({stats.viewerCount} viewers)
+          </div>
+          <div className="opacity-20 text-center space-y-1 text-white">
+            <Moon size={28} className="mx-auto" />
+            <p className="text-xs font-mono uppercase tracking-widest">
+              Screen Off Saver Active
+            </p>
+            <p className="text-[11px] font-mono">
+              Double-tap anywhere to wake controls
+            </p>
+          </div>
+          <div className="opacity-20 text-[10px] font-mono text-white">
+            Camera &amp; Mic transmitting normally
+          </div>
+        </div>
+      )}
     </div>
   );
 }
