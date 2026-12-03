@@ -13,6 +13,7 @@ import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
   ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play, RotateCcw,
+  Download, CheckCircle2, Save,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -21,6 +22,14 @@ import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import LiveBroadcastSecurityPanel from "@/components/LiveBroadcastSecurityPanel";
+import {
+  buildTeamSheetData,
+  fetchSavedAuctionSnapshot,
+  resolveTeamSheetSources,
+  saveAuctionSnapshotToDb,
+  type SavedAuctionSnapshot,
+} from "@/lib/savedTeams";
+import { useTeamSheetExport } from "@/lib/useTeamSheetExport";
 import {
   DEFAULT_ROUND_CONFIGS,
   getEffectiveRoundConfigs,
@@ -40,6 +49,8 @@ export default function AdminPage() {
   const [settings, setSettings] = useState<AuctionSettings | null>(null);
   const [auctionState, setAuctionState] = useState<AuctionState | null>(null);
   const [locked, setLocked] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedAuctionSnapshot | null>(null);
+  const [finishingAuction, setFinishingAuction] = useState(false);
 
   // Auth check
   useEffect(() => {
@@ -75,13 +86,19 @@ export default function AdminPage() {
     if (data) setLocked(data.value === "true");
   }, []);
 
+  const fetchSavedSnapshot = useCallback(async () => {
+    const snap = await fetchSavedAuctionSnapshot();
+    setSavedSnapshot(snap);
+  }, []);
+
   useEffect(() => {
     fetchPlayers();
     fetchTeams();
     fetchSettings();
     fetchAuctionState();
     fetchLocked();
-  }, [fetchPlayers, fetchTeams, fetchSettings, fetchAuctionState, fetchLocked]);
+    fetchSavedSnapshot();
+  }, [fetchPlayers, fetchTeams, fetchSettings, fetchAuctionState, fetchLocked, fetchSavedSnapshot]);
 
   useRealtime("players", fetchPlayers);
   useRealtime("teams", fetchTeams);
@@ -95,9 +112,76 @@ export default function AdminPage() {
       fetchTeams();
       fetchAuctionState();
       fetchLocked();
+      fetchSavedSnapshot();
     }, 3000);
     return () => clearInterval(interval);
-  }, [fetchPlayers, fetchTeams, fetchAuctionState, fetchLocked]);
+  }, [fetchPlayers, fetchTeams, fetchAuctionState, fetchLocked, fetchSavedSnapshot]);
+
+  const handleFinishAuctionAndSave = useCallback(async () => {
+    if (finishingAuction) return;
+    const check = checkAuctionCompletionReady(
+      players,
+      teams,
+      settings?.min_players_per_team
+    );
+    const alreadyCompleted = auctionState?.status === "completed";
+
+    if (!alreadyCompleted && !check.ready) {
+      toast.error(check.message ?? "Cannot finish auction yet");
+      return;
+    }
+
+    const promptText = alreadyCompleted
+      ? "Re-save all final teams and auction sheets to the database?"
+      : "Finish the auction now? This marks the auction COMPLETED and saves all team squads & photos for sheet export.";
+    if (!confirm(promptText)) return;
+
+    setFinishingAuction(true);
+    try {
+      if (!alreadyCompleted) {
+        const { data, error } = await supabase.rpc("complete_auction");
+        if (error || data?.error) {
+          toast.error(data?.error || error?.message || "Failed to finish auction");
+          return;
+        }
+      }
+
+      const { snapshot, error: saveError } = await saveAuctionSnapshotToDb(
+        teams,
+        players,
+        "completed"
+      );
+      if (saveError) {
+        toast.error(`Auction completed, but failed to save team snapshot: ${saveError}`);
+      } else if (snapshot) {
+        setSavedSnapshot(snapshot);
+        toast.success(
+          alreadyCompleted
+            ? "Saved team sheets updated!"
+            : "Auction finished! Teams saved and ready for PDF export."
+        );
+      }
+
+      await Promise.all([
+        fetchAuctionState(),
+        fetchPlayers(),
+        fetchTeams(),
+        fetchLocked(),
+      ]);
+    } finally {
+      setFinishingAuction(false);
+    }
+  }, [
+    finishingAuction,
+    players,
+    teams,
+    settings?.min_players_per_team,
+    auctionState?.status,
+    fetchAuctionState,
+    fetchPlayers,
+    fetchTeams,
+    fetchLocked,
+  ]);
 
   const isEditingLocked = locked && auctionState?.status !== "paused";
 
@@ -262,6 +346,10 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             teams={teams}
             players={players}
             settings={settings}
+            auctionState={auctionState}
+            savedSnapshot={savedSnapshot}
+            finishingAuction={finishingAuction}
+            onFinishAuction={handleFinishAuctionAndSave}
             locked={isEditingLocked}
             onRefresh={fetchTeams}
           />
@@ -273,6 +361,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             teams={teams}
             settings={settings}
             auctionState={auctionState}
+            savedSnapshot={savedSnapshot}
             selectedTeamId={managementTeamId}
             onSelectTeam={setManagementTeamId}
             onRefresh={() => {
@@ -290,11 +379,18 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             locked={locked}
             teams={teams}
             players={players}
-            onRefresh={() => { fetchSettings(); fetchAuctionState(); fetchLocked(); fetchPlayers(); fetchTeams(); }}
+            finishingAuction={finishingAuction}
+            onFinishAuction={handleFinishAuctionAndSave}
+            onRefresh={() => { fetchSettings(); fetchAuctionState(); fetchLocked(); fetchPlayers(); fetchTeams(); fetchSavedSnapshot(); }}
           />
         )}
         {tab === "overview" && (
-          <OverviewTab players={players} teams={teams} auctionState={auctionState} />
+          <OverviewTab
+            players={players}
+            teams={teams}
+            auctionState={auctionState}
+            savedSnapshot={savedSnapshot}
+          />
         )}
       </main>
     </div>
@@ -874,16 +970,35 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 // ─── Teams Tab ──────────────────────────────────────────────────────────────
 function TeamsTab({
-  teams, players, settings, locked, onRefresh,
+  teams,
+  players,
+  settings,
+  auctionState,
+  savedSnapshot,
+  finishingAuction,
+  onFinishAuction,
+  locked,
+  onRefresh,
 }: {
   teams: Team[];
   players: Player[];
   settings: AuctionSettings | null;
+  auctionState: AuctionState | null;
+  savedSnapshot: SavedAuctionSnapshot | null;
+  finishingAuction: boolean;
+  onFinishAuction: () => void;
   locked: boolean;
   onRefresh: () => void;
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editTeam, setEditTeam] = useState<Team | null>(null);
+  const {
+    downloadingTeamId,
+    downloadingAll,
+    isExporting,
+    exportTeamSheet,
+    exportAllTeamSheets,
+  } = useTeamSheetExport(savedSnapshot?.savedAt);
 
   const handleDelete = async (team: Team) => {
     if (!confirm(`Delete ${team.name}?`)) return;
@@ -899,49 +1014,143 @@ function TeamsTab({
     }
   });
 
+  const teamSheets = resolveTeamSheetSources(teams, players, savedSnapshot);
+  const teamSheetMap = new Map(teamSheets.map((sheet, idx) => [sheet.id, { sheet, idx }]));
+  const completionCheck = checkAuctionCompletionReady(
+    players,
+    teams,
+    settings?.min_players_per_team
+  );
+  const isCompleted = auctionState?.status === "completed";
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap mb-6">
         <div className="flex items-center gap-3">
           <h2 className="font-display text-2xl tracking-wider">TEAMS</h2>
           <span className="text-txt-secondary text-sm">({teams.length})</span>
         </div>
-        {!locked && (
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
-            onClick={() => { setEditTeam(null); setShowForm(true); }}
-            className="flex items-center gap-2 px-4 py-2 bg-gold hover:bg-gold-dim text-surface-primary rounded-lg text-sm font-medium transition-colors"
+            type="button"
+            disabled={isExporting || teamSheets.length === 0}
+            onClick={() => exportAllTeamSheets(teamSheets)}
+            className="flex items-center gap-2 px-4 py-2 bg-surface-card border border-gold/50 text-gold hover:bg-gold/10 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Plus size={14} /> Add Team
+            <Download size={14} />
+            {downloadingAll ? "Exporting PDF..." : "Export All Sheets (PDF)"}
           </button>
+          {!locked && (
+            <button
+              onClick={() => { setEditTeam(null); setShowForm(true); }}
+              className="flex items-center gap-2 px-4 py-2 bg-gold hover:bg-gold-dim text-surface-primary rounded-lg text-sm font-medium transition-colors"
+            >
+              <Plus size={14} /> Add Team
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Finish Auction & Save Teams Card */}
+      <div
+        className={clsx(
+          "mb-6 p-5 rounded-xl border flex items-center justify-between gap-4 flex-wrap",
+          isCompleted
+            ? "bg-accent-green/10 border-accent-green/40"
+            : "bg-surface-card border-gold/30"
         )}
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <CheckCircle2
+              size={18}
+              className={isCompleted ? "text-accent-green" : "text-gold"}
+            />
+            <h3 className="font-display text-lg tracking-wider text-txt-primary">
+              {isCompleted
+                ? "AUCTION FINISHED — TEAMS SAVED"
+                : "FINISH AUCTION & SAVE TEAMS"}
+            </h3>
+          </div>
+          <p className="text-xs text-txt-secondary">
+            {isCompleted
+              ? savedSnapshot?.savedAt
+                ? `Final team squads and photos saved on ${new Date(savedSnapshot.savedAt).toLocaleString("en-IN")}. Every team can download all PDF sheets.`
+                : "Auction marked completed. Save final teams snapshot so PDF sheets remain archived."
+              : completionCheck.ready
+                ? "All players are sold and every team meets squad requirements. Finish the auction to lock and save all team sheets."
+                : completionCheck.message ?? "Complete all player sales before finishing the auction."}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            disabled={finishingAuction || (!isCompleted && !completionCheck.ready)}
+            onClick={onFinishAuction}
+            title={!isCompleted ? (completionCheck.message ?? undefined) : undefined}
+            className={clsx(
+              "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-display tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
+              isCompleted
+                ? "border border-accent-green/50 bg-accent-green/20 text-accent-green hover:bg-accent-green/30"
+                : "bg-accent-blue hover:bg-accent-blue/85 text-white"
+            )}
+          >
+            <Save size={15} />
+            {finishingAuction
+              ? "SAVING TEAMS..."
+              : isCompleted
+                ? "RE-SAVE TEAMS SNAPSHOT"
+                : "FINISH AUCTION & SAVE TEAMS"}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-4">
-        {teams.map((team) => (
-          <div key={team.id} className="flex items-center gap-4 p-4 bg-surface-card border border-border rounded-xl">
-            <div className="w-2 h-12 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
-            <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="md" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 mb-1">
-                <h3 className="font-medium truncate">{team.name}</h3>
-                {team.captain_name && <span className="text-xs text-txt-secondary">Captain: {team.captain_name}</span>}
+        {teams.map((team) => {
+          const entry = teamSheetMap.get(team.id);
+          const isThisDownloading = downloadingTeamId === team.id;
+
+          return (
+            <div key={team.id} className="flex items-center gap-4 p-4 bg-surface-card border border-border rounded-xl flex-wrap sm:flex-nowrap">
+              <div className="w-2 h-12 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+              <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="md" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3 mb-1">
+                  <h3 className="font-medium truncate">{team.name}</h3>
+                  {team.captain_name && <span className="text-xs text-txt-secondary">Captain: {team.captain_name}</span>}
+                </div>
+                <div className="flex items-center gap-4 text-sm text-txt-secondary">
+                  <span className="font-mono">{formatPrice(team.budget_remaining)} / {formatPrice(team.budget)}</span>
+                  <span>{entry?.sheet.players.length ?? squadCounts.get(team.id) ?? 0} players</span>
+                  <span className="font-mono text-xs">Pass: {team.passcode.replace(/./g, "•")}</span>
+                </div>
               </div>
-              <div className="flex items-center gap-4 text-sm text-txt-secondary">
-                <span className="font-mono">{formatPrice(team.budget_remaining)} / {formatPrice(team.budget)}</span>
-                <span>{squadCounts.get(team.id) ?? 0} players</span>
-                <span className="font-mono text-xs">Pass: {team.passcode.replace(/./g, "•")}</span>
-              </div>
-            </div>
-            {!locked && (
-              <div className="flex gap-2 shrink-0">
-                <button onClick={() => { setEditTeam(team); setShowForm(true); }} className="p-2 hover:text-gold transition-colors" title="Edit team"><Pencil size={14} /></button>
-                {(squadCounts.get(team.id) ?? 0) === 0 && (
-                  <button onClick={() => handleDelete(team)} className="p-2 hover:text-accent-red transition-colors" title="Delete team"><Trash2 size={14} /></button>
+              <div className="flex items-center gap-2 shrink-0">
+                {entry && (
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => exportTeamSheet(entry.sheet, entry.idx, teamSheets.length)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-50"
+                    title="Download PDF auction sheet with logo and player photos"
+                  >
+                    <Download size={13} />
+                    {isThisDownloading ? "PDF..." : "Sheet PDF"}
+                  </button>
+                )}
+                {!locked && (
+                  <>
+                    <button onClick={() => { setEditTeam(team); setShowForm(true); }} className="p-2 hover:text-gold transition-colors" title="Edit team"><Pencil size={14} /></button>
+                    {(squadCounts.get(team.id) ?? 0) === 0 && (
+                      <button onClick={() => handleDelete(team)} className="p-2 hover:text-accent-red transition-colors" title="Delete team"><Trash2 size={14} /></button>
+                    )}
+                  </>
                 )}
               </div>
-            )}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
 
       {showForm && (
@@ -1128,13 +1337,22 @@ if (logoFile) {
 
 // ─── Settings Tab ───────────────────────────────────────────────────────────
 function SettingsTab({
-  settings, auctionState, locked, teams, players, onRefresh,
+  settings,
+  auctionState,
+  locked,
+  teams,
+  players,
+  finishingAuction,
+  onFinishAuction,
+  onRefresh,
 }: {
   settings: AuctionSettings | null;
   auctionState: AuctionState | null;
   locked: boolean;
   teams: Team[];
   players: Player[];
+  finishingAuction: boolean;
+  onFinishAuction: () => void;
   onRefresh: () => void;
 }) {
   const [bidIncrement, setBidIncrement] = useState(settings?.bid_increment ?? 100);
@@ -1348,21 +1566,6 @@ function SettingsTab({
     teams,
     settings?.min_players_per_team
   );
-
-  const handleCompleteAuction = async () => {
-    if (!completionCheck.ready) {
-      toast.error(completionCheck.message ?? "Cannot complete auction yet");
-      return;
-    }
-    if (!confirm("Mark this auction as COMPLETED?")) return;
-    const { data, error } = await supabase.rpc("complete_auction");
-    if (error || data?.error) {
-      toast.error(data?.error || error?.message || "Failed to complete auction");
-      return;
-    }
-    toast.success("Auction marked COMPLETED!");
-    onRefresh();
-  };
 
   const updateAdminPasscode = async () => {
     if (!currentAdminPass.trim() || !adminPass.trim() || updatingPasscode) return;
@@ -1728,12 +1931,12 @@ function SettingsTab({
           )}
           {auctionState?.status === "live" && (
             <button
-              onClick={handleCompleteAuction}
-              disabled={!completionCheck.ready}
+              onClick={onFinishAuction}
+              disabled={!completionCheck.ready || finishingAuction}
               title={completionCheck.message ?? undefined}
               className="px-6 py-3 bg-accent-blue hover:bg-accent-blue/80 text-white font-display tracking-wider rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              COMPLETE AUCTION
+              {finishingAuction ? "FINISHING..." : "FINISH AUCTION & SAVE TEAMS"}
             </button>
           )}
           <button onClick={handleReset} className="px-6 py-3 bg-accent-red/20 border border-accent-red/50 text-accent-red hover:bg-accent-red/30 font-display tracking-wider rounded-lg transition-colors">
@@ -1756,12 +1959,26 @@ function SettingsTab({
 
 // ─── Overview Tab ───────────────────────────────────────────────────────────
 function OverviewTab({
-  players, teams, auctionState,
+  players,
+  teams,
+  auctionState,
+  savedSnapshot,
 }: {
   players: Player[];
   teams: Team[];
   auctionState: AuctionState | null;
+  savedSnapshot: SavedAuctionSnapshot | null;
 }) {
+  const {
+    downloadingTeamId,
+    downloadingAll,
+    isExporting,
+    exportTeamSheet,
+    exportAllTeamSheets,
+  } = useTeamSheetExport(savedSnapshot?.savedAt);
+  const teamSheets = resolveTeamSheetSources(teams, players, savedSnapshot);
+  const teamSheetMap = new Map(teamSheets.map((sheet, idx) => [sheet.id, { sheet, idx }]));
+
   const sold = players.filter((p) => p.status === "sold");
   const unsold = players.filter((p) => p.status === "unsold");
   const onAuction = players.filter((p) => p.status === "on_auction");
@@ -1796,22 +2013,47 @@ function OverviewTab({
 
       {/* Teams Summary */}
       <div>
-        <h3 className="font-display text-xl tracking-wider mb-4">TEAMS</h3>
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <h3 className="font-display text-xl tracking-wider">TEAMS</h3>
+          <button
+            type="button"
+            disabled={isExporting || teamSheets.length === 0}
+            onClick={() => exportAllTeamSheets(teamSheets)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors disabled:opacity-50"
+          >
+            <Download size={13} />
+            {downloadingAll ? "Exporting PDF..." : "Export All Sheets (PDF)"}
+          </button>
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           {teams.map((team) => {
+            const entry = teamSheetMap.get(team.id);
             const squad = teamSquads.get(team.id) ?? [];
             const spent = team.budget - team.budget_remaining;
             const pct = team.budget > 0 ? (spent / team.budget) * 100 : 0;
 
             return (
               <div key={team.id} className="bg-surface-card border border-border rounded-xl p-4">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-2 h-8 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
-                  <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
-                  <div>
-                    <h4 className="font-medium">{team.name}</h4>
-                    <p className="text-xs text-txt-secondary">{squad.length} players | Spent: {formatPrice(spent)}</p>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-2 h-8 rounded-full shrink-0" style={{ backgroundColor: team.primary_color }} />
+                    <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
+                    <div className="min-w-0">
+                      <h4 className="font-medium truncate">{team.name}</h4>
+                      <p className="text-xs text-txt-secondary">{squad.length} players | Spent: {formatPrice(spent)}</p>
+                    </div>
                   </div>
+                  {entry && (
+                    <button
+                      type="button"
+                      disabled={isExporting}
+                      onClick={() => exportTeamSheet(entry.sheet, entry.idx, teamSheets.length)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-[11px] text-txt-secondary hover:border-gold hover:text-gold transition-colors shrink-0 disabled:opacity-50"
+                    >
+                      <Download size={12} />
+                      {downloadingTeamId === team.id ? "..." : "PDF"}
+                    </button>
+                  )}
                 </div>
                 <div className="mb-3">
                   <div className="flex justify-between text-xs text-txt-secondary mb-1">
@@ -1855,6 +2097,7 @@ function TeamManagementTab({
   teams,
   settings,
   auctionState,
+  savedSnapshot,
   selectedTeamId,
   onSelectTeam,
   onRefresh,
@@ -1863,10 +2106,16 @@ function TeamManagementTab({
   teams: Team[];
   settings: AuctionSettings | null;
   auctionState: AuctionState | null;
+  savedSnapshot: SavedAuctionSnapshot | null;
   selectedTeamId: string;
   onSelectTeam: (id: string) => void;
   onRefresh: () => void;
 }) {
+  const {
+    downloadingTeamId,
+    isExporting,
+    exportTeamSheet,
+  } = useTeamSheetExport(savedSnapshot?.savedAt);
   const [releasingPlayerId, setReleasingPlayerId] = useState<string | null>(null);
   const [assignPlayerId, setAssignPlayerId] = useState("");
   const [assignPrice, setAssignPrice] = useState<number>(0);
@@ -2930,6 +3179,23 @@ function TeamManagementTab({
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => {
+                  const sheet = buildTeamSheetData(selectedTeam, players);
+                  const sortedIdx = [...teams]
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .findIndex((t) => t.id === selectedTeam.id);
+                  exportTeamSheet(sheet, Math.max(0, sortedIdx), teams.length);
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors disabled:opacity-50"
+              >
+                <Download size={14} />
+                {downloadingTeamId === selectedTeam.id
+                  ? "Preparing PDF..."
+                  : "Download Team Sheet (PDF)"}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">

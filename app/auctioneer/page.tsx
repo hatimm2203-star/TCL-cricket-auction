@@ -21,6 +21,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
+import { saveAuctionSnapshotToDb } from "@/lib/savedTeams";
 import type { AuctionSettings, AuctionState, Player, Team } from "@/types";
 import {
   LogOut, SkipForward, Gavel, XCircle, Undo2, RotateCcw,
@@ -417,7 +418,12 @@ const handleNextPlayer = async () => {
         toast.error(data?.error || error?.message || "Failed to complete auction");
         return;
       }
-      toast.success("Auction completed!");
+      const { error: snapErr } = await saveAuctionSnapshotToDb(teams, allPlayers, "completed");
+      if (snapErr) {
+        toast.success("Auction completed! (Note: snapshot save warning: " + snapErr + ")");
+      } else {
+        toast.success("Auction finished! Teams saved for PDF sheet download.");
+      }
       refetch();
     } finally {
       setProcessingAction(null);

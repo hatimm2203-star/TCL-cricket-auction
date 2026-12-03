@@ -11,12 +11,19 @@ import { formatPrice } from "@/lib/formatPrice";
 import { calculateMaxBid, getRemainingMandatorySlots } from "@/lib/budgetCalc";
 import { getBidIncrement, getMinNextBid } from "@/lib/bidIncrement";
 import { getActiveRoundInfo, getTeamRoundRestriction } from "@/lib/auctionRules";
+import {
+  fetchSavedAuctionSnapshot,
+  resolveTeamSheetSources,
+  type SavedAuctionSnapshot,
+  type SavedTeamSheet,
+} from "@/lib/savedTeams";
+import { useTeamSheetExport } from "@/lib/useTeamSheetExport";
 import CountdownTimer from "@/components/CountdownTimer";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import type { Player, Team, SessionData } from "@/types";
-import { LogOut, Plus, Minus, ChevronDown, ChevronUp, Trophy, AlertTriangle, List } from "lucide-react";
+import { LogOut, Plus, Minus, ChevronDown, ChevronUp, Trophy, AlertTriangle, List, Download, CheckCircle2 } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "sonner";
 
@@ -33,9 +40,19 @@ export default function TeamPage() {
   const [bidding, setBidding] = useState(false);
   const [wasHighest, setWasHighest] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
+  const [allSoldPlayers, setAllSoldPlayers] = useState<Player[]>([]);
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedAuctionSnapshot | null>(null);
   const [bidLockUntil, setBidLockUntil] = useState<number>(0);
   const [bidLockSeconds, setBidLockSeconds] = useState<number>(0);
   const lastBidSignatureRef = useRef<string>("");
+
+  const {
+    downloadingTeamId,
+    downloadingAll,
+    isExporting,
+    exportTeamSheet,
+    exportAllTeamSheets,
+  } = useTeamSheetExport(savedSnapshot?.savedAt);
 
   useEffect(() => {
     const s = getSession();
@@ -67,11 +84,21 @@ export default function TeamPage() {
     if (data) setUnsoldPlayers(data);
   }, []);
 
+  const fetchAllSoldAndSaved = useCallback(async () => {
+    const [{ data: soldData }, snap] = await Promise.all([
+      supabase.from("players").select("*").eq("status", "sold").order("sold_price", { ascending: false }),
+      fetchSavedAuctionSnapshot(),
+    ]);
+    if (soldData) setAllSoldPlayers(soldData);
+    setSavedSnapshot(snap);
+  }, []);
+
   useEffect(() => {
     fetchMyTeam();
     fetchMySquad();
     fetchUnsoldPlayers();
-  }, [fetchMyTeam, fetchMySquad, fetchUnsoldPlayers]);
+    fetchAllSoldAndSaved();
+  }, [fetchMyTeam, fetchMySquad, fetchUnsoldPlayers, fetchAllSoldAndSaved]);
 
   // Poll team-specific data every 2s
   useEffect(() => {
@@ -79,9 +106,10 @@ export default function TeamPage() {
       fetchMyTeam();
       fetchMySquad();
       fetchUnsoldPlayers();
+      fetchAllSoldAndSaved();
     }, 2000);
     return () => clearInterval(interval);
-  }, [fetchMyTeam, fetchMySquad, fetchUnsoldPlayers]);
+  }, [fetchMyTeam, fetchMySquad, fetchUnsoldPlayers, fetchAllSoldAndSaved]);
 
   // Calculate max bid
   const maxBid = useMemo(() => {
@@ -247,6 +275,17 @@ export default function TeamPage() {
   const totalSpent = myTeam ? myTeam.budget - myTeam.budget_remaining : 0;
   const budgetPct = myTeam ? (totalSpent / myTeam.budget) * 100 : 0;
 
+  const teamSheets = useMemo(
+    () => resolveTeamSheetSources(teams, allSoldPlayers, savedSnapshot),
+    [teams, allSoldPlayers, savedSnapshot]
+  );
+  const teamSheetMap = useMemo(
+    () => new Map(teamSheets.map((sheet, idx) => [sheet.id, { sheet, idx }])),
+    [teamSheets]
+  );
+  const mySheetEntry = session?.teamId ? teamSheetMap.get(session.teamId) : undefined;
+  const isAuctionFinished = auctionState?.status === "completed";
+
   if (isLoading || !session) {
     return <div className="min-h-screen flex items-center justify-center"><div className="skeleton w-96 h-64 rounded-2xl" /></div>;
   }
@@ -296,6 +335,54 @@ export default function TeamPage() {
             ) : undefined
           }
         />
+
+        {(isAuctionFinished || savedSnapshot) && (
+          <div className="bg-accent-green/10 border border-accent-green/40 rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-accent-green">
+                <CheckCircle2 size={18} />
+                <h2 className="font-display text-xl tracking-wider">
+                  {isAuctionFinished
+                    ? "AUCTION FINISHED — OFFICIAL TEAM SHEETS SAVED"
+                    : "SAVED AUCTION TEAM SHEETS AVAILABLE"}
+                </h2>
+              </div>
+              <p className="text-xs text-txt-secondary">
+                Download any team&apos;s official PDF squad sheet with team logo and player photos below.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {mySheetEntry && (
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    exportTeamSheet(
+                      mySheetEntry.sheet,
+                      mySheetEntry.idx,
+                      teamSheets.length
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gold hover:bg-gold-dim text-surface-primary text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  <Download size={14} />
+                  {downloadingTeamId === mySheetEntry.sheet.id
+                    ? "Preparing PDF..."
+                    : "Download My Team PDF"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isExporting || teamSheets.length === 0}
+                onClick={() => exportAllTeamSheets(teamSheets)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gold/50 text-gold hover:bg-gold/10 text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                <Download size={14} />
+                {downloadingAll ? "Exporting All..." : "All Teams (PDF)"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Auction Hero */}
         {currentPlayer ? (
@@ -442,11 +529,32 @@ export default function TeamPage() {
         {/* My Squad */}
         {myTeam && (
           <div className="bg-surface-card border border-border rounded-2xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-xl tracking-wider">YOUR SQUAD</h3>
-              <span className="text-sm text-txt-secondary">
-                {mySquad.length}{settings ? `/${settings.max_players_per_team}` : ""} players
-              </span>
+            <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+              <div className="flex items-center gap-3">
+                <h3 className="font-display text-xl tracking-wider">YOUR SQUAD</h3>
+                <span className="text-sm text-txt-secondary">
+                  {mySquad.length}{settings ? `/${settings.max_players_per_team}` : ""} players
+                </span>
+              </div>
+              {mySheetEntry && (
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() =>
+                    exportTeamSheet(
+                      mySheetEntry.sheet,
+                      mySheetEntry.idx,
+                      teamSheets.length
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors disabled:opacity-50"
+                >
+                  <Download size={13} />
+                  {downloadingTeamId === mySheetEntry.sheet.id
+                    ? "Generating PDF..."
+                    : "Download Team Sheet (PDF)"}
+                </button>
+              )}
             </div>
 
             {/* Budget Bar */}
@@ -468,12 +576,20 @@ export default function TeamPage() {
             {mySquad.length > 0 ? (
               <div className="space-y-2">
                 {mySquad.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between py-2 px-3 bg-surface-secondary/50 rounded-lg">
-                    <div>
-                      <span className="font-medium text-sm">{p.name}</span>
-                      <span className="text-xs text-txt-secondary ml-2">{p.role}</span>
+                  <div key={p.id} className="flex items-center justify-between py-2 px-3 bg-surface-secondary/50 rounded-lg gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <PlayerPhoto
+                        src={p.photo_url}
+                        alt={p.name}
+                        className="w-8 h-8 rounded-lg border border-border shrink-0"
+                        iconSize={16}
+                      />
+                      <div className="min-w-0">
+                        <span className="font-medium text-sm truncate block">{p.name}</span>
+                        <span className="text-xs text-txt-secondary">{p.role}</span>
+                      </div>
                     </div>
-                    <span className="font-mono text-gold text-sm">{formatPrice(p.sold_price ?? 0)}</span>
+                    <span className="font-mono text-gold text-sm shrink-0">{formatPrice(p.sold_price ?? 0)}</span>
                   </div>
                 ))}
               </div>
@@ -488,11 +604,42 @@ export default function TeamPage() {
 
         {/* All Teams Overview */}
         <div className="bg-surface-card border border-border rounded-2xl p-6">
-          <h3 className="font-display text-xl tracking-wider mb-4">ALL TEAMS</h3>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <div>
+              <h3 className="font-display text-xl tracking-wider">ALL TEAMS</h3>
+              <p className="text-xs text-txt-secondary">
+                Expand any team to inspect players or download any team&apos;s PDF sheet with player photos.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isExporting || teamSheets.length === 0}
+              onClick={() => exportAllTeamSheets(teamSheets)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors disabled:opacity-50"
+            >
+              <Download size={13} />
+              {downloadingAll ? "Exporting All..." : "Download All Teams (PDF)"}
+            </button>
+          </div>
           <div className="space-y-2">
-            {teams.map((team) => (
-              <TeamAccordion key={team.id} team={team} isMyTeam={team.id === session?.teamId} />
-            ))}
+            {teams.map((team) => {
+              const entry = teamSheetMap.get(team.id);
+              return (
+                <TeamAccordion
+                  key={team.id}
+                  team={team}
+                  teamSheet={entry?.sheet}
+                  isMyTeam={team.id === session?.teamId}
+                  downloading={downloadingTeamId === team.id}
+                  isExporting={isExporting}
+                  onDownload={() => {
+                    if (entry) {
+                      exportTeamSheet(entry.sheet, entry.idx, teamSheets.length);
+                    }
+                  }}
+                />
+              );
+            })}
           </div>
         </div>
       </div>
@@ -500,39 +647,75 @@ export default function TeamPage() {
   );
 }
 
-function TeamAccordion({ team, isMyTeam }: { team: Team; isMyTeam: boolean }) {
+function TeamAccordion({
+  team,
+  teamSheet,
+  isMyTeam,
+  downloading,
+  isExporting,
+  onDownload,
+}: {
+  team: Team;
+  teamSheet?: SavedTeamSheet;
+  isMyTeam: boolean;
+  downloading: boolean;
+  isExporting: boolean;
+  onDownload: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const [squad, setSquad] = useState<Player[]>([]);
-
-  useEffect(() => {
-    if (!expanded) return;
-    const fetchSquad = () => {
-      supabase.from("players").select("*").eq("sold_to", team.id).then(({ data }) => {
-        if (data) setSquad(data);
-      });
-    };
-    fetchSquad();
-    const interval = setInterval(fetchSquad, 2000);
-    return () => clearInterval(interval);
-  }, [expanded, team.id, team.budget_remaining]);
+  const squad = teamSheet?.players ?? [];
 
   return (
     <div className={clsx("border rounded-xl overflow-hidden", isMyTeam ? "border-gold/50" : "border-border/50")}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-secondary/50 transition-colors"
-      >
-        <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
-        <span className="text-sm font-medium flex-1 text-left">{team.name}</span>
-        <span className="text-xs text-txt-secondary font-mono">{formatPrice(team.budget_remaining)}</span>
-        {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button>
+      <div className="flex items-center gap-2 px-4 py-3 hover:bg-surface-secondary/50 transition-colors">
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          className="flex-1 flex items-center gap-3 min-w-0 text-left"
+        >
+          <TeamLogo src={team.logo_url} name={team.name} color={team.primary_color} size="sm" />
+          <div className="flex-1 min-w-0">
+            <span className="text-sm font-medium truncate block">{team.name}</span>
+            <span className="text-[11px] text-txt-secondary">
+              {squad.length} players · Left: {formatPrice(teamSheet?.budget_remaining ?? team.budget_remaining)}
+            </span>
+          </div>
+          {expanded ? <ChevronUp size={14} className="shrink-0 text-txt-secondary" /> : <ChevronDown size={14} className="shrink-0 text-txt-secondary" />}
+        </button>
+
+        {teamSheet && (
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDownload();
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors shrink-0 disabled:opacity-50"
+            title={`Download ${team.name} auction sheet PDF with photos`}
+          >
+            <Download size={12} />
+            {downloading ? "PDF..." : "Sheet PDF"}
+          </button>
+        )}
+      </div>
       {expanded && (
-        <div className="px-4 pb-3 space-y-1 border-t border-border/30">
+        <div className="px-4 pb-3 pt-2 space-y-1.5 border-t border-border/30">
           {squad.length > 0 ? squad.map((p) => (
-            <div key={p.id} className="flex justify-between text-xs py-1">
-              <span className="text-txt-secondary">{p.name}</span>
-              <span className="font-mono text-gold">{formatPrice(p.sold_price ?? 0)}</span>
+            <div key={p.id} className="flex items-center justify-between gap-2 text-xs py-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <PlayerPhoto
+                  src={p.photo_url}
+                  alt={p.name}
+                  className="w-7 h-7 rounded-md border border-border/60 shrink-0"
+                  iconSize={14}
+                />
+                <div className="min-w-0">
+                  <span className="text-txt-primary font-medium truncate block">{p.name}</span>
+                  <span className="text-[10px] text-txt-secondary">{p.role}</span>
+                </div>
+              </div>
+              <span className="font-mono text-gold shrink-0">{formatPrice(p.sold_price)}</span>
             </div>
           )) : (
             <p className="text-xs text-txt-secondary py-2">No players yet</p>

@@ -6,13 +6,19 @@ import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { formatPrice } from "@/lib/formatPrice";
 import { getActiveRoundInfo } from "@/lib/auctionRules";
+import {
+  fetchSavedAuctionSnapshot,
+  resolveTeamSheetSources,
+  type SavedAuctionSnapshot,
+} from "@/lib/savedTeams";
+import { useTeamSheetExport } from "@/lib/useTeamSheetExport";
 import CountdownTimer from "@/components/CountdownTimer";
 import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import AuctionOutcomeOverlay from "@/components/AuctionOutcomeOverlay";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import type { Player, Team } from "@/types";
-import { Gavel, Search, ArrowUpDown, Monitor } from "lucide-react";
+import { Gavel, Search, ArrowUpDown, Monitor, Download } from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
 
@@ -20,10 +26,22 @@ export default function SpectatorPage() {
   const { auctionState, settings, currentPlayer, bids, teams, isLoading } = useAuctionState();
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [teamSquads, setTeamSquads] = useState<Map<string, Player[]>>(new Map());
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedAuctionSnapshot | null>(null);
+  const {
+    downloadingTeamId,
+    downloadingAll,
+    isExporting,
+    exportTeamSheet,
+    exportAllTeamSheets,
+  } = useTeamSheetExport(savedSnapshot?.savedAt);
 
   const fetchAllPlayers = useCallback(async () => {
-    const { data } = await supabase.from("players").select("*").order("name");
+    const [{ data }, snap] = await Promise.all([
+      supabase.from("players").select("*").order("name"),
+      fetchSavedAuctionSnapshot(),
+    ]);
     if (data) setAllPlayers(data);
+    setSavedSnapshot(snap);
   }, []);
 
   useEffect(() => {
@@ -48,6 +66,14 @@ export default function SpectatorPage() {
   const highestTeam = teams.find((t) => t.id === auctionState?.current_highest_team_id);
   const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
   const roundInfo = getActiveRoundInfo(auctionState, settings);
+  const teamSheets = useMemo(
+    () => resolveTeamSheetSources(teams, allPlayers, savedSnapshot),
+    [teams, allPlayers, savedSnapshot]
+  );
+  const teamSheetMap = useMemo(
+    () => new Map(teamSheets.map((sheet, idx) => [sheet.id, { sheet, idx }])),
+    [teamSheets]
+  );
 
   if (isLoading) {
     return (
@@ -232,9 +258,21 @@ export default function SpectatorPage() {
 
         {/* Section 2: Teams Grid */}
         <section>
-          <h3 className="font-display text-2xl tracking-wider mb-4">TEAMS</h3>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <h3 className="font-display text-2xl tracking-wider">TEAMS</h3>
+            <button
+              type="button"
+              disabled={isExporting || teamSheets.length === 0}
+              onClick={() => exportAllTeamSheets(teamSheets)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors disabled:opacity-50"
+            >
+              <Download size={13} />
+              {downloadingAll ? "Exporting PDF..." : "Download All Team Sheets (PDF)"}
+            </button>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {teams.map((team) => {
+              const entry = teamSheetMap.get(team.id);
               const squad = teamSquads.get(team.id) ?? [];
               const spent = team.budget - team.budget_remaining;
               const pct = team.budget > 0 ? (spent / team.budget) * 100 : 0;
@@ -255,6 +293,18 @@ export default function SpectatorPage() {
                       <h4 className="font-medium text-sm truncate">{team.name}</h4>
                       <p className="text-xs text-txt-secondary">{squad.length} players</p>
                     </div>
+                    {entry && (
+                      <button
+                        type="button"
+                        disabled={isExporting}
+                        onClick={() => exportTeamSheet(entry.sheet, entry.idx, teamSheets.length)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border text-[11px] text-txt-secondary hover:border-gold hover:text-gold transition-colors shrink-0 disabled:opacity-50"
+                        title={`Download ${team.name} PDF sheet with photos`}
+                      >
+                        <Download size={11} />
+                        {downloadingTeamId === team.id ? "..." : "PDF"}
+                      </button>
+                    )}
                   </div>
 
                   <div className="mb-3">
