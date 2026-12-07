@@ -79,6 +79,7 @@ export default function CricketScoringBroadcastLayer({
     const batterName =
       allPlayers.find((p) => p.id === (latestBall.dismissed_player_id || latestBall.striker_id))
         ?.name ?? "Player";
+    const zoneTag = latestBall.shot_zone ? ` (${latestBall.shot_zone.toUpperCase()})` : "";
 
     if (latestBall.is_wicket) {
       setCelebration({
@@ -88,12 +89,12 @@ export default function CricketScoringBroadcastLayer({
     } else if (latestBall.is_six) {
       setCelebration({
         kind: "SIX",
-        detail: `${batterName} SMASHES 6!`,
+        detail: `${batterName} SMASHES 6${zoneTag}!`,
       });
     } else if (latestBall.is_four) {
       setCelebration({
         kind: "FOUR",
-        detail: `${batterName} HITS 4!`,
+        detail: `${batterName} HITS 4${zoneTag}!`,
       });
     } else {
       return;
@@ -375,6 +376,26 @@ export default function CricketScoringBroadcastLayer({
               {celebration.detail}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Live Ball Commentary Pill above Scorebug */}
+      {featuredMatch && activeInnings && latestBall?.commentary && !celebration && (
+        <div
+          className="absolute left-9 z-20 px-4 py-1.5 rounded-xl border border-gold/40 shadow-xl max-w-[1100px] flex items-center gap-2.5"
+          style={{ bottom: bottomPx + 96, backgroundColor: PANEL_BG }}
+        >
+          <span className="px-2 py-0.5 rounded bg-gold/20 text-gold font-mono text-[11px] font-bold shrink-0">
+            {latestBall.over_number}.{latestBall.ball_in_over} • {formatBallBadge(latestBall)}
+          </span>
+          <span className="text-xs font-medium text-slate-100 truncate">
+            {latestBall.commentary}
+          </span>
+          {latestBall.shot_zone && (
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold shrink-0">
+              {latestBall.shot_zone}
+            </span>
+          )}
         </div>
       )}
 

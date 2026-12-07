@@ -29,6 +29,8 @@ import { supabase } from "@/lib/supabase";
 import { clearSession, getSession, setSession } from "@/lib/session";
 import { useLiveMatches } from "@/lib/useLiveMatchData";
 import {
+  buildAutoCommentary,
+  classifyCricketShotZone,
   computeBattingCard,
   computeBowlingCard,
   computeRequiredRate,
@@ -40,6 +42,7 @@ import {
 } from "@/lib/cricketScoring";
 import PasscodeGate from "@/components/PasscodeGate";
 import MatchScorecardView from "@/components/MatchScorecardView";
+import WagonWheelGround from "@/components/WagonWheelGround";
 import { TeamLogo } from "@/components/AvatarMedia";
 import type {
   CricketMatch,
@@ -341,6 +344,14 @@ function LiveScorerPanel({
     runsExtras?: number;
     extraType?: ExtraType | null;
   } | null>(null);
+  const [selectedShot, setSelectedShot] = useState<{
+    x: number;
+    y: number;
+    zone: string;
+  } | null>(null);
+  const [leftHanded, setLeftHanded] = useState(false);
+  const [commentaryDraft, setCommentaryDraft] = useState("");
+  const [commentaryEdited, setCommentaryEdited] = useState(false);
 
   // Wicket modal
   const [wicketModalOpen, setWicketModalOpen] = useState(false);
@@ -378,7 +389,40 @@ function LiveScorerPanel({
     setOpenBowlerId("");
     setPendingBall(null);
     setExtraMenu(null);
+    setSelectedShot(null);
+    setCommentaryDraft("");
+    setCommentaryEdited(false);
   }, [selectedMatch, setupKey]);
+
+  // Auto-generate live commentary whenever pending delivery or ground shot direction updates
+  useEffect(() => {
+    if (commentaryEdited) return;
+    if (!pendingBall) {
+      setCommentaryDraft("");
+      return;
+    }
+    const strikerName =
+      players.find((p) => p.id === activeInnings?.striker_player_id)?.name ?? "Batter";
+    const bowlerName =
+      players.find((p) => p.id === activeInnings?.current_bowler_id)?.name ?? "Bowler";
+    setCommentaryDraft(
+      buildAutoCommentary({
+        batterName: strikerName,
+        bowlerName,
+        runsBat: pendingBall.runsBat ?? 0,
+        runsExtras: pendingBall.runsExtras ?? 0,
+        extraType: pendingBall.extraType ?? null,
+        shotZone: selectedShot?.zone ?? null,
+      })
+    );
+  }, [
+    pendingBall,
+    selectedShot,
+    commentaryEdited,
+    players,
+    activeInnings?.striker_player_id,
+    activeInnings?.current_bowler_id,
+  ]);
 
   const plannedTeams = useMemo(() => {
     if (!selectedMatch) return { batTeamId: "", bowlTeamId: "" };
@@ -526,6 +570,10 @@ function LiveScorerPanel({
     dismissedId?: string | null;
     fielderId?: string | null;
     nextBatsmanId?: string | null;
+    commentary?: string | null;
+    shotX?: number | null;
+    shotY?: number | null;
+    shotZone?: string | null;
   }) => {
     if (!activeInnings || busy) return;
     setBusy(true);
@@ -541,7 +589,10 @@ function LiveScorerPanel({
         p_dismissed_player_id: payload.dismissedId ?? null,
         p_fielder_id: payload.fielderId ?? null,
         p_next_batsman_id: payload.nextBatsmanId ?? null,
-        p_commentary: null,
+        p_commentary: payload.commentary ?? null,
+        p_shot_x: payload.shotX ?? null,
+        p_shot_y: payload.shotY ?? null,
+        p_shot_zone: payload.shotZone ?? null,
       });
       if (error || data?.error) {
         toast.error(data?.error || error?.message || "Failed to record ball");
@@ -549,6 +600,9 @@ function LiveScorerPanel({
       }
       setPendingBall(null);
       setExtraMenu(null);
+      setSelectedShot(null);
+      setCommentaryDraft("");
+      setCommentaryEdited(false);
       if (data?.over_finished) {
         toast.info("Over complete! Select the next bowler.");
       }
@@ -1121,8 +1175,9 @@ function LiveScorerPanel({
               </button>
             </div>
 
-            {/* Ball-by-Ball Scoring Pad */}
-            <div className="space-y-3 pt-1">
+            {/* Ball-by-Ball Scoring Pad + Shot Direction Ground */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1 items-start">
+              <div className="lg:col-span-7 space-y-3">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                 {[
                   { runs: 0, label: "0", sub: "DOT", cls: "bg-surface-secondary hover:border-txt-secondary" },
@@ -1313,60 +1368,156 @@ function LiveScorerPanel({
                 </div>
               )}
 
-              {/* Explicit Confirmation Bar to Broadcast Score Everywhere */}
-              <div
-                className={clsx(
-                  "p-4 rounded-xl border flex items-center justify-between flex-wrap gap-3 transition-all",
-                  pendingBall
-                    ? "bg-accent-green/10 border-accent-green/50"
-                    : "bg-surface-secondary/40 border-border/70"
+              {/* Live Commentary Input + Explicit Confirmation Bar */}
+              <div className="space-y-2.5">
+                {pendingBall && (
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase tracking-wider text-txt-secondary mb-1">
+                      Live Commentary (auto-generated from shot direction — editable)
+                    </label>
+                    <input
+                      type="text"
+                      value={commentaryDraft}
+                      onChange={(e) => {
+                        setCommentaryEdited(true);
+                        setCommentaryDraft(e.target.value);
+                      }}
+                      placeholder="Enter or edit live ball commentary..."
+                      className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
+                    />
+                  </div>
                 )}
-              >
-                {pendingBall ? (
-                  <>
-                    <div className="space-y-0.5">
-                      <p className="text-[11px] font-mono uppercase tracking-wider text-accent-green">
-                        Selected Score — Ready to Confirm
-                      </p>
-                      <p className="text-base font-bold text-txt-primary">
-                        {pendingBall.label}
-                        <span className="text-xs font-normal text-txt-secondary ml-2">
-                          ({strikerStat?.name ?? "Striker"} vs {bowlerStat?.name ?? "Bowler"})
-                        </span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setPendingBall(null)}
-                        className="px-4 py-2.5 rounded-xl border border-border text-xs font-medium text-txt-secondary hover:text-txt-primary transition-colors"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          handleRecordBall({
-                            runsBat: pendingBall.runsBat ?? 0,
-                            runsExtras: pendingBall.runsExtras ?? 0,
-                            extraType: pendingBall.extraType ?? null,
-                          })
+
+                <div
+                  className={clsx(
+                    "p-4 rounded-xl border flex items-center justify-between flex-wrap gap-3 transition-all",
+                    pendingBall
+                      ? "bg-accent-green/10 border-accent-green/50"
+                      : "bg-surface-secondary/40 border-border/70"
+                  )}
+                >
+                  {pendingBall ? (
+                    <>
+                      <div className="space-y-0.5">
+                        <p className="text-[11px] font-mono uppercase tracking-wider text-accent-green">
+                          Selected Score — Ready to Confirm
+                        </p>
+                        <p className="text-base font-bold text-txt-primary">
+                          {pendingBall.label}
+                          {selectedShot ? (
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-xs bg-gold/20 text-gold font-semibold">
+                              {selectedShot.zone}
+                            </span>
+                          ) : null}
+                          <span className="text-xs font-normal text-txt-secondary ml-2">
+                            ({strikerStat?.name ?? "Striker"} vs {bowlerStat?.name ?? "Bowler"})
+                          </span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setPendingBall(null);
+                            setSelectedShot(null);
+                            setCommentaryDraft("");
+                            setCommentaryEdited(false);
+                          }}
+                          className="px-4 py-2.5 rounded-xl border border-border text-xs font-medium text-txt-secondary hover:text-txt-primary transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            handleRecordBall({
+                              runsBat: pendingBall.runsBat ?? 0,
+                              runsExtras: pendingBall.runsExtras ?? 0,
+                              extraType: pendingBall.extraType ?? null,
+                              commentary: commentaryDraft.trim() || null,
+                              shotX: selectedShot?.x ?? null,
+                              shotY: selectedShot?.y ?? null,
+                              shotZone: selectedShot?.zone ?? null,
+                            })
+                          }
+                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-accent-green hover:bg-accent-green/85 text-white font-display text-lg tracking-wider shadow-lg transition-colors disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={18} />
+                          {busy ? "UPDATING..." : "CONFIRM SCORE"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-txt-secondary">
+                      Select any run (`0–6`) or extra, tap the ground for shot direction, then press{" "}
+                      <strong className="text-txt-primary">CONFIRM SCORE</strong> to update broadcast overlays and all live scorecards.
+                    </p>
+                  )}
+                </div>
+              </div>
+              </div>
+
+              {/* Ground Shot Direction Picker */}
+              <div className="lg:col-span-5 rounded-xl bg-surface-secondary/50 border border-border p-4 flex flex-col items-center gap-2.5">
+                <div className="w-full flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                    Shot Direction Ground
+                  </span>
+                  <div className="inline-flex rounded-lg border border-border overflow-hidden text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = false;
+                        setLeftHanded(next);
+                        if (selectedShot) {
+                          setSelectedShot({
+                            ...selectedShot,
+                            zone: classifyCricketShotZone(selectedShot.x, selectedShot.y, next),
+                          });
                         }
-                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-accent-green hover:bg-accent-green/85 text-white font-display text-lg tracking-wider shadow-lg transition-colors disabled:opacity-50"
-                      >
-                        <CheckCircle2 size={18} />
-                        {busy ? "UPDATING..." : "CONFIRM SCORE"}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-xs text-txt-secondary">
-                    Select any run (`0–6`) or extra (`Wide`, `No Ball`, `Bye`, `Leg Bye`) above, then press{" "}
-                    <strong className="text-txt-primary">CONFIRM SCORE</strong> to update broadcast overlays and all live scorecards.
-                  </p>
-                )}
+                      }}
+                      className={clsx(
+                        "px-2.5 py-1 font-semibold transition-colors",
+                        !leftHanded
+                          ? "bg-gold text-surface-primary"
+                          : "bg-surface-card text-txt-secondary hover:text-txt-primary"
+                      )}
+                    >
+                      RHB
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = true;
+                        setLeftHanded(next);
+                        if (selectedShot) {
+                          setSelectedShot({
+                            ...selectedShot,
+                            zone: classifyCricketShotZone(selectedShot.x, selectedShot.y, next),
+                          });
+                        }
+                      }}
+                      className={clsx(
+                        "px-2.5 py-1 font-semibold transition-colors",
+                        leftHanded
+                          ? "bg-gold text-surface-primary"
+                          : "bg-surface-card text-txt-secondary hover:text-txt-primary"
+                      )}
+                    >
+                      LHB
+                    </button>
+                  </div>
+                </div>
+
+                <WagonWheelGround
+                  interactive
+                  selectedShot={selectedShot}
+                  onSelectShot={setSelectedShot}
+                  leftHanded={leftHanded}
+                  sizeClassName="w-full max-w-[260px]"
+                />
               </div>
             </div>
 
@@ -1559,6 +1710,19 @@ function LiveScorerPanel({
                 type="button"
                 disabled={busy}
                 onClick={async () => {
+                  const wicketBatter =
+                    players.find((p) => p.id === (dismissedId || activeInnings.striker_player_id))
+                      ?.name ?? "Batter";
+                  const wicketBowler =
+                    players.find((p) => p.id === activeInnings.current_bowler_id)?.name ??
+                    "Bowler";
+                  const autoComm = buildAutoCommentary({
+                    batterName: wicketBatter,
+                    bowlerName: wicketBowler,
+                    isWicket: true,
+                    wicketType,
+                    shotZone: selectedShot?.zone ?? null,
+                  });
                   setWicketModalOpen(false);
                   await handleRecordBall({
                     runsBat: wicketType === "run_out" ? wicketRunsBat : 0,
@@ -1567,6 +1731,10 @@ function LiveScorerPanel({
                     dismissedId: dismissedId || activeInnings.striker_player_id,
                     fielderId: fielderId || null,
                     nextBatsmanId: nextBatsmanId || null,
+                    commentary: autoComm,
+                    shotX: selectedShot?.x ?? null,
+                    shotY: selectedShot?.y ?? null,
+                    shotZone: selectedShot?.zone ?? null,
                   });
                 }}
                 className="flex-1 py-2.5 rounded-lg bg-accent-red hover:bg-accent-red/85 text-white font-display tracking-wider"

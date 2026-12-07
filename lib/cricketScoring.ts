@@ -641,3 +641,73 @@ export function computeTournamentLeaders(
 
   return { battingLeaders, bowlingLeaders };
 }
+
+export function classifyCricketShotZone(
+  xNorm: number,
+  yNorm: number,
+  leftHanded = false
+): string {
+  const effectiveX = leftHanded ? 100 - xNorm : xNorm;
+  const dx = effectiveX - 50;
+  const dy = yNorm - 44;
+  const distFromCenter = Math.hypot(xNorm - 50, yNorm - 50);
+  const isDeep = distFromCenter > 25;
+
+  const deg = (Math.atan2(dy, dx) * 180) / Math.PI; // -180 .. 180
+
+  if (deg >= 45 && deg < 90) return isDeep ? "Long-On" : "Mid-On";
+  if (deg >= 90 && deg < 135) return isDeep ? "Long-Off" : "Mid-Off";
+  if (deg >= 0 && deg < 45) return isDeep ? "Deep Mid-Wicket" : "Mid-Wicket";
+  if (deg >= 135 && deg <= 180) return isDeep ? "Deep Extra Cover" : "Extra Cover";
+  if (deg >= -45 && deg < 0) return isDeep ? "Deep Square Leg" : "Square Leg";
+  if (deg >= -180 && deg < -135) return isDeep ? "Deep Point" : "Point";
+  if (deg >= -90 && deg < -45) return isDeep ? "Deep Fine Leg" : "Fine Leg";
+  return isDeep ? "Deep Third Man" : "Third Man";
+}
+
+export function buildAutoCommentary(params: {
+  batterName?: string | null;
+  bowlerName?: string | null;
+  runsBat?: number;
+  runsExtras?: number;
+  extraType?: BallEvent["extra_type"];
+  isWicket?: boolean;
+  wicketType?: BallEvent["wicket_type"];
+  shotZone?: string | null;
+}): string {
+  const batter = params.batterName || "Batter";
+  const bowler = params.bowlerName || "Bowler";
+  const zone = params.shotZone?.trim();
+  const runsBat = params.runsBat ?? 0;
+  const runsExtras = params.runsExtras ?? 0;
+
+  if (params.isWicket) {
+    const wt = (params.wicketType || "out").replace("_", " ");
+    return `${bowler} to ${batter}, OUT (${wt})${zone ? ` near ${zone}` : ""}!`;
+  }
+
+  if (params.extraType === "wide") {
+    const extra = runsExtras - 1;
+    return `${bowler} to ${batter}, WIDE${extra > 0 ? ` + ${extra} extra` : ""}!`;
+  }
+
+  if (params.extraType === "noball") {
+    return `${bowler} to ${batter}, NO BALL${runsBat > 0 ? ` and ${runsBat} off the bat${zone ? ` through ${zone}` : ""}` : ""}!`;
+  }
+
+  if (params.extraType === "bye" || params.extraType === "legbye") {
+    const label = params.extraType === "bye" ? "bye" : "leg bye";
+    return `${bowler} to ${batter}, ${runsExtras} ${label}${runsExtras > 1 ? "s" : ""}${zone ? ` down to ${zone}` : ""}.`;
+  }
+
+  if (runsBat === 6) {
+    return `${bowler} to ${batter}, SIX! Launched cleanly${zone ? ` over ${zone}` : " into the stands"}!`;
+  }
+  if (runsBat === 4) {
+    return `${bowler} to ${batter}, FOUR! Cracked away${zone ? ` through ${zone}` : " to the boundary"}!`;
+  }
+  if (runsBat === 0) {
+    return `${bowler} to ${batter}, dot ball${zone ? ` defended toward ${zone}` : ""}.`;
+  }
+  return `${bowler} to ${batter}, ${runsBat} run${runsBat > 1 ? "s" : ""}${zone ? ` played toward ${zone}` : ""}.`;
+}

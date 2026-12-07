@@ -3,7 +3,9 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { TeamLogo } from "@/components/AvatarMedia";
+import WagonWheelGround from "@/components/WagonWheelGround";
 import {
+  buildAutoCommentary,
   computeBattingCard,
   computeBowlingCard,
   computeFallOfWickets,
@@ -38,6 +40,7 @@ export default function MatchScorecardView({
 
   const defaultTab = inn2 ? 2 : 1;
   const [activeTab, setActiveTab] = useState<1 | 2>(defaultTab);
+  const [wagonFilter, setWagonFilter] = useState<"all" | "boundaries" | string>("all");
 
   const selectedInnings = activeTab === 2 && inn2 ? inn2 : inn1;
   const innBalls = selectedInnings
@@ -398,6 +401,128 @@ export default function MatchScorecardView({
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {/* Wagon Wheel & Live Ball-by-Ball Commentary */}
+              {innBalls.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  {/* Wagon Wheel Ground */}
+                  <div className="lg:col-span-5 rounded-xl border border-border bg-surface-card p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                        Shot Wagon Wheel
+                      </p>
+                      <select
+                        value={wagonFilter}
+                        onChange={(e) => setWagonFilter(e.target.value)}
+                        className="px-2 py-1 bg-surface-secondary border border-border rounded-lg text-[11px]"
+                      >
+                        <option value="all">All Plotted Shots</option>
+                        <option value="boundaries">Boundaries Only (4s &amp; 6s)</option>
+                        {battingCard.map((b) => (
+                          <option key={b.playerId} value={b.playerId}>
+                            {b.name} ({b.runs})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {(() => {
+                      const plotted = innBalls.filter((b) => {
+                        if (typeof b.shot_x !== "number" || typeof b.shot_y !== "number") {
+                          return false;
+                        }
+                        if (wagonFilter === "boundaries") return b.is_four || b.is_six;
+                        if (wagonFilter !== "all") return b.striker_id === wagonFilter;
+                        return true;
+                      });
+                      return (
+                        <>
+                          <WagonWheelGround
+                            balls={plotted}
+                            sizeClassName="w-full max-w-[230px]"
+                          />
+                          <div className="flex items-center justify-center gap-3 text-[10px] text-txt-secondary">
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-2.5 h-2.5 rounded-full bg-[#e2e8f0]" /> 1–3
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-2.5 h-2.5 rounded-full bg-[#38bdf8]" /> 4s
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-2.5 h-2.5 rounded-full bg-[#facc15]" /> 6s
+                            </span>
+                            <span className="text-txt-secondary/70">
+                              ({plotted.length} shot{plotted.length === 1 ? "" : "s"})
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Ball-by-Ball Commentary Feed */}
+                  <div className="lg:col-span-7 rounded-xl border border-border bg-surface-card p-4 space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-gold">
+                      Live Ball-by-Ball Commentary
+                    </p>
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {[...innBalls]
+                        .reverse()
+                        .slice(0, 30)
+                        .map((ball) => {
+                          const batter = players.find((p) => p.id === ball.striker_id)?.name;
+                          const bowler = players.find((p) => p.id === ball.bowler_id)?.name;
+                          const line =
+                            ball.commentary ||
+                            buildAutoCommentary({
+                              batterName: batter,
+                              bowlerName: bowler,
+                              runsBat: ball.runs_bat,
+                              runsExtras: ball.runs_extras,
+                              extraType: ball.extra_type ?? null,
+                              isWicket: ball.is_wicket,
+                              wicketType: ball.wicket_type ?? null,
+                              shotZone: ball.shot_zone ?? null,
+                            });
+                          return (
+                            <div
+                              key={ball.id}
+                              className="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface-secondary/40 border border-border/50 text-xs"
+                            >
+                              <span className="font-mono text-[11px] text-txt-secondary shrink-0 w-9 pt-0.5">
+                                {ball.over_number}.{ball.ball_in_over}
+                              </span>
+                              <span
+                                className={clsx(
+                                  "min-w-[28px] px-1.5 py-0.5 rounded font-mono font-bold text-[11px] text-center shrink-0",
+                                  ball.is_wicket
+                                    ? "bg-accent-red text-white"
+                                    : ball.is_six
+                                      ? "bg-purple-600 text-white"
+                                      : ball.is_four
+                                        ? "bg-accent-blue text-white"
+                                        : ball.extra_type
+                                          ? "bg-yellow-500/20 text-yellow-300"
+                                          : "bg-surface-card text-txt-primary border border-border"
+                                )}
+                              >
+                                {formatBallBadge(ball)}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-txt-primary leading-snug">{line}</p>
+                                {ball.shot_zone && (
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-gold/10 text-gold text-[10px] font-medium">
+                                    {ball.shot_zone}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
                   </div>
                 </div>
               )}

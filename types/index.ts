@@ -185,6 +185,9 @@ export interface BallEvent {
   is_four: boolean;
   is_six: boolean;
   commentary?: string | null;
+  shot_x?: number | null;
+  shot_y?: number | null;
+  shot_zone?: string | null;
   created_at?: string;
 }
 
