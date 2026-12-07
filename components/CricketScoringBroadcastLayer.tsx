@@ -14,12 +14,18 @@ import {
 } from "@/lib/cricketScoring";
 import { TeamLogo } from "@/components/AvatarMedia";
 import {
+  BattingStatsScene,
+  BowlingStatsScene,
   CommentaryFeedScene,
   FullScorecardScene,
 } from "@/components/broadcast/ScorecardAndCommentaryScenes";
 import {
-  LeaderboardsScene,
+  HistoricalStatsScene,
+  MatchResultsScene,
   MatchSummaryAndResultsScene,
+  MostRunsScene,
+  MostWicketsScene,
+  MvpLeaderboardScene,
   PlayerRecordsScene,
   PointsTableScene,
 } from "@/components/broadcast/StandingsAndRecordsScenes";
@@ -174,6 +180,36 @@ export default function CricketScoringBroadcastLayer({
     );
   }
 
+  if (mode === "batting_stats") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <BattingStatsScene
+          match={featuredMatch}
+          activeInnings={activeInnings}
+          innBalls={innBalls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "bowling_stats") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <BowlingStatsScene
+          match={featuredMatch}
+          activeInnings={activeInnings}
+          innBalls={innBalls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
   if (mode === "points_table") {
     return (
       <div className="absolute inset-0 pointer-events-none">
@@ -188,10 +224,36 @@ export default function CricketScoringBroadcastLayer({
     );
   }
 
-  if (mode === "leaderboards") {
+  if (mode === "most_runs" || mode === "leaderboards") {
     return (
       <div className="absolute inset-0 pointer-events-none">
-        <LeaderboardsScene
+        <MostRunsScene
+          balls={balls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "most_wickets") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <MostWicketsScene
+          balls={balls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "mvp_leaderboard") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <MvpLeaderboardScene
           matches={matches}
           balls={balls}
           teams={teams}
@@ -209,6 +271,36 @@ export default function CricketScoringBroadcastLayer({
           featuredMatch={featuredMatch}
           activeInnings={activeInnings}
           innBalls={innBalls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "match_results") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <MatchResultsScene
+          matches={matches}
+          innings={innings}
+          balls={balls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "historical_stats") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <HistoricalStatsScene
+          matches={matches}
+          innings={innings}
+          balls={balls}
           teams={teams}
           allPlayers={allPlayers}
           hasTicker={hasTicker}

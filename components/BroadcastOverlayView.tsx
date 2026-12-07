@@ -25,10 +25,17 @@ import type {
 const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMode>([
   "live_scoring",
   "match_scorecard",
+  "batting_stats",
+  "bowling_stats",
   "commentary_feed",
   "points_table",
+  "most_runs",
+  "most_wickets",
+  "mvp_leaderboard",
   "leaderboards",
   "player_records",
+  "match_results",
+  "historical_stats",
   "match_summary",
 ]);
 

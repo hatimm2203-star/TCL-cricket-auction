@@ -10,6 +10,7 @@ import { getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
 import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
 import type {
+  BroadcastMode,
   BroadcastSettings,
   CameraBroadcastConfig,
   CameraSlotState,
@@ -19,6 +20,7 @@ import type {
 function ObsFinalOutputInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
+  const sceneOverride = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
 
   const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
     useAuctionState();
@@ -148,13 +150,17 @@ function ObsFinalOutputInner() {
     );
   }
 
+  const effectiveBroadcastSettings = sceneOverride
+    ? { ...broadcastSettings, broadcast_mode: sceneOverride }
+    : broadcastSettings;
+
   return (
     <div
       className="w-screen h-screen overflow-hidden"
       style={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
     >
       <CombinedBroadcastStage
-        broadcastSettings={broadcastSettings}
+        broadcastSettings={effectiveBroadcastSettings}
         auctionState={auctionState}
         auctionSettings={auctionSettings}
         currentPlayer={currentPlayer}

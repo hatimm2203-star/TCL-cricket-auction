@@ -5,6 +5,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
 import {
+  ExternalLink,
   Eye,
   Lock,
   LogOut,
@@ -38,14 +39,20 @@ import type {
 } from "@/types";
 
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
-  { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Live score, batters, bowler, this over & ball alerts" },
-  { id: "match_scorecard", label: "Full Match Scorecard", desc: "1st & 2nd innings batting card, bowling stats & FoW" },
-  { id: "commentary_feed", label: "Ball-by-Ball Commentary", desc: "Live over-by-over commentary stream & shot zones" },
+  { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Live score, batters, bowler, this over & alerts" },
+  { id: "match_scorecard", label: "Full Match Scorecard", desc: "1st & 2nd innings batting, bowling & FoW" },
+  { id: "batting_stats", label: "Batting Statistics", desc: "Dedicated batting card, dismissals & strike rates" },
+  { id: "bowling_stats", label: "Bowling Statistics", desc: "Dedicated bowling figures, maidens & economy" },
+  { id: "commentary_feed", label: "Ball-by-Ball Commentary", desc: "Live delivery-by-delivery commentary & shot zones" },
+  { id: "player_records", label: "Player Performance", desc: "Crease players live vs career performance cards" },
   { id: "points_table", label: "Points Table & NRR", desc: "Tournament standings, P/W/L, Net Run Rate & points" },
-  { id: "leaderboards", label: "Leaderboards & MVP", desc: "Most runs, most wickets & live tournament MVP" },
-  { id: "player_records", label: "Player Records & Stats", desc: "Player spotlight, career stats & all-time highs" },
-  { id: "match_summary", label: "Match Results & History", desc: "Completed results, innings break & tournament stats" },
-  { id: "standby", label: "Standby Slate", desc: "Pre-show / innings break title card" },
+  { id: "most_runs", label: "Most Runs Leaderboard", desc: "Orange Cap batters ranked by tournament runs" },
+  { id: "most_wickets", label: "Most Wickets Leaderboard", desc: "Purple Cap bowlers ranked by wickets & econ" },
+  { id: "mvp_leaderboard", label: "MVP Leaderboard", desc: "Tournament MVP standings (bat, bowl, field & MOM)" },
+  { id: "match_results", label: "Match Results & Fixtures", desc: "Completed match results, margins & schedule" },
+  { id: "historical_stats", label: "Historical Statistics", desc: "All-time TCL career records & season totals" },
+  { id: "match_summary", label: "Match Summary / Break", desc: "Innings break totals & top performers card" },
+  { id: "standby", label: "Standby Slate", desc: "Pre-show / pause title card" },
 ];
 
 const OVERLAY_THEMES: { id: OverlayTheme; label: string; desc: string }[] = [
@@ -606,41 +613,68 @@ export default function LiveBroadcastControlPage() {
         <div className="xl:col-span-5 space-y-6">
           {/* Broadcast Mode Controls */}
           <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
-                <Tv size={18} /> BROADCAST MODE CONTROLS
+                <Tv size={18} /> BROADCAST MODE &amp; SEPARATE WINDOWS
               </h2>
-              <span className="text-[11px] text-txt-secondary font-mono">Instant switch</span>
+              <span className="text-[11px] text-txt-secondary font-mono">
+                Click card to switch · ↗ opens separate window
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {BROADCAST_MODES.map((m) => {
                 const active = draft.broadcast_mode === m.id;
                 return (
-                  <button
+                  <div
                     key={m.id}
-                    type="button"
-                    disabled={saving}
-                    onClick={() => persistSettings({ broadcast_mode: m.id })}
                     className={clsx(
-                      "rounded-xl p-3 border text-left transition-all",
+                      "rounded-xl border flex items-stretch transition-all",
                       active
                         ? "border-gold bg-gold/15"
                         : "border-border bg-surface-secondary/60 hover:border-gold/50"
                     )}
                   >
-                    <p
-                      className={clsx(
-                        "font-display text-sm tracking-wider",
-                        active ? "text-gold" : "text-txt-primary"
-                      )}
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => persistSettings({ broadcast_mode: m.id })}
+                      className="flex-1 p-3 text-left min-w-0"
                     >
-                      {m.label}
-                    </p>
-                    <p className="text-[11px] text-txt-secondary mt-0.5">{m.desc}</p>
-                  </button>
+                      <p
+                        className={clsx(
+                          "font-display text-sm tracking-wider truncate",
+                          active ? "text-gold" : "text-txt-primary"
+                        )}
+                      >
+                        {m.label}
+                      </p>
+                      <p className="text-[11px] text-txt-secondary mt-0.5 line-clamp-1">
+                        {m.desc}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      title={`Open ${m.label} in separate window`}
+                      onClick={() =>
+                        window.open(
+                          `/broadcast/window?scene=${encodeURIComponent(m.id)}`,
+                          `tcl_broadcast_${m.id}`,
+                          "width=1280,height=720,noopener,noreferrer"
+                        )
+                      }
+                      className="px-2.5 border-l border-border/60 text-txt-secondary hover:text-gold hover:bg-gold/10 rounded-r-xl flex items-center justify-center transition-colors shrink-0"
+                    >
+                      <ExternalLink size={14} />
+                    </button>
+                  </div>
                 );
               })}
             </div>
+            <p className="text-[11px] text-txt-secondary">
+              OBS tip: Append <code className="text-gold">&amp;scene=most_runs</code> (or any mode ID like{" "}
+              <code className="text-gold">points_table</code>, <code className="text-gold">mvp_leaderboard</code>,{" "}
+              <code className="text-gold">commentary_feed</code>) to <code className="text-gold">/overlay?token=...</code> to lock a dedicated OBS Browser Source window.
+            </p>
           </section>
 
           {/* Overlay Configuration */}

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { MessageSquareText, Target } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import { TeamLogo } from "@/components/AvatarMedia";
 import {
   buildAutoCommentary,
@@ -76,7 +76,6 @@ function CompactInningsCard({
       )}
       style={{ backgroundColor: INNER_TILE_BG }}
     >
-      {/* Innings Header */}
       <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div className="flex items-center gap-3 min-w-0">
           {batTeam && (
@@ -107,10 +106,13 @@ function CompactInningsCard({
         </div>
       </div>
 
-      {/* Batting + Bowling Layout */}
       <div className={clsx(compact ? "space-y-3" : "grid grid-cols-12 gap-5")}>
-        {/* Batting Table */}
-        <div className={clsx(!compact && "col-span-7", "rounded-xl border border-border/60 overflow-hidden bg-slate-950/50")}>
+        <div
+          className={clsx(
+            !compact && "col-span-7",
+            "rounded-xl border border-border/60 overflow-hidden bg-slate-950/50"
+          )}
+        >
           <div className="px-3.5 py-2 bg-slate-900/90 border-b border-border/60 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gold">
               Batting Statistics
@@ -135,32 +137,19 @@ function CompactInningsCard({
               {visibleBatters.map((b) => {
                 const isStriker = !inn.is_completed && inn.striker_player_id === b.playerId;
                 return (
-                  <tr
-                    key={b.playerId}
-                    className="border-b border-border/25 last:border-b-0"
-                  >
-                    <td className="py-1.5 px-3 font-semibold text-white truncate max-w-[190px]">
+                  <tr key={b.playerId} className="border-b border-border/25 last:border-b-0">
+                    <td className="py-1.5 px-3 font-semibold text-white">
                       {b.name}
                       {isStriker && <span className="text-gold ml-1">*</span>}
                     </td>
-                    <td className="py-1.5 px-2 text-xs text-slate-300 truncate max-w-[180px]">
-                      {b.dismissalText}
-                    </td>
+                    <td className="py-1.5 px-2 text-xs text-slate-300">{b.dismissalText}</td>
                     <td className="py-1.5 px-2.5 text-right font-mono font-bold text-gold">
                       {b.runs}
                     </td>
-                    <td className="py-1.5 px-2.5 text-right font-mono text-slate-200">
-                      {b.balls}
-                    </td>
-                    <td className="py-1.5 px-2 text-right font-mono text-slate-300">
-                      {b.fours}
-                    </td>
-                    <td className="py-1.5 px-2 text-right font-mono text-slate-300">
-                      {b.sixes}
-                    </td>
-                    <td className="py-1.5 px-3 text-right font-mono text-slate-200">
-                      {b.strikeRate}
-                    </td>
+                    <td className="py-1.5 px-2.5 text-right font-mono text-slate-200">{b.balls}</td>
+                    <td className="py-1.5 px-2 text-right font-mono text-slate-300">{b.fours}</td>
+                    <td className="py-1.5 px-2 text-right font-mono text-slate-300">{b.sixes}</td>
+                    <td className="py-1.5 px-3 text-right font-mono text-slate-200">{b.strikeRate}</td>
                   </tr>
                 );
               })}
@@ -175,7 +164,6 @@ function CompactInningsCard({
           </table>
         </div>
 
-        {/* Bowling Table + FoW */}
         <div className={clsx(!compact && "col-span-5", "space-y-3")}>
           <div className="rounded-xl border border-border/60 overflow-hidden bg-slate-950/50">
             <div className="px-3.5 py-2 bg-slate-900/90 border-b border-border/60 flex items-center justify-between">
@@ -183,7 +171,7 @@ function CompactInningsCard({
                 Bowling Statistics
               </span>
               <span className="text-[11px] font-mono text-slate-300">
-                Extras: wd {inn.extras_wides}, nb {inn.extras_noballs}, b {inn.extras_byes}, lb {inn.extras_legbyes}
+                wd {inn.extras_wides} · nb {inn.extras_noballs}
               </span>
             </div>
             <table className="w-full text-sm">
@@ -201,20 +189,15 @@ function CompactInningsCard({
                 {visibleBowlers.map((bw) => {
                   const isCurrent = !inn.is_completed && inn.current_bowler_id === bw.playerId;
                   return (
-                    <tr
-                      key={bw.playerId}
-                      className="border-b border-border/25 last:border-b-0"
-                    >
-                      <td className="py-1.5 px-3 font-semibold text-white truncate max-w-[180px]">
+                    <tr key={bw.playerId} className="border-b border-border/25 last:border-b-0">
+                      <td className="py-1.5 px-3 font-semibold text-white">
                         {bw.name}
                         {isCurrent && <span className="text-accent-green ml-1">*</span>}
                       </td>
                       <td className="py-1.5 px-2 text-right font-mono text-slate-200">
                         {bw.oversDisplay}
                       </td>
-                      <td className="py-1.5 px-2 text-right font-mono text-slate-300">
-                        {bw.maidens}
-                      </td>
+                      <td className="py-1.5 px-2 text-right font-mono text-slate-300">{bw.maidens}</td>
                       <td className="py-1.5 px-2 text-right font-mono text-slate-200">
                         {bw.runsConceded}
                       </td>
@@ -276,12 +259,17 @@ export function FullScorecardScene({
   if (!match) {
     return (
       <div
-        className="absolute left-12 right-12 top-28 rounded-3xl border border-gold/50 p-10 flex items-center justify-center shadow-2xl"
-        style={{ bottom: bottomPx, backgroundColor: PANEL_BG }}
+        className="absolute inset-x-12 top-28 flex items-center justify-center"
+        style={{ bottom: bottomPx }}
       >
-        <p className="font-display text-4xl tracking-wider text-gold">
-          SELECT A FEATURED MATCH IN SCORING ADMIN TO SHOW FULL SCORECARD
-        </p>
+        <div
+          className="rounded-3xl border border-gold/50 px-12 py-10 shadow-2xl"
+          style={{ backgroundColor: PANEL_BG }}
+        >
+          <p className="font-display text-4xl tracking-wider text-gold">
+            SELECT A FEATURED MATCH IN SCORING ADMIN TO SHOW SCORECARD
+          </p>
+        </div>
       </div>
     );
   }
@@ -294,81 +282,358 @@ export function FullScorecardScene({
 
   return (
     <div
-      className="absolute left-11 right-11 top-28 rounded-3xl border border-gold/55 p-6 shadow-2xl flex flex-col justify-between gap-4 overflow-hidden"
-      style={{ bottom: bottomPx, backgroundColor: PANEL_BG }}
+      className="absolute inset-x-11 top-28 flex items-center justify-center"
+      style={{ bottom: bottomPx }}
     >
-      {/* Scorecard Header */}
-      <div className="flex items-center justify-between gap-4 border-b border-border/70 pb-3.5 shrink-0">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold">
-            FULL MATCH SCORECARD • MATCH #{match.match_number} • {match.stage} • {match.overs_limit} OV
-          </p>
-          <h2 className="font-display text-4xl tracking-wider text-white mt-0.5">
-            {teamA?.name ?? "Team A"} VS {teamB?.name ?? "Team B"}
-          </h2>
+      <div
+        className="w-full max-h-full rounded-3xl border border-gold/55 p-6 shadow-2xl flex flex-col gap-4 overflow-hidden"
+        style={{ backgroundColor: PANEL_BG }}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-border/70 pb-3.5 shrink-0">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold">
+              FULL MATCH SCORECARD • MATCH #{match.match_number} • {match.stage} • {match.overs_limit} OV
+            </p>
+            <h2 className="font-display text-4xl tracking-wider text-white mt-0.5">
+              {teamA?.name ?? "Team A"} VS {teamB?.name ?? "Team B"}
+            </h2>
+          </div>
+          <div>
+            {match.result_summary ? (
+              <span className="px-4 py-2 rounded-xl bg-accent-green/20 border border-accent-green/50 text-accent-green font-display text-2xl tracking-wider">
+                {match.result_summary}
+              </span>
+            ) : inn2 && !inn2.is_completed && inn2.target_runs ? (
+              (() => {
+                const eq = computeRequiredRate(
+                  inn2.target_runs,
+                  inn2.total_runs,
+                  inn2.legal_balls,
+                  match.overs_limit
+                );
+                return (
+                  <span className="px-4 py-2 rounded-xl bg-gold/15 border border-gold/50 text-gold font-display text-2xl tracking-wider">
+                    TARGET {inn2.target_runs} • NEED {eq.runsNeeded} OFF {eq.ballsRemaining}B (RRR {eq.requiredRate})
+                  </span>
+                );
+              })()
+            ) : (
+              <span className="px-4 py-1.5 rounded-full bg-gold/15 border border-gold/45 text-gold font-display text-xl tracking-wider uppercase">
+                {match.status === "innings_break" ? "INNINGS BREAK" : match.status}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          {match.result_summary ? (
-            <span className="px-4 py-2 rounded-xl bg-accent-green/20 border border-accent-green/50 text-accent-green font-display text-2xl tracking-wider">
-              {match.result_summary}
-            </span>
-          ) : inn2 && !inn2.is_completed && inn2.target_runs ? (
-            (() => {
-              const eq = computeRequiredRate(
-                inn2.target_runs,
-                inn2.total_runs,
-                inn2.legal_balls,
-                match.overs_limit
-              );
-              return (
-                <span className="px-4 py-2 rounded-xl bg-gold/15 border border-gold/50 text-gold font-display text-2xl tracking-wider">
-                  TARGET {inn2.target_runs} • NEED {eq.runsNeeded} OFF {eq.ballsRemaining}B (RRR {eq.requiredRate})
-                </span>
-              );
-            })()
-          ) : (
-            <span className="px-4 py-1.5 rounded-full bg-gold/15 border border-gold/45 text-gold font-display text-xl tracking-wider uppercase">
-              {match.status === "innings_break" ? "INNINGS BREAK" : match.status}
-            </span>
+
+        <div className={clsx(hasBothInnings ? "grid grid-cols-2 gap-5" : "grid grid-cols-1")}>
+          {inn1 && (
+            <CompactInningsCard
+              inn={inn1}
+              idx={0}
+              match={match}
+              balls={balls}
+              teamMap={teamMap}
+              allPlayers={allPlayers}
+              compact={hasBothInnings}
+            />
+          )}
+          {inn2 && (
+            <CompactInningsCard
+              inn={inn2}
+              idx={1}
+              match={match}
+              balls={balls}
+              teamMap={teamMap}
+              allPlayers={allPlayers}
+              compact={hasBothInnings}
+            />
+          )}
+          {!inn1 && !inn2 && (
+            <div
+              className="rounded-2xl border border-border p-10 flex flex-col items-center justify-center text-center"
+              style={{ backgroundColor: INNER_TILE_BG }}
+            >
+              <p className="font-display text-4xl text-gold tracking-wider">
+                MATCH SCHEDULED TO START SOON
+              </p>
+              <p className="text-slate-300 mt-2 text-lg">{match.venue}</p>
+            </div>
           )}
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Main Content */}
-      <div className={clsx("flex-1 min-h-0", hasBothInnings ? "grid grid-cols-2 gap-5" : "grid grid-cols-1")}>
-        {inn1 && (
-          <CompactInningsCard
-            inn={inn1}
-            idx={0}
-            match={match}
-            balls={balls}
-            teamMap={teamMap}
-            allPlayers={allPlayers}
-            compact={hasBothInnings}
-          />
-        )}
-        {inn2 && (
-          <CompactInningsCard
-            inn={inn2}
-            idx={1}
-            match={match}
-            balls={balls}
-            teamMap={teamMap}
-            allPlayers={allPlayers}
-            compact={hasBothInnings}
-          />
-        )}
-        {!inn1 && !inn2 && (
-          <div
-            className="rounded-2xl border border-border p-10 flex flex-col items-center justify-center text-center"
-            style={{ backgroundColor: INNER_TILE_BG }}
-          >
-            <p className="font-display text-4xl text-gold tracking-wider">
-              MATCH SCHEDULED TO START SOON
-            </p>
-            <p className="text-slate-300 mt-2 text-lg">{match.venue}</p>
+export function BattingStatsScene({
+  match,
+  activeInnings,
+  innBalls,
+  teams,
+  allPlayers,
+  hasTicker,
+}: {
+  match: CricketMatch | null;
+  activeInnings: MatchInnings | undefined;
+  innBalls: BallEvent[];
+  teams: Team[];
+  allPlayers: Player[];
+  hasTicker: boolean;
+}) {
+  const teamMap = new Map(teams.map((t) => [t.id, t]));
+  const bottomPx = hasTicker ? 84 : 32;
+  const batTeam = activeInnings ? teamMap.get(activeInnings.batting_team_id) : undefined;
+  const battingCard = activeInnings
+    ? computeBattingCard(
+        innBalls,
+        allPlayers,
+        activeInnings.striker_player_id,
+        activeInnings.non_striker_player_id
+      )
+    : [];
+  const fows = activeInnings ? computeFallOfWickets(innBalls, allPlayers) : [];
+  const totalExtras = activeInnings
+    ? activeInnings.extras_wides +
+      activeInnings.extras_noballs +
+      activeInnings.extras_byes +
+      activeInnings.extras_legbyes +
+      activeInnings.extras_penalty
+    : 0;
+
+  return (
+    <div
+      className="absolute inset-x-12 top-28 flex items-center justify-center"
+      style={{ bottom: bottomPx }}
+    >
+      <div
+        className="w-[1160px] rounded-3xl border border-gold/55 p-6 shadow-2xl space-y-4"
+        style={{ backgroundColor: PANEL_BG }}
+      >
+        <div className="flex items-center justify-between border-b border-border/70 pb-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            {batTeam && (
+              <TeamLogo
+                src={batTeam.logo_url}
+                name={batTeam.name}
+                color={batTeam.primary_color}
+                size="md"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold">
+                {match ? `MATCH #${match.match_number} • ` : ""}
+                {activeInnings?.innings_number === 2 ? "2ND INNINGS" : "1ST INNINGS"} • BATTING STATISTICS
+              </p>
+              <h2 className="font-display text-4xl tracking-wider text-white truncate">
+                {batTeam?.name ?? "BATTING SCORECARD"}
+              </h2>
+            </div>
+          </div>
+          {activeInnings && (
+            <div className="text-right shrink-0">
+              <p className="font-mono text-4xl font-extrabold text-gold leading-none">
+                {activeInnings.total_runs}/{activeInnings.wickets}
+              </p>
+              <p className="font-mono text-xs text-slate-300 mt-1">
+                {formatOvers(activeInnings.legal_balls)}/{match?.overs_limit ?? 6} OV • CRR{" "}
+                {computeRunRate(activeInnings.total_runs, activeInnings.legal_balls)}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="rounded-2xl border border-border/75 overflow-hidden"
+          style={{ backgroundColor: INNER_TILE_BG }}
+        >
+          <table className="w-full text-base">
+            <thead>
+              <tr className="border-b border-border text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-950/60">
+                <th className="py-3 px-4 text-left">Batter</th>
+                <th className="py-3 px-3 text-left">Dismissal</th>
+                <th className="py-3 px-4 text-right">R</th>
+                <th className="py-3 px-4 text-right">B</th>
+                <th className="py-3 px-3 text-right">4s</th>
+                <th className="py-3 px-3 text-right">6s</th>
+                <th className="py-3 px-4 text-right">SR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {battingCard.map((b) => {
+                const isStriker =
+                  activeInnings &&
+                  !activeInnings.is_completed &&
+                  activeInnings.striker_player_id === b.playerId;
+                return (
+                  <tr key={b.playerId} className="border-b border-border/30 last:border-b-0">
+                    <td className="py-2.5 px-4 font-bold text-white">
+                      {b.name}
+                      {isStriker && <span className="text-gold ml-1">*</span>}
+                    </td>
+                    <td className="py-2.5 px-3 text-sm text-slate-300">{b.dismissalText}</td>
+                    <td className="py-2.5 px-4 text-right font-mono font-extrabold text-gold">
+                      {b.runs}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono text-slate-200">{b.balls}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-300">{b.fours}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-300">{b.sixes}</td>
+                    <td className="py-2.5 px-4 text-right font-mono text-slate-200">{b.strikeRate}</td>
+                  </tr>
+                );
+              })}
+              {battingCard.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    Batting statistics appear once the innings begins.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {activeInnings && (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-300 px-1">
+            <span>
+              Extras: <strong className="text-white">{totalExtras}</strong> (wd{" "}
+              {activeInnings.extras_wides}, nb {activeInnings.extras_noballs}, b{" "}
+              {activeInnings.extras_byes}, lb {activeInnings.extras_legbyes})
+            </span>
+            {fows.length > 0 && (
+              <span>
+                FoW:{" "}
+                {fows
+                  .slice(0, 5)
+                  .map((f) => `${f.score}/${f.wicketNumber} (${f.playerName})`)
+                  .join(" • ")}
+              </span>
+            )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+export function BowlingStatsScene({
+  match,
+  activeInnings,
+  innBalls,
+  teams,
+  allPlayers,
+  hasTicker,
+}: {
+  match: CricketMatch | null;
+  activeInnings: MatchInnings | undefined;
+  innBalls: BallEvent[];
+  teams: Team[];
+  allPlayers: Player[];
+  hasTicker: boolean;
+}) {
+  const teamMap = new Map(teams.map((t) => [t.id, t]));
+  const bottomPx = hasTicker ? 84 : 32;
+  const bowlTeam = activeInnings ? teamMap.get(activeInnings.bowling_team_id) : undefined;
+  const batTeam = activeInnings ? teamMap.get(activeInnings.batting_team_id) : undefined;
+  const bowlingCard = activeInnings
+    ? computeBowlingCard(innBalls, allPlayers, activeInnings.current_bowler_id)
+    : [];
+
+  return (
+    <div
+      className="absolute inset-x-12 top-28 flex items-center justify-center"
+      style={{ bottom: bottomPx }}
+    >
+      <div
+        className="w-[1060px] rounded-3xl border border-accent-green/55 p-6 shadow-2xl space-y-4"
+        style={{ backgroundColor: PANEL_BG }}
+      >
+        <div className="flex items-center justify-between border-b border-border/70 pb-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            {bowlTeam && (
+              <TeamLogo
+                src={bowlTeam.logo_url}
+                name={bowlTeam.name}
+                color={bowlTeam.primary_color}
+                size="md"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-accent-green">
+                {match ? `MATCH #${match.match_number} • ` : ""}
+                BOWLING STATISTICS {batTeam ? `VS ${batTeam.name.toUpperCase()}` : ""}
+              </p>
+              <h2 className="font-display text-4xl tracking-wider text-white truncate">
+                {bowlTeam?.name ?? "BOWLING FIGURES"}
+              </h2>
+            </div>
+          </div>
+          {activeInnings && (
+            <div className="text-right shrink-0">
+              <p className="font-mono text-2xl font-extrabold text-white">
+                {activeInnings.wickets} WICKETS • {formatOvers(activeInnings.legal_balls)} OV
+              </p>
+              <p className="font-mono text-xs text-slate-300 mt-0.5">
+                Conceded {activeInnings.total_runs} runs
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="rounded-2xl border border-border/75 overflow-hidden"
+          style={{ backgroundColor: INNER_TILE_BG }}
+        >
+          <table className="w-full text-base">
+            <thead>
+              <tr className="border-b border-border text-xs font-bold uppercase tracking-wider text-slate-400 bg-slate-950/60">
+                <th className="py-3 px-4 text-left">Bowler</th>
+                <th className="py-3 px-3 text-right">O</th>
+                <th className="py-3 px-3 text-right">M</th>
+                <th className="py-3 px-3 text-right">R</th>
+                <th className="py-3 px-4 text-right">W</th>
+                <th className="py-3 px-3 text-right">WD</th>
+                <th className="py-3 px-3 text-right">NB</th>
+                <th className="py-3 px-4 text-right">ECON</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bowlingCard.map((bw) => {
+                const isCurrent =
+                  activeInnings &&
+                  !activeInnings.is_completed &&
+                  activeInnings.current_bowler_id === bw.playerId;
+                return (
+                  <tr key={bw.playerId} className="border-b border-border/30 last:border-b-0">
+                    <td className="py-2.5 px-4 font-bold text-white">
+                      {bw.name}
+                      {isCurrent && <span className="text-accent-green ml-1">*</span>}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-200">
+                      {bw.oversDisplay}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-300">{bw.maidens}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-200">
+                      {bw.runsConceded}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono font-extrabold text-accent-green">
+                      {bw.wickets}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-300">{bw.wides}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-300">{bw.noballs}</td>
+                    <td className="py-2.5 px-4 text-right font-mono text-gold">{bw.economy}</td>
+                  </tr>
+                );
+              })}
+              {bowlingCard.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    Bowling statistics appear once overs are bowled.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -397,54 +662,19 @@ export function CommentaryFeedScene({
   const teamMap = new Map(teams.map((t) => [t.id, t]));
   const scorebugHeightOffset = showScorebug ? 128 : 0;
   const bottomPx = (hasTicker ? 82 : 28) + scorebugHeightOffset;
-
-  const recentBalls = [...innBalls].reverse().slice(0, 8);
-
-  // Over-by-over summary
-  const overSummaries = Array.from(
-    innBalls.reduce((acc, b) => {
-      const prev = acc.get(b.over_number) ?? {
-        over: b.over_number,
-        runs: 0,
-        wickets: 0,
-        balls: [] as BallEvent[],
-      };
-      prev.runs += b.runs_bat + b.runs_extras;
-      if (b.is_wicket) prev.wickets += 1;
-      prev.balls.push(b);
-      acc.set(b.over_number, prev);
-      return acc;
-    }, new Map<number, { over: number; runs: number; wickets: number; balls: BallEvent[] }>())
-  )
-    .map(([, v]) => v)
-    .sort((a, b) => b.over - a.over)
-    .slice(0, 5);
-
-  // Top shot zones
-  const shotZones = Array.from(
-    innBalls.reduce((acc, b) => {
-      if (!b.shot_zone) return acc;
-      const cur = acc.get(b.shot_zone) ?? { zone: b.shot_zone, count: 0, runs: 0 };
-      cur.count += 1;
-      cur.runs += b.runs_bat;
-      acc.set(b.shot_zone, cur);
-      return acc;
-    }, new Map<string, { zone: string; count: number; runs: number }>())
-  )
-    .map(([, v]) => v)
-    .sort((a, b) => b.runs - a.runs || b.count - a.count)
-    .slice(0, 6);
-
+  const recentBalls = [...innBalls].reverse().slice(0, 7);
   const batTeam = activeInnings ? teamMap.get(activeInnings.batting_team_id) : undefined;
 
   return (
     <div
-      className="absolute left-11 right-11 top-28 rounded-3xl border border-gold/55 p-6 shadow-2xl grid grid-cols-12 gap-5 overflow-hidden"
-      style={{ bottom: bottomPx, backgroundColor: PANEL_BG }}
+      className="absolute inset-x-12 top-28 flex items-center justify-center"
+      style={{ bottom: bottomPx }}
     >
-      {/* Left 8 cols: Ball-by-Ball Commentary Stream */}
-      <div className="col-span-8 flex flex-col min-h-0">
-        <div className="flex items-center justify-between border-b border-border/70 pb-3 mb-3">
+      <div
+        className="w-[1180px] rounded-3xl border border-gold/55 p-6 shadow-2xl space-y-4"
+        style={{ backgroundColor: PANEL_BG }}
+      >
+        <div className="flex items-center justify-between border-b border-border/70 pb-3">
           <div className="flex items-center gap-2.5">
             <MessageSquareText size={22} className="text-gold" />
             <h2 className="font-display text-3xl tracking-wider text-gold">
@@ -453,20 +683,21 @@ export function CommentaryFeedScene({
           </div>
           {match && activeInnings && (
             <span className="text-xs font-mono uppercase tracking-wider text-slate-300">
-              {batTeam?.name ?? "Batting"} • {activeInnings.total_runs}/{activeInnings.wickets} ({formatOvers(activeInnings.legal_balls)} OV)
+              {batTeam?.name ?? "Batting"} • {activeInnings.total_runs}/{activeInnings.wickets} (
+              {formatOvers(activeInnings.legal_balls)} OV)
             </span>
           )}
         </div>
 
         {recentBalls.length === 0 ? (
           <div
-            className="flex-1 rounded-2xl border border-border/60 flex items-center justify-center text-slate-300 text-lg"
+            className="rounded-2xl border border-border/60 py-10 text-center text-slate-300 text-lg"
             style={{ backgroundColor: INNER_TILE_BG }}
           >
             Commentary will stream live as each delivery is confirmed.
           </div>
         ) : (
-          <div className="space-y-2.5 overflow-hidden">
+          <div className="space-y-2.5">
             {recentBalls.map((ball, idx) => {
               const batterName = ball.striker_id
                 ? playerMap.get(ball.striker_id)?.name ?? "Batter"
@@ -496,11 +727,9 @@ export function CommentaryFeedScene({
                   )}
                   style={{ backgroundColor: INNER_TILE_BG }}
                 >
-                  <div className="w-16 shrink-0 text-center">
-                    <span className="font-mono text-sm font-bold text-gold">
-                      {ball.over_number}.{ball.ball_in_over}
-                    </span>
-                  </div>
+                  <span className="w-14 text-center font-mono text-sm font-bold text-gold shrink-0">
+                    {ball.over_number}.{ball.ball_in_over}
+                  </span>
                   <span
                     className={clsx(
                       "min-w-[54px] h-8 px-2.5 inline-flex items-center justify-center rounded-lg font-mono text-sm font-extrabold shrink-0",
@@ -527,74 +756,6 @@ export function CommentaryFeedScene({
             })}
           </div>
         )}
-      </div>
-
-      {/* Right 4 cols: Over Summaries & Shot Zones */}
-      <div className="col-span-4 flex flex-col gap-4 min-h-0">
-        <div
-          className="rounded-2xl border border-border/70 p-4 flex-1 space-y-2.5"
-          style={{ backgroundColor: INNER_TILE_BG }}
-        >
-          <p className="text-xs font-bold uppercase tracking-wider text-gold border-b border-border/60 pb-2">
-            Recent Overs Summary
-          </p>
-          {overSummaries.length === 0 ? (
-            <p className="text-xs text-slate-400">No overs bowled yet.</p>
-          ) : (
-            overSummaries.map((ov) => (
-              <div
-                key={ov.over}
-                className="rounded-xl bg-slate-950/60 border border-border/50 px-3 py-2 space-y-1.5"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-bold text-white">OVER {ov.over + 1}</span>
-                  <span className="font-mono font-bold text-gold">
-                    {ov.runs} runs {ov.wickets > 0 ? `• ${ov.wickets} wkt` : ""}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {ov.balls.map((b) => (
-                    <span
-                      key={b.id}
-                      className={clsx(
-                        "min-w-[26px] h-5 px-1.5 inline-flex items-center justify-center rounded font-mono text-[11px] font-bold",
-                        getBallBadgeClass(b)
-                      )}
-                    >
-                      {formatBallBadge(b)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div
-          className="rounded-2xl border border-border/70 p-4 space-y-2"
-          style={{ backgroundColor: INNER_TILE_BG }}
-        >
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5 border-b border-border/60 pb-2">
-            <Target size={14} /> Wagon Wheel Shot Zones
-          </p>
-          {shotZones.length === 0 ? (
-            <p className="text-xs text-slate-400">Select ground direction while scoring to populate shot zones.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              {shotZones.map((sz) => (
-                <div
-                  key={sz.zone}
-                  className="rounded-lg bg-slate-950/60 border border-border/50 px-2.5 py-1.5"
-                >
-                  <p className="text-[11px] font-semibold text-white truncate">{sz.zone}</p>
-                  <p className="font-mono text-xs text-gold font-bold">
-                    {sz.runs} runs <span className="text-slate-400 font-normal">({sz.count} shots)</span>
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

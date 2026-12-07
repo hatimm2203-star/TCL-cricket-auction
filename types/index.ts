@@ -98,10 +98,17 @@ export interface SessionData {
 export type ScoringBroadcastMode =
   | "live_scoring"
   | "match_scorecard"
+  | "batting_stats"
+  | "bowling_stats"
   | "commentary_feed"
   | "points_table"
+  | "most_runs"
+  | "most_wickets"
+  | "mvp_leaderboard"
   | "leaderboards"
   | "player_records"
+  | "match_results"
+  | "historical_stats"
   | "match_summary";
 
 export type BroadcastMode =

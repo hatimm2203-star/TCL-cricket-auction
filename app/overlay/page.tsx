@@ -7,11 +7,12 @@ import { supabase } from "@/lib/supabase";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import BroadcastOverlayView from "@/components/BroadcastOverlayView";
-import type { BroadcastSettings, Player } from "@/types";
+import type { BroadcastMode, BroadcastSettings, Player } from "@/types";
 
 function ObsOverlayInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
+  const sceneOverride = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
 
   const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
     useAuctionState();
@@ -125,13 +126,17 @@ function ObsOverlayInner() {
     );
   }
 
+  const effectiveBroadcastSettings = sceneOverride
+    ? { ...broadcastSettings, broadcast_mode: sceneOverride }
+    : broadcastSettings;
+
   return (
     <div
       className="w-screen h-screen overflow-hidden"
       style={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
     >
       <BroadcastOverlayView
-        broadcastSettings={broadcastSettings}
+        broadcastSettings={effectiveBroadcastSettings}
         auctionState={auctionState}
         auctionSettings={auctionSettings}
         currentPlayer={currentPlayer}
