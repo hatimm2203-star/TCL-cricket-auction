@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -347,23 +347,27 @@ function LiveScorerPanel({
   const [resultSummary, setResultSummary] = useState("");
   const [motmPlayerId, setMotmPlayerId] = useState("");
 
-  // Sync setup defaults when selected match changes
-  useEffect(() => {
-    if (!selectedMatch) return;
-    setTossWinnerId(selectedMatch.toss_winner_id || selectedMatch.team_a_id);
-    setTossDecision(selectedMatch.toss_decision || "bat");
-    setOversInput(selectedMatch.overs_limit || 8);
-    setOpenStrikerId("");
-    setOpenNonStrikerId("");
-    setOpenBowlerId("");
-  }, [selectedMatch]);
-
   const targetInningsNumber: 1 | 2 = useMemo(() => {
     if (!selectedMatch) return 1;
     if (selectedMatch.status === "innings_break") return 2;
     if (inn1?.is_completed && !inn2) return 2;
     return selectedMatch.current_innings === 2 ? 2 : 1;
   }, [selectedMatch, inn1, inn2]);
+
+  const setupKey = selectedMatch ? `${selectedMatch.id}:${targetInningsNumber}` : "";
+  const lastSetupKeyRef = useRef<string>("");
+
+  // Sync setup defaults only when switching matches or transitioning innings
+  useEffect(() => {
+    if (!selectedMatch || !setupKey || lastSetupKeyRef.current === setupKey) return;
+    lastSetupKeyRef.current = setupKey;
+    setTossWinnerId(selectedMatch.toss_winner_id || selectedMatch.team_a_id);
+    setTossDecision(selectedMatch.toss_decision || "bat");
+    setOversInput(selectedMatch.overs_limit || 8);
+    setOpenStrikerId("");
+    setOpenNonStrikerId("");
+    setOpenBowlerId("");
+  }, [selectedMatch, setupKey]);
 
   const plannedTeams = useMemo(() => {
     if (!selectedMatch) return { batTeamId: "", bowlTeamId: "" };
