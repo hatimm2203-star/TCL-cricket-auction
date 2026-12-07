@@ -6,7 +6,6 @@ import clsx from "clsx";
 import { toast } from "sonner";
 import {
   Eye,
-  Gavel,
   Lock,
   LogOut,
   MonitorPlay,
@@ -41,11 +40,7 @@ import type {
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
   { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Runs/wickets, overs, batters, bowler & 4/6/W alerts" },
   { id: "match_summary", label: "Match Summary / Break", desc: "Full innings totals, top performers & fixtures" },
-  { id: "live_auction", label: "Live Auction", desc: "Active player card, bids & purses" },
-  { id: "standby", label: "Standby Slate", desc: "Pre-show / pause title card" },
-  { id: "intermission", label: "Intermission", desc: "Sold/unsold totals & top buy recap" },
-  { id: "squad_showcase", label: "Squad Showcase", desc: "All 8 team purses & squad grid" },
-  { id: "round_summary", label: "Round Roadmap", desc: "5-round rules & active stage" },
+  { id: "standby", label: "Standby Slate", desc: "Pre-show / innings break title card" },
 ];
 
 const OVERLAY_THEMES: { id: OverlayTheme; label: string; desc: string }[] = [
@@ -569,7 +564,7 @@ export default function LiveBroadcastControlPage() {
                     ["split_1_2", "Split 1+2"],
                     ["grid_3", "3-Cam Grid"],
                     ["pip", "PiP"],
-                    ["auction_plus_main", "Auction + Main"],
+                    ["auction_plus_main", "Scorecard + Main"],
                   ] as const
                 ).map(([layoutId, label]) => {
                   const active = cameraConfig.active_layout === layoutId;
@@ -682,11 +677,9 @@ export default function LiveBroadcastControlPage() {
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               {(
                 [
-                  ["show_player_card", "Player Card"],
-                  ["show_team_strip", "Team Purses Strip"],
-                  ["show_recent_bids", "Recent Bids"],
-                  ["show_timer", "Countdown Timer"],
-                  ["show_round_banner", "Round Badge"],
+                  ["show_player_card", "Live Scorebug"],
+                  ["show_recent_bids", "Live Ball Commentary"],
+                  ["show_round_banner", "Match Stage Pill"],
                   ["show_sponsor", "Sponsor Branding"],
                 ] as const
               ).map(([field, label]) => {
@@ -739,7 +732,7 @@ export default function LiveBroadcastControlPage() {
                 <input
                   value={draft.standby_title ?? ""}
                   onChange={(e) => setDraft({ ...draft, standby_title: e.target.value })}
-                  placeholder="LIVE AUCTION BROADCAST STARTING SOON"
+                  placeholder="LIVE CRICKET BROADCAST STARTING SOON"
                   className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                 />
               </div>
@@ -886,7 +879,7 @@ export default function LiveBroadcastControlPage() {
             <p className="text-xs text-txt-secondary flex items-center gap-1.5">
               <MonitorPlay size={14} className="text-accent-blue shrink-0" />
               <span>
-                Final OBS single-link output (<code className="font-mono text-gold">/live/final-output?token=...</code>) merges live cameras underneath the auction HUD.
+                Final OBS single-link output (<code className="font-mono text-gold">/live/final-output?token=...</code>) merges live cameras underneath the live scorecard overlay.
               </span>
             </p>
 
@@ -915,13 +908,13 @@ export default function LiveBroadcastControlPage() {
 
             <div className="flex items-center justify-between text-xs text-txt-secondary pt-1">
               <span className="flex items-center gap-1.5">
-                <Gavel size={14} className="text-gold" />
+                <Radio size={14} className="text-gold" />
                 Mode: <strong className="text-txt-primary uppercase">{draft.broadcast_mode.replace("_", " ")}</strong>
                 {" · "}
                 Theme: <strong className="text-txt-primary uppercase">{draft.overlay_theme.replace("_", " ")}</strong>
               </span>
-              <span className="font-mono">
-                {allPlayers.filter((p) => p.status === "sold").length} / {allPlayers.length} Sold
+              <span className="font-mono text-accent-green">
+                LIVE MATCH BROADCAST
               </span>
             </div>
           </section>
@@ -935,8 +928,8 @@ export default function LiveBroadcastControlPage() {
             saving={savingCamera}
             onUpdateControl={handleCameraControlUpdate}
             onReturnToMainAuctionLayout={async () => {
-              if (draft.broadcast_mode !== "live_auction") {
-                await persistSettings({ broadcast_mode: "live_auction" }, true);
+              if (draft.broadcast_mode !== "live_scoring") {
+                await persistSettings({ broadcast_mode: "live_scoring" }, true);
               }
             }}
           />

@@ -64,9 +64,9 @@ export const CAMERA_LAYOUTS: CameraLayoutMeta[] = [
   },
   {
     id: "auction_plus_main",
-    label: "10. TCL Auction Overlay + Main Camera",
-    shortLabel: "Auction + Main Cam",
-    description: "Main Camera positioned in upper/open zone cleanly framed for /overlay graphics",
+    label: "10. Live Scorecard Overlay + Main Camera",
+    shortLabel: "Scorecard + Main",
+    description: "Main Camera positioned in upper/open zone cleanly framed for live scorecard graphics",
   },
 ];
 

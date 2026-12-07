@@ -64,13 +64,13 @@ export default function LiveCameraControlPanel({
           onClick={async () => {
             await updateControl(
               { active_layout: "auction_plus_main" },
-              "Returned to Main Auction Layout"
+              "Returned to Live Scorecard Layout"
             );
             await onReturnToMainAuctionLayout?.();
           }}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold hover:bg-gold-dim text-surface-primary font-display text-sm tracking-wider transition-colors disabled:opacity-50"
         >
-          <RotateCcw size={14} /> RETURN TO MAIN AUCTION LAYOUT
+          <RotateCcw size={14} /> RETURN TO LIVE SCORECARD LAYOUT
         </button>
       </div>
 

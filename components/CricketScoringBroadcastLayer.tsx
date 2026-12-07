@@ -24,6 +24,9 @@ interface CricketScoringBroadcastLayerProps {
   teams: Team[];
   allPlayers: Player[];
   hasTicker: boolean;
+  showScorebug?: boolean;
+  showCommentary?: boolean;
+  showStageBadge?: boolean;
 }
 
 export default function CricketScoringBroadcastLayer({
@@ -31,6 +34,9 @@ export default function CricketScoringBroadcastLayer({
   teams,
   allPlayers,
   hasTicker,
+  showScorebug = true,
+  showCommentary = true,
+  showStageBadge = true,
 }: CricketScoringBroadcastLayerProps) {
   const { matches, innings, balls, featuredMatch } = useLiveMatches(1500);
   const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
@@ -330,7 +336,7 @@ export default function CricketScoringBroadcastLayer({
   return (
     <div className="absolute inset-0 pointer-events-none">
       {/* Top-Left Match Info Chip beside Brand */}
-      {featuredMatch && (
+      {featuredMatch && showStageBadge && (
         <div
           className="absolute top-7 left-[410px] z-20 px-4 py-2.5 rounded-2xl border border-gold/45 shadow-xl flex items-center gap-3"
           style={{ backgroundColor: PANEL_BG }}
@@ -380,7 +386,7 @@ export default function CricketScoringBroadcastLayer({
       )}
 
       {/* Live Ball Commentary Pill above Scorebug */}
-      {featuredMatch && activeInnings && latestBall?.commentary && !celebration && (
+      {showCommentary && featuredMatch && activeInnings && latestBall?.commentary && !celebration && (
         <div
           className="absolute left-9 z-20 px-4 py-1.5 rounded-xl border border-gold/40 shadow-xl max-w-[1100px] flex items-center gap-2.5"
           style={{ bottom: bottomPx + 96, backgroundColor: PANEL_BG }}
@@ -400,7 +406,7 @@ export default function CricketScoringBroadcastLayer({
       )}
 
       {/* TV Lower-Third Live Scorebug */}
-      {featuredMatch && activeInnings ? (
+      {!showScorebug ? null : featuredMatch && activeInnings ? (
         <div
           className="absolute left-9 right-9 z-20 rounded-2xl border border-gold/55 shadow-2xl overflow-hidden grid grid-cols-12"
           style={{ bottom: bottomPx, backgroundColor: PANEL_BG }}

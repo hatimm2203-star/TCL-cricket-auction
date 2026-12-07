@@ -263,6 +263,9 @@ export default function BroadcastOverlayView({
             teams={teams}
             allPlayers={allPlayers}
             hasTicker={hasTicker}
+            showScorebug={broadcastSettings.show_player_card}
+            showCommentary={broadcastSettings.show_recent_bids}
+            showStageBadge={broadcastSettings.show_round_banner}
           />
         ) : broadcastSettings.broadcast_mode === "standby" ? (
           <div className="absolute inset-0 flex items-center justify-center px-16">
@@ -270,12 +273,12 @@ export default function BroadcastOverlayView({
               className="max-w-4xl w-full border border-gold/55 border-t-4 border-t-gold rounded-3xl p-12 text-center shadow-2xl space-y-5"
               style={{ backgroundColor: PANEL_BG }}
             >
-              <Gavel size={68} className="mx-auto text-gold opacity-85" />
+              <Radio size={64} className="mx-auto text-gold opacity-85" />
               <h2 className="font-display text-6xl tracking-wider text-white leading-tight">
-                {broadcastSettings.standby_title || "LIVE AUCTION BROADCAST STARTING SOON"}
+                {broadcastSettings.standby_title || "LIVE CRICKET BROADCAST STARTING SOON"}
               </h2>
               <p className="text-lg font-semibold text-gold uppercase tracking-[0.22em]">
-                {roundInfo.title} • {soldCount} Sold • {unsoldCount} Unsold
+                TCL ALIRAJPUR • LIVE CRICKET MATCH CENTER
               </p>
             </div>
           </div>
