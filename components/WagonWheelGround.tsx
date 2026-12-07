@@ -9,6 +9,9 @@ import type { BallEvent } from "@/types";
 export const BATTER_CREASE_X = 50;
 export const BATTER_CREASE_Y = 44;
 
+const SQUARE_MIN = 3.6;
+const SQUARE_MAX = 96.4;
+
 interface WagonWheelGroundProps {
   interactive?: boolean;
   selectedShot?: { x: number; y: number; zone: string } | null;
@@ -18,16 +21,34 @@ interface WagonWheelGroundProps {
   sizeClassName?: string;
 }
 
-const SECTORS = [
-  { angleDeg: -90, labelR: "WK / BEHIND", labelL: "WK / BEHIND" },
-  { angleDeg: -45 },
-  { angleDeg: 0 },
-  { angleDeg: 45 },
-  { angleDeg: 90 },
-  { angleDeg: 135 },
-  { angleDeg: 180 },
-  { angleDeg: 225 },
-];
+const SECTOR_ANGLES = [-90, -45, 0, 45, 90, 135, 180, 225];
+
+function intersectRayWithSquare(
+  ox: number,
+  oy: number,
+  angleDeg: number,
+  minBound = SQUARE_MIN,
+  maxBound = SQUARE_MAX
+): { x: number; y: number } {
+  const rad = (angleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+
+  let tMin = Infinity;
+  if (Math.abs(dx) > 1e-6) {
+    const tx = dx > 0 ? (maxBound - ox) / dx : (minBound - ox) / dx;
+    if (tx > 0 && tx < tMin) tMin = tx;
+  }
+  if (Math.abs(dy) > 1e-6) {
+    const ty = dy > 0 ? (maxBound - oy) / dy : (minBound - oy) / dy;
+    if (ty > 0 && ty < tMin) tMin = ty;
+  }
+
+  return {
+    x: ox + dx * tMin,
+    y: oy + dy * tMin,
+  };
+}
 
 export default function WagonWheelGround({
   interactive = false,
@@ -48,14 +69,9 @@ export default function WagonWheelGround({
     let x = ((clientX - rect.left) / rect.width) * 100;
     let y = ((clientY - rect.top) / rect.height) * 100;
 
-    // Clamp inside outer ground circle (center 50,50 radius 46.5)
-    const dx = x - 50;
-    const dy = y - 50;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 46.5) {
-      x = 50 + (dx / dist) * 46.5;
-      y = 50 + (dy / dist) * 46.5;
-    }
+    // Clamp inside outer square boundary
+    x = Math.max(SQUARE_MIN + 0.5, Math.min(SQUARE_MAX - 0.5, x));
+    y = Math.max(SQUARE_MIN + 0.5, Math.min(SQUARE_MAX - 0.5, y));
 
     const rx = Math.round(x * 10) / 10;
     const ry = Math.round(y * 10) / 10;
@@ -65,24 +81,24 @@ export default function WagonWheelGround({
 
   const zoneLabels = leftHanded
     ? [
-        { x: 25, y: 20, text: "FINE LEG" },
-        { x: 15, y: 42, text: "SQ. LEG" },
-        { x: 17, y: 66, text: "MID-WKT" },
-        { x: 35, y: 86, text: "LONG-ON" },
-        { x: 65, y: 86, text: "LONG-OFF" },
-        { x: 83, y: 66, text: "COVERS" },
-        { x: 85, y: 42, text: "POINT" },
-        { x: 75, y: 20, text: "3RD MAN" },
+        { x: 25, y: 15, text: "FINE LEG" },
+        { x: 14, y: 36, text: "SQ. LEG" },
+        { x: 15, y: 66, text: "MID-WKT" },
+        { x: 30, y: 90, text: "LONG-ON" },
+        { x: 70, y: 90, text: "LONG-OFF" },
+        { x: 85, y: 66, text: "COVERS" },
+        { x: 86, y: 36, text: "POINT" },
+        { x: 75, y: 15, text: "3RD MAN" },
       ]
     : [
-        { x: 25, y: 20, text: "3RD MAN" },
-        { x: 15, y: 42, text: "POINT" },
-        { x: 17, y: 66, text: "COVERS" },
-        { x: 35, y: 86, text: "LONG-OFF" },
-        { x: 65, y: 86, text: "LONG-ON" },
-        { x: 83, y: 66, text: "MID-WKT" },
-        { x: 85, y: 42, text: "SQ. LEG" },
-        { x: 75, y: 20, text: "FINE LEG" },
+        { x: 25, y: 15, text: "3RD MAN" },
+        { x: 14, y: 36, text: "POINT" },
+        { x: 15, y: 66, text: "COVERS" },
+        { x: 30, y: 90, text: "LONG-OFF" },
+        { x: 70, y: 90, text: "LONG-ON" },
+        { x: 85, y: 66, text: "MID-WKT" },
+        { x: 86, y: 36, text: "SQ. LEG" },
+        { x: 75, y: 15, text: "FINE LEG" },
       ];
 
   const shotBalls = balls.filter(
@@ -96,7 +112,7 @@ export default function WagonWheelGround({
           ref={svgRef}
           viewBox="0 0 100 100"
           className={clsx(
-            "w-full h-auto drop-shadow-lg touch-none",
+            "w-full h-auto drop-shadow-lg touch-none rounded-lg",
             interactive ? "cursor-crosshair" : "cursor-default"
           )}
           onPointerDown={(e) => {
@@ -117,62 +133,71 @@ export default function WagonWheelGround({
           }}
         >
           <defs>
-            <radialGradient id="tcl-turf-grad" cx="50%" cy="50%" r="52%">
+            <radialGradient id="tcl-square-turf-grad" cx="50%" cy="50%" r="60%">
               <stop offset="0%" stopColor="#1ea845" />
-              <stop offset="70%" stopColor="#168a38" />
+              <stop offset="72%" stopColor="#168a38" />
               <stop offset="100%" stopColor="#106b2a" />
             </radialGradient>
           </defs>
 
-          {/* Outer Turf Circle */}
-          <circle cx="50" cy="50" r="48" fill="url(#tcl-turf-grad)" />
-          {/* Boundary Rings */}
-          <circle
-            cx="50"
-            cy="50"
-            r="46.8"
-            fill="none"
-            stroke="rgba(255,255,255,0.85)"
-            strokeWidth="0.6"
+          {/* Outer Square Turf Field */}
+          <rect
+            x="1.5"
+            y="1.5"
+            width="97"
+            height="97"
+            rx="3.5"
+            fill="url(#tcl-square-turf-grad)"
           />
-          <circle
-            cx="50"
-            cy="50"
-            r="45.6"
+
+          {/* Double White Square Boundary Lines */}
+          <rect
+            x={SQUARE_MIN}
+            y={SQUARE_MIN}
+            width={SQUARE_MAX - SQUARE_MIN}
+            height={SQUARE_MAX - SQUARE_MIN}
+            rx="2.5"
             fill="none"
-            stroke="rgba(255,255,255,0.45)"
+            stroke="rgba(255,255,255,0.88)"
+            strokeWidth="0.65"
+          />
+          <rect
+            x="5"
+            y="5"
+            width="90"
+            height="90"
+            rx="2"
+            fill="none"
+            stroke="rgba(255,255,255,0.42)"
             strokeWidth="0.3"
           />
-          {/* 30-yard Inner Ring */}
-          <circle
-            cx="50"
-            cy="50"
-            r="25"
+
+          {/* Inner Infield / 30-yard Square */}
+          <rect
+            x="23"
+            y="21"
+            width="54"
+            height="56"
+            rx="4"
             fill="none"
-            stroke="rgba(255,255,255,0.38)"
+            stroke="rgba(255,255,255,0.36)"
             strokeWidth="0.4"
           />
 
-          {/* 8 Radial Sector Lines radiating from the batsman crease */}
-          {SECTORS.map((sec) => {
-            const rad = (sec.angleDeg * Math.PI) / 180;
-            // Intersect ray from (BATTER_CREASE_X, BATTER_CREASE_Y) with boundary r=46.8 around (50,50)
-            const ox = BATTER_CREASE_X - 50;
-            const oy = BATTER_CREASE_Y - 50;
-            const dx = Math.cos(rad);
-            const dy = Math.sin(rad);
-            const b = 2 * (ox * dx + oy * dy);
-            const c = ox * ox + oy * oy - 46.8 * 46.8;
-            const t = (-b + Math.sqrt(Math.max(0, b * b - 4 * c))) / 2;
-            const x2 = BATTER_CREASE_X + dx * t;
-            const y2 = BATTER_CREASE_Y + dy * t;
+          {/* 8 Radial Sector Lines extending to the Square Boundary */}
+          {SECTOR_ANGLES.map((angleDeg) => {
+            const pt = intersectRayWithSquare(
+              BATTER_CREASE_X,
+              BATTER_CREASE_Y,
+              angleDeg
+            );
             return (
               <line
-                key={sec.angleDeg}
+                key={angleDeg}
                 x1={BATTER_CREASE_X}
                 y1={BATTER_CREASE_Y}
-                x2={x2}
-                y2={y2}
+                x2={pt.x}
+                y2={pt.y}
                 stroke="rgba(255,255,255,0.32)"
                 strokeWidth="0.35"
               />
@@ -215,7 +240,7 @@ export default function WagonWheelGround({
               x={lbl.x}
               y={lbl.y}
               textAnchor="middle"
-              fill="rgba(255,255,255,0.72)"
+              fill="rgba(255,255,255,0.78)"
               fontSize="2.8"
               fontWeight="700"
               style={{ pointerEvents: "none", letterSpacing: "0.15px" }}

@@ -650,8 +650,8 @@ export function classifyCricketShotZone(
   const effectiveX = leftHanded ? 100 - xNorm : xNorm;
   const dx = effectiveX - 50;
   const dy = yNorm - 44;
-  const distFromCenter = Math.hypot(xNorm - 50, yNorm - 50);
-  const isDeep = distFromCenter > 25;
+  // Use square infield bounds matching the 23..77 x 21..77 inner box
+  const isDeep = xNorm < 23 || xNorm > 77 || yNorm < 21 || yNorm > 77;
 
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI; // -180 .. 180
 
