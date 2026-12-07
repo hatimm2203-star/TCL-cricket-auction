@@ -333,6 +333,15 @@ function LiveScorerPanel({
   // Extra runs mode (Wide / No Ball / Bye / Leg Bye)
   const [extraMenu, setExtraMenu] = useState<ExtraType | null>(null);
 
+  // Staged score selection awaiting explicit Confirm
+  const [pendingBall, setPendingBall] = useState<{
+    key: string;
+    label: string;
+    runsBat?: number;
+    runsExtras?: number;
+    extraType?: ExtraType | null;
+  } | null>(null);
+
   // Wicket modal
   const [wicketModalOpen, setWicketModalOpen] = useState(false);
   const [wicketType, setWicketType] = useState<WicketType>("bowled");
@@ -367,6 +376,8 @@ function LiveScorerPanel({
     setOpenStrikerId("");
     setOpenNonStrikerId("");
     setOpenBowlerId("");
+    setPendingBall(null);
+    setExtraMenu(null);
   }, [selectedMatch, setupKey]);
 
   const plannedTeams = useMemo(() => {
@@ -536,6 +547,7 @@ function LiveScorerPanel({
         toast.error(data?.error || error?.message || "Failed to record ball");
         return;
       }
+      setPendingBall(null);
       setExtraMenu(null);
       if (data?.over_finished) {
         toast.info("Over complete! Select the next bowler.");
@@ -1119,21 +1131,36 @@ function LiveScorerPanel({
                   { runs: 3, label: "3", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 4, label: "4", sub: "FOUR", cls: "bg-accent-blue/20 border-accent-blue/50 text-accent-blue hover:bg-accent-blue/30" },
                   { runs: 6, label: "6", sub: "SIX", cls: "bg-purple-500/20 border-purple-500/50 text-purple-300 hover:bg-purple-500/30" },
-                ].map((btn) => (
-                  <button
-                    key={btn.runs}
-                    type="button"
-                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
-                    onClick={() => handleRecordBall({ runsBat: btn.runs })}
-                    className={clsx(
-                      "py-4 rounded-xl border border-border flex flex-col items-center justify-center transition-all active:scale-95 disabled:opacity-40",
-                      btn.cls
-                    )}
-                  >
-                    <span className="font-mono text-2xl font-extrabold leading-none">{btn.label}</span>
-                    <span className="text-[10px] font-bold tracking-wider mt-1 opacity-80">{btn.sub}</span>
-                  </button>
-                ))}
+                ].map((btn) => {
+                  const selKey = `bat:${btn.runs}`;
+                  const isSelected = pendingBall?.key === selKey;
+                  return (
+                    <button
+                      key={btn.runs}
+                      type="button"
+                      disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                      onClick={() => {
+                        setExtraMenu(null);
+                        setPendingBall({
+                          key: selKey,
+                          label: `${btn.label} (${btn.sub})`,
+                          runsBat: btn.runs,
+                          runsExtras: 0,
+                          extraType: null,
+                        });
+                      }}
+                      className={clsx(
+                        "py-4 rounded-xl border flex flex-col items-center justify-center transition-all active:scale-95 disabled:opacity-40",
+                        isSelected
+                          ? "border-gold ring-2 ring-gold bg-gold/15 text-gold shadow-lg"
+                          : clsx("border-border", btn.cls)
+                      )}
+                    >
+                      <span className="font-mono text-2xl font-extrabold leading-none">{btn.label}</span>
+                      <span className="text-[10px] font-bold tracking-wider mt-1 opacity-80">{btn.sub}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -1152,8 +1179,8 @@ function LiveScorerPanel({
                     onClick={() => setExtraMenu(extraMenu === ext.id ? null : ext.id)}
                     className={clsx(
                       "py-3 rounded-xl border text-xs font-bold tracking-wider transition-colors disabled:opacity-40",
-                      extraMenu === ext.id
-                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200"
+                      extraMenu === ext.id || pendingBall?.extraType === ext.id
+                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
                         : "border-yellow-500/30 bg-yellow-500/10 text-yellow-300 hover:bg-yellow-500/20"
                     )}
                   >
@@ -1165,6 +1192,8 @@ function LiveScorerPanel({
                   type="button"
                   disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
                   onClick={() => {
+                    setPendingBall(null);
+                    setExtraMenu(null);
                     setDismissedId(activeInnings.striker_player_id || "");
                     setWicketType("bowled");
                     setFielderId("");
@@ -1190,58 +1219,155 @@ function LiveScorerPanel({
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
                     {extraMenu === "wide" &&
-                      [0, 1, 2, 3, 4].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() =>
-                            handleRecordBall({ extraType: "wide", runsExtras: 1 + r })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-surface-card border border-border hover:border-yellow-400 text-xs font-mono font-bold"
-                        >
-                          Wd + {r} ({1 + r}r)
-                        </button>
-                      ))}
+                      [0, 1, 2, 3, 4].map((r) => {
+                        const selKey = `wide:${r}`;
+                        const isSelected = pendingBall?.key === selKey;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() =>
+                              setPendingBall({
+                                key: selKey,
+                                label: `Wide + ${r} (${1 + r} run${1 + r === 1 ? "" : "s"})`,
+                                extraType: "wide",
+                                runsBat: 0,
+                                runsExtras: 1 + r,
+                              })
+                            }
+                            className={clsx(
+                              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
+                              isSelected
+                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                : "bg-surface-card border-border hover:border-yellow-400"
+                            )}
+                          >
+                            Wd + {r} ({1 + r}r)
+                          </button>
+                        );
+                      })}
                     {extraMenu === "noball" &&
-                      [0, 1, 2, 3, 4, 6].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() =>
-                            handleRecordBall({
-                              extraType: "noball",
-                              runsBat: r,
-                              runsExtras: 1,
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-surface-card border border-border hover:border-yellow-400 text-xs font-mono font-bold"
-                        >
-                          Nb + {r} ({1 + r}r)
-                        </button>
-                      ))}
+                      [0, 1, 2, 3, 4, 6].map((r) => {
+                        const selKey = `noball:${r}`;
+                        const isSelected = pendingBall?.key === selKey;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() =>
+                              setPendingBall({
+                                key: selKey,
+                                label: `No Ball + ${r} (${1 + r} run${1 + r === 1 ? "" : "s"})`,
+                                extraType: "noball",
+                                runsBat: r,
+                                runsExtras: 1,
+                              })
+                            }
+                            className={clsx(
+                              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
+                              isSelected
+                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                : "bg-surface-card border-border hover:border-yellow-400"
+                            )}
+                          >
+                            Nb + {r} ({1 + r}r)
+                          </button>
+                        );
+                      })}
                     {(extraMenu === "bye" || extraMenu === "legbye") &&
-                      [1, 2, 3, 4].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() =>
-                            handleRecordBall({ extraType: extraMenu, runsExtras: r })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-surface-card border border-border hover:border-yellow-400 text-xs font-mono font-bold"
-                        >
-                          +{r}
-                        </button>
-                      ))}
+                      [1, 2, 3, 4].map((r) => {
+                        const selKey = `${extraMenu}:${r}`;
+                        const isSelected = pendingBall?.key === selKey;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() =>
+                              setPendingBall({
+                                key: selKey,
+                                label: `${extraMenu === "bye" ? "Bye" : "Leg Bye"} +${r}`,
+                                extraType: extraMenu,
+                                runsBat: 0,
+                                runsExtras: r,
+                              })
+                            }
+                            className={clsx(
+                              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
+                              isSelected
+                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                : "bg-surface-card border-border hover:border-yellow-400"
+                            )}
+                          >
+                            +{r}
+                          </button>
+                        );
+                      })}
                     <button
                       type="button"
                       onClick={() => setExtraMenu(null)}
                       className="px-2.5 py-1.5 text-xs text-txt-secondary hover:text-txt-primary"
                     >
-                      Cancel
+                      Close
                     </button>
                   </div>
                 </div>
               )}
+
+              {/* Explicit Confirmation Bar to Broadcast Score Everywhere */}
+              <div
+                className={clsx(
+                  "p-4 rounded-xl border flex items-center justify-between flex-wrap gap-3 transition-all",
+                  pendingBall
+                    ? "bg-accent-green/10 border-accent-green/50"
+                    : "bg-surface-secondary/40 border-border/70"
+                )}
+              >
+                {pendingBall ? (
+                  <>
+                    <div className="space-y-0.5">
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-accent-green">
+                        Selected Score — Ready to Confirm
+                      </p>
+                      <p className="text-base font-bold text-txt-primary">
+                        {pendingBall.label}
+                        <span className="text-xs font-normal text-txt-secondary ml-2">
+                          ({strikerStat?.name ?? "Striker"} vs {bowlerStat?.name ?? "Bowler"})
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setPendingBall(null)}
+                        className="px-4 py-2.5 rounded-xl border border-border text-xs font-medium text-txt-secondary hover:text-txt-primary transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          handleRecordBall({
+                            runsBat: pendingBall.runsBat ?? 0,
+                            runsExtras: pendingBall.runsExtras ?? 0,
+                            extraType: pendingBall.extraType ?? null,
+                          })
+                        }
+                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-accent-green hover:bg-accent-green/85 text-white font-display text-lg tracking-wider shadow-lg transition-colors disabled:opacity-50"
+                      >
+                        <CheckCircle2 size={18} />
+                        {busy ? "UPDATING..." : "CONFIRM SCORE"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-txt-secondary">
+                    Select any run (`0–6`) or extra (`Wide`, `No Ball`, `Bye`, `Leg Bye`) above, then press{" "}
+                    <strong className="text-txt-primary">CONFIRM SCORE</strong> to update broadcast overlays and all live scorecards.
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Innings / Match Completion Controls */}
