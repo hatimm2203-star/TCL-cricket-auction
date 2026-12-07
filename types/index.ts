@@ -299,6 +299,13 @@ export interface AiBroadcastSpec {
   generatedAt: string;
 }
 
+export type GroundDisplayMode =
+  | "stadium_scorecard"
+  | "full_batting"
+  | "full_bowling"
+  | "points_table"
+  | "match_summary";
+
 export interface BroadcastSettings {
   id: number;
   broadcast_mode: BroadcastMode;
@@ -316,6 +323,9 @@ export interface BroadcastSettings {
   standby_title: string | null;
   ai_window_spec?: AiBroadcastSpec | null;
   ai_saved_windows?: AiBroadcastSpec[] | null;
+  ground_width?: number | null;
+  ground_height?: number | null;
+  ground_mode?: GroundDisplayMode | null;
   updated_at?: string;
 }
 

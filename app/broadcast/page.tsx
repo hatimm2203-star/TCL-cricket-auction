@@ -25,9 +25,12 @@ import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
+import { useLiveMatches } from "@/lib/useLiveMatchData";
 import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
+import GroundScorecardView from "@/components/GroundScorecardView";
 import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
 import AiWindowGeneratorPanel from "@/components/broadcast/AiWindowGeneratorPanel";
+import GroundDisplayControlPanel from "@/components/broadcast/GroundDisplayControlPanel";
 import type {
   BroadcastMode,
   BroadcastSettings,
@@ -96,8 +99,9 @@ export default function LiveBroadcastControlPage() {
   const [savingCamera, setSavingCamera] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const { matches, innings, balls, featuredMatch } = useLiveMatches(2000);
   const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
-  const [previewMode, setPreviewMode] = useState<"combined" | "overlay_only">("combined");
+  const [previewMode, setPreviewMode] = useState<"combined" | "overlay_only" | "ground_led">("combined");
 
   const iceServers = useMemo(
     () => getEffectiveIceServers(cameraConfig?.ice_servers_json ?? null),
@@ -494,6 +498,13 @@ export default function LiveBroadcastControlPage() {
 
           <div className="flex items-center gap-3">
             <Link
+              href="/ground"
+              target="_blank"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/50 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
+            >
+              Ground Display ({draft?.ground_width ?? 800}×{draft?.ground_height ?? 600})
+            </Link>
+            <Link
               href="/scoring"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
             >
@@ -613,8 +624,16 @@ export default function LiveBroadcastControlPage() {
       </header>
 
       <main className="max-w-[1600px] mx-auto px-6 py-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Left: Broadcast Controls (AI Window Builder, Mode, Overlay Config, Sponsor Settings) */}
+        {/* Left: Broadcast Controls (AI Window Builder, Ground LED, Mode, Overlay Config, Sponsor Settings) */}
         <div className="xl:col-span-5 space-y-6">
+          <GroundDisplayControlPanel
+            groundWidth={draft.ground_width ?? 800}
+            groundHeight={draft.ground_height ?? 600}
+            groundMode={draft.ground_mode ?? "stadium_scorecard"}
+            saving={saving}
+            onPersist={persistSettings}
+          />
+
           <AiWindowGeneratorPanel
             sessionToken={sessionToken}
             activeMode={draft.broadcast_mode}
@@ -869,7 +888,9 @@ export default function LiveBroadcastControlPage() {
               <div className="flex items-center gap-2">
                 <Eye size={18} className="text-gold" />
                 <h2 className="font-display text-xl tracking-wider text-gold">
-                  FINAL BROADCAST PREVIEW (1920×1080 PX)
+                  {previewMode === "ground_led"
+                    ? `LIVE GROUND DISPLAY PREVIEW (${draft.ground_width ?? 800}×${draft.ground_height ?? 600} PX)`
+                    : "FINAL BROADCAST PREVIEW (1920×1080 PX)"}
                 </h2>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -897,6 +918,18 @@ export default function LiveBroadcastControlPage() {
                     )}
                   >
                     Overlay Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("ground_led")}
+                    className={clsx(
+                      "px-2.5 py-1 rounded-md font-medium transition-colors",
+                      previewMode === "ground_led"
+                        ? "bg-sky-500 text-slate-950 font-semibold"
+                        : "text-txt-secondary hover:text-txt-primary"
+                    )}
+                  >
+                    Ground LED ({draft.ground_width ?? 800}×{draft.ground_height ?? 600})
                   </button>
                 </div>
                 <div className="inline-flex rounded-lg border border-border bg-surface-secondary p-0.5 text-xs">
@@ -935,28 +968,54 @@ export default function LiveBroadcastControlPage() {
               </span>
             </p>
 
-            <div
-              className={clsx(
-                "w-full aspect-video rounded-xl overflow-hidden border border-gold/40 shadow-2xl",
-                previewBg === "checkerboard" ? "bg-checkerboard" : "bg-[#050811]"
-              )}
-            >
-              <CombinedBroadcastStage
-                broadcastSettings={draft}
-                auctionState={auctionState}
-                auctionSettings={auctionSettings}
-                currentPlayer={currentPlayer}
-                bids={bids}
-                teams={teams}
-                allPlayers={allPlayers}
-                outcome={outcome}
-                cameraSlots={cameraSlots}
-                cameraConfig={cameraConfig}
-                streams={cameraStreams}
-                forceMuteAll={true}
-                overlayOnly={previewMode === "overlay_only"}
-              />
-            </div>
+            {previewMode === "ground_led" ? (
+              <div
+                className="w-full mx-auto max-h-[540px] rounded-xl overflow-hidden border border-accent-green/50 shadow-2xl bg-black"
+                style={{
+                  aspectRatio: `${draft.ground_width ?? 800} / ${draft.ground_height ?? 600}`,
+                }}
+              >
+                <GroundScorecardView
+                  width={draft.ground_width ?? 800}
+                  height={draft.ground_height ?? 600}
+                  groundMode={draft.ground_mode ?? "stadium_scorecard"}
+                  matches={matches}
+                  innings={innings}
+                  balls={balls}
+                  teams={teams}
+                  allPlayers={allPlayers}
+                  featuredMatch={featuredMatch}
+                  showSponsor={draft.show_sponsor}
+                  sponsorName={draft.sponsor_name}
+                  sponsorTagline={draft.sponsor_tagline}
+                  sponsorLogoUrl={draft.sponsor_logo_url}
+                  tickerText={draft.ticker_text}
+                />
+              </div>
+            ) : (
+              <div
+                className={clsx(
+                  "w-full aspect-video rounded-xl overflow-hidden border border-gold/40 shadow-2xl",
+                  previewBg === "checkerboard" ? "bg-checkerboard" : "bg-[#050811]"
+                )}
+              >
+                <CombinedBroadcastStage
+                  broadcastSettings={draft}
+                  auctionState={auctionState}
+                  auctionSettings={auctionSettings}
+                  currentPlayer={currentPlayer}
+                  bids={bids}
+                  teams={teams}
+                  allPlayers={allPlayers}
+                  outcome={outcome}
+                  cameraSlots={cameraSlots}
+                  cameraConfig={cameraConfig}
+                  streams={cameraStreams}
+                  forceMuteAll={true}
+                  overlayOnly={previewMode === "overlay_only"}
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-between text-xs text-txt-secondary pt-1">
               <span className="flex items-center gap-1.5">
