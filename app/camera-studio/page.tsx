@@ -367,10 +367,10 @@ export default function CameraStudioPage() {
               <Radio size={14} /> Broadcast Control Room
             </Link>
             <Link
-              href="/admin"
+              href="/auction/admin"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-txt-secondary hover:text-txt-primary text-xs transition-colors"
             >
-              <Shield size={14} /> Admin
+              <Shield size={14} /> Auction Admin
             </Link>
             <button
               type="button"

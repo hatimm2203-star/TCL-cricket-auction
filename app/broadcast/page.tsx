@@ -39,6 +39,8 @@ import type {
 } from "@/types";
 
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
+  { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Runs/wickets, overs, batters, bowler & 4/6/W alerts" },
+  { id: "match_summary", label: "Match Summary / Break", desc: "Full innings totals, top performers & fixtures" },
   { id: "live_auction", label: "Live Auction", desc: "Active player card, bids & purses" },
   { id: "standby", label: "Standby Slate", desc: "Pre-show / pause title card" },
   { id: "intermission", label: "Intermission", desc: "Sold/unsold totals & top buy recap" },
@@ -481,6 +483,12 @@ export default function LiveBroadcastControlPage() {
 
           <div className="flex items-center gap-3">
             <Link
+              href="/scoring"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
+            >
+              Scoring Admin
+            </Link>
+            <Link
               href="/camera-studio"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/40 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
             >
@@ -720,7 +728,7 @@ export default function LiveBroadcastControlPage() {
                 <input
                   value={draft.ticker_text ?? ""}
                   onChange={(e) => setDraft({ ...draft, ticker_text: e.target.value })}
-                  placeholder="TCL ALIRAJPUR • LIVE CRICKET AUCTION"
+                  placeholder="TCL ALIRAJPUR • LIVE CRICKET BROADCAST"
                   className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                 />
               </div>

@@ -11,6 +11,7 @@ import CountdownTimer from "@/components/CountdownTimer";
 import AuctionOutcomeOverlay, {
   type AuctionOutcome,
 } from "@/components/AuctionOutcomeOverlay";
+import CricketScoringBroadcastLayer from "@/components/CricketScoringBroadcastLayer";
 import type {
   AuctionSettings,
   AuctionState,
@@ -132,6 +133,10 @@ export default function BroadcastOverlayView({
       })
     : [];
 
+  const isScoringBroadcast =
+    broadcastSettings.broadcast_mode === "live_scoring" ||
+    broadcastSettings.broadcast_mode === "match_summary";
+
   const hasTicker = Boolean(broadcastSettings.ticker_text?.trim());
   const hasTeamStrip =
     broadcastSettings.broadcast_mode === "live_auction" &&
@@ -180,7 +185,7 @@ export default function BroadcastOverlayView({
             <h1 className="font-display text-3xl tracking-wider text-gold leading-none">
               TCL ALIRAJPUR
             </h1>
-            {broadcastSettings.show_round_banner && (
+            {!isScoringBroadcast && broadcastSettings.show_round_banner && (
               <span
                 className="px-3.5 py-1 rounded-full border border-gold/45 text-gold text-sm font-bold"
                 style={{ backgroundColor: "rgba(245, 180, 0, 0.16)" }}
@@ -190,7 +195,7 @@ export default function BroadcastOverlayView({
             )}
           </div>
 
-          {!isMinimal && (
+          {!isScoringBroadcast && !isMinimal && (
             <div className="flex items-center gap-2.5 text-sm font-mono font-bold">
               <span
                 className="px-3.5 py-2.5 rounded-2xl border border-border text-slate-100 shadow-xl"
@@ -252,7 +257,14 @@ export default function BroadcastOverlayView({
         </div>
 
         {/* MODE-SPECIFIC FLOATING GRAPHICS */}
-        {broadcastSettings.broadcast_mode === "standby" ? (
+        {isScoringBroadcast ? (
+          <CricketScoringBroadcastLayer
+            mode={broadcastSettings.broadcast_mode as "live_scoring" | "match_summary"}
+            teams={teams}
+            allPlayers={allPlayers}
+            hasTicker={hasTicker}
+          />
+        ) : broadcastSettings.broadcast_mode === "standby" ? (
           <div className="absolute inset-0 flex items-center justify-center px-16">
             <div
               className="max-w-4xl w-full border border-gold/55 border-t-4 border-t-gold rounded-3xl p-12 text-center shadow-2xl space-y-5"
@@ -691,7 +703,7 @@ export default function BroadcastOverlayView({
           >
             <span className="truncate">{broadcastSettings.ticker_text}</span>
             <span className="text-slate-200 font-mono text-xs shrink-0 ml-6">
-              {roundInfo.shortTitle}
+              {isScoringBroadcast ? "LIVE CRICKET" : roundInfo.shortTitle}
             </span>
           </div>
         )}

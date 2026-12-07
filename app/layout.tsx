@@ -23,8 +23,8 @@ const jetbrainsMono = JetBrains_Mono({
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "NO RUN — Cricket Auction",
-  description: "Real-time multiplayer IPL-style cricket auction platform",
+  title: "TCL Alirajpur — Live Cricket Scoring & Broadcast",
+  description: "Official TCL Alirajpur cricket live scoring, match fixtures, points table & multi-camera broadcast platform",
 };
 
 export default function RootLayout({

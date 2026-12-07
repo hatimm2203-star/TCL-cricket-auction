@@ -83,7 +83,7 @@ export interface AuctionSettings {
   round_configs?: RoundConfig[] | null;
 }
 
-export type UserRole = "admin" | "auctioneer" | "team" | "spectator" | "broadcast";
+export type UserRole = "admin" | "auctioneer" | "team" | "spectator" | "broadcast" | "scorer";
 
 export interface SessionData {
   role: UserRole;
@@ -91,14 +91,102 @@ export interface SessionData {
   teamName?: string;
   adminToken?: string;
   broadcastToken?: string;
+  scoringToken?: string;
+  scoringRole?: "admin" | "scorer";
 }
 
 export type BroadcastMode =
+  | "live_scoring"
+  | "match_summary"
   | "live_auction"
   | "standby"
   | "intermission"
   | "squad_showcase"
   | "round_summary";
+
+export type MatchStatus = "scheduled" | "live" | "innings_break" | "completed" | "abandoned";
+export type TossDecision = "bat" | "bowl";
+export type ExtraType = "wide" | "noball" | "bye" | "legbye" | "penalty";
+export type WicketType =
+  | "bowled"
+  | "caught"
+  | "lbw"
+  | "run_out"
+  | "stumped"
+  | "hit_wicket"
+  | "retired";
+
+export interface CricketMatch {
+  id: string;
+  match_number: number;
+  title: string;
+  stage: string;
+  venue: string;
+  scheduled_at?: string | null;
+  overs_limit: number;
+  team_a_id: string;
+  team_b_id: string;
+  toss_winner_id?: string | null;
+  toss_decision?: TossDecision | null;
+  status: MatchStatus;
+  current_innings: 1 | 2;
+  batting_first_team_id?: string | null;
+  winner_team_id?: string | null;
+  result_summary?: string | null;
+  man_of_the_match_player_id?: string | null;
+  is_broadcast_featured: boolean;
+  team_a_xi?: string[] | null;
+  team_b_xi?: string[] | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MatchInnings {
+  id: string;
+  match_id: string;
+  innings_number: 1 | 2;
+  batting_team_id: string;
+  bowling_team_id: string;
+  total_runs: number;
+  wickets: number;
+  legal_balls: number;
+  extras_wides: number;
+  extras_noballs: number;
+  extras_byes: number;
+  extras_legbyes: number;
+  extras_penalty: number;
+  target_runs?: number | null;
+  striker_player_id?: string | null;
+  non_striker_player_id?: string | null;
+  current_bowler_id?: string | null;
+  is_completed: boolean;
+  updated_at?: string;
+}
+
+export interface BallEvent {
+  id: string;
+  match_id: string;
+  innings_id: string;
+  innings_number: 1 | 2;
+  sequence_number: number;
+  over_number: number;
+  ball_in_over: number;
+  striker_id?: string | null;
+  non_striker_id?: string | null;
+  bowler_id?: string | null;
+  runs_bat: number;
+  runs_extras: number;
+  extra_type?: ExtraType | null;
+  is_legal_delivery: boolean;
+  is_wicket: boolean;
+  wicket_type?: WicketType | null;
+  dismissed_player_id?: string | null;
+  fielder_id?: string | null;
+  is_four: boolean;
+  is_six: boolean;
+  commentary?: string | null;
+  created_at?: string;
+}
 
 export type OverlayTheme = "broadcast_gold" | "minimal_bar" | "full_card";
 
