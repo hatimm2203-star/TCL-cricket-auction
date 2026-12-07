@@ -110,6 +110,9 @@ export type ScoringBroadcastMode =
   | "match_results"
   | "historical_stats"
   | "match_summary"
+  | "wagon_wheel"
+  | "manhattan_graph"
+  | "worm_graph"
   | "ai_custom";
 
 export type BroadcastMode =
@@ -236,6 +239,9 @@ export type AiQueryMetric =
   | "team_nrr"
   | "team_boundaries"
   | "shot_zones"
+  | "wagon_wheel"
+  | "manhattan_graph"
+  | "worm_graph"
   | "player_comparison";
 
 export type AiQueryScope =

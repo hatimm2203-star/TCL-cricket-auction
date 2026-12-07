@@ -359,7 +359,28 @@ export function parsePromptDeterministically(
     subtitle = "Combined Fielding Impact";
     badge = "TOP FIELDERS";
     accentColor = "sky";
-  } else if (/\bshot\s*zone|\bwagon|\bdirection/.test(lower)) {
+  } else if (/\bwagon\s*wheel|\bground\s*map|\bshot\s*map/.test(lower)) {
+    metric = "wagon_wheel";
+    title = "WAGON WHEEL — SHOT MAP";
+    subtitle = "Square Ground Shot Directions & Zones";
+    badge = "WAGON WHEEL";
+    accentColor = "green";
+    layout = "metric_cards";
+  } else if (/\bmanhattan|\bover[- ]?by[- ]?over|\bruns\s+per\s+over/.test(lower)) {
+    metric = "manhattan_graph";
+    title = "MANHATTAN GRAPH — RUNS PER OVER";
+    subtitle = "Over-by-Over Scoring & Wickets Comparison";
+    badge = "MANHATTAN GRAPH";
+    accentColor = "gold";
+    layout = "metric_cards";
+  } else if (/\bworm|\brun\s+progression|\bcumulative/.test(lower)) {
+    metric = "worm_graph";
+    title = "WORM GRAPH — RUN PROGRESSION";
+    subtitle = "Cumulative Innings Comparison & Wickets";
+    badge = "WORM GRAPH";
+    accentColor = "sky";
+    layout = "metric_cards";
+  } else if (/\bshot\s*zone|\bdirection/.test(lower)) {
     metric = "shot_zones";
     title = "SCORING SHOT ZONES (WAGON WHEEL)";
     subtitle = "Runs & Shots Scored by Ground Direction";
@@ -510,6 +531,24 @@ export function buildAiBroadcastSpecFromPlan(
 
   const limit = Math.max(1, Math.min(12, plan.limit || 7));
   const metric = plan.metric;
+
+  // Visual Cricket Graphs: Wagon Wheel, Manhattan, Worm (delegated directly to graph components)
+  if (metric === "wagon_wheel" || metric === "manhattan_graph" || metric === "worm_graph") {
+    return {
+      id: existingId ?? `ai_${Date.now()}`,
+      prompt,
+      title: plan.title,
+      subtitle: plan.subtitle,
+      badge: plan.badge,
+      accentColor: plan.accentColor,
+      layout: "metric_cards",
+      columns: [],
+      rows: [],
+      queryPlan: plan,
+      generatedBy,
+      generatedAt: new Date().toISOString(),
+    };
+  }
 
   // Special non-player layouts: Shot Zones
   if (metric === "shot_zones") {

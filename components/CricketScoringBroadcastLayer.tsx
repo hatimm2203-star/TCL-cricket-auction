@@ -31,6 +31,11 @@ import {
 } from "@/components/broadcast/StandingsAndRecordsScenes";
 import AiCustomWindowScene from "@/components/broadcast/AiCustomWindowScene";
 import {
+  ManhattanGraphScene,
+  WagonWheelBroadcastScene,
+  WormGraphScene,
+} from "@/components/broadcast/CricketGraphsScenes";
+import {
   getBallBadgeClass,
   INNER_TILE_BG,
   PANEL_BG,
@@ -185,6 +190,48 @@ export default function CricketScoringBroadcastLayer({
           teams={teams}
           allPlayers={allPlayers}
           featuredMatch={featuredMatch}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "wagon_wheel") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <WagonWheelBroadcastScene
+          match={featuredMatch}
+          innings={innings}
+          balls={balls}
+          teams={teams}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "manhattan_graph") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <ManhattanGraphScene
+          match={featuredMatch}
+          innings={innings}
+          balls={balls}
+          teams={teams}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
+  if (mode === "worm_graph") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <WormGraphScene
+          match={featuredMatch}
+          innings={innings}
+          balls={balls}
+          teams={teams}
           hasTicker={hasTicker}
         />
       </div>

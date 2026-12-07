@@ -37,6 +37,9 @@ const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMod
   "match_results",
   "historical_stats",
   "match_summary",
+  "wagon_wheel",
+  "manhattan_graph",
+  "worm_graph",
   "ai_custom",
 ]);
 

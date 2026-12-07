@@ -52,6 +52,9 @@ const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
   { id: "mvp_leaderboard", label: "MVP Leaderboard", desc: "Tournament MVP standings (bat, bowl, field & MOM)" },
   { id: "match_results", label: "Match Results & Fixtures", desc: "Completed match results, margins & schedule" },
   { id: "historical_stats", label: "Historical Statistics", desc: "All-time TCL career records & season totals" },
+  { id: "wagon_wheel", label: "Wagon Wheel", desc: "Square ground shot direction map & zone runs" },
+  { id: "manhattan_graph", label: "Manhattan Graph", desc: "Over-by-over runs bar chart & wickets" },
+  { id: "worm_graph", label: "Worm Graph", desc: "Cumulative run progression line comparison" },
   { id: "match_summary", label: "Match Summary / Break", desc: "Innings break totals & top performers card" },
   { id: "standby", label: "Standby Slate", desc: "Pre-show / pause title card" },
 ];

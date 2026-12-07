@@ -41,6 +41,9 @@ const ALLOWED_METRICS: ReadonlySet<AiQueryMetric> = new Set<AiQueryMetric>([
   "team_nrr",
   "team_boundaries",
   "shot_zones",
+  "wagon_wheel",
+  "manhattan_graph",
+  "worm_graph",
   "player_comparison",
 ]);
 
@@ -152,7 +155,7 @@ async function tryPlanWithAiGateway(
   const model = process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash";
   const systemPrompt = [
     "You convert a cricket TV broadcast producer request into a strict JSON AiQueryPlan.",
-    "Allowed metrics: catches, run_outs, stumpings, fielding_total, runs, sixes, fours, boundaries, strike_rate, batting_average, highest_score, fifties, wickets, economy, best_bowling, dot_balls, maidens, mvp, matches_played, team_points, team_nrr, shot_zones, player_comparison.",
+    "Allowed metrics: catches, run_outs, stumpings, fielding_total, runs, sixes, fours, boundaries, strike_rate, batting_average, highest_score, fifties, wickets, economy, best_bowling, dot_balls, maidens, mvp, matches_played, team_points, team_nrr, shot_zones, wagon_wheel, manhattan_graph, worm_graph, player_comparison.",
     "Allowed scope: combined, live_tournament, career_historical, featured_match.",
     "Allowed layout: leaderboard, table, comparison, metric_cards.",
     "Allowed accentColor: gold, green, sky, purple, red.",

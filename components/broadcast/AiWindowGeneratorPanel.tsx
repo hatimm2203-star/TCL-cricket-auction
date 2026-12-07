@@ -20,8 +20,9 @@ const QUICK_PROMPTS = [
   "Top 5 six hitters",
   "Best economy bowlers",
   "Fastest strike rates",
-  "Most run outs",
-  "Wagon wheel shot zones",
+  "Wagon wheel",
+  "Manhattan graph",
+  "Worm graph",
 ];
 
 export default function AiWindowGeneratorPanel({

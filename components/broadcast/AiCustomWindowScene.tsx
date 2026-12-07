@@ -4,6 +4,11 @@ import clsx from "clsx";
 import { Sparkles } from "lucide-react";
 import { PlayerPhoto } from "@/components/AvatarMedia";
 import { buildAiBroadcastSpecFromPlan } from "@/lib/cricketAiEngine";
+import {
+  ManhattanGraphScene,
+  WagonWheelBroadcastScene,
+  WormGraphScene,
+} from "@/components/broadcast/CricketGraphsScenes";
 import { INNER_TILE_BG, PANEL_BG } from "@/components/broadcast/broadcastConstants";
 import type {
   AiBroadcastSpec,
@@ -98,6 +103,42 @@ export default function AiCustomWindowScene({
           </p>
         </div>
       </div>
+    );
+  }
+
+  if (spec.queryPlan?.metric === "wagon_wheel") {
+    return (
+      <WagonWheelBroadcastScene
+        match={featuredMatch}
+        innings={innings}
+        balls={balls}
+        teams={teams}
+        hasTicker={hasTicker}
+      />
+    );
+  }
+
+  if (spec.queryPlan?.metric === "manhattan_graph") {
+    return (
+      <ManhattanGraphScene
+        match={featuredMatch}
+        innings={innings}
+        balls={balls}
+        teams={teams}
+        hasTicker={hasTicker}
+      />
+    );
+  }
+
+  if (spec.queryPlan?.metric === "worm_graph") {
+    return (
+      <WormGraphScene
+        match={featuredMatch}
+        innings={innings}
+        balls={balls}
+        teams={teams}
+        hasTicker={hasTicker}
+      />
     );
   }
 
