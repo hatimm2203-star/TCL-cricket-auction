@@ -27,6 +27,7 @@ import { getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
 import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
 import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
+import AiWindowGeneratorPanel from "@/components/broadcast/AiWindowGeneratorPanel";
 import type {
   BroadcastMode,
   BroadcastSettings,
@@ -609,8 +610,17 @@ export default function LiveBroadcastControlPage() {
       </header>
 
       <main className="max-w-[1600px] mx-auto px-6 py-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Left: Broadcast Controls (Mode, Overlay Config, Sponsor Settings) */}
+        {/* Left: Broadcast Controls (AI Window Builder, Mode, Overlay Config, Sponsor Settings) */}
         <div className="xl:col-span-5 space-y-6">
+          <AiWindowGeneratorPanel
+            sessionToken={sessionToken}
+            activeMode={draft.broadcast_mode}
+            activeAiSpec={draft.ai_window_spec}
+            savedWindows={draft.ai_saved_windows ?? []}
+            saving={saving}
+            onPersist={persistSettings}
+          />
+
           {/* Broadcast Mode Controls */}
           <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">

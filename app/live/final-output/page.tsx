@@ -21,6 +21,7 @@ function ObsFinalOutputInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
   const sceneOverride = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
+  const aiIdParam = searchParams.get("aiId")?.trim() || "";
 
   const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
     useAuctionState();
@@ -150,9 +151,14 @@ function ObsFinalOutputInner() {
     );
   }
 
-  const effectiveBroadcastSettings = sceneOverride
-    ? { ...broadcastSettings, broadcast_mode: sceneOverride }
-    : broadcastSettings;
+  const matchedSavedAi = aiIdParam
+    ? (broadcastSettings.ai_saved_windows ?? []).find((w) => w.id === aiIdParam) ?? null
+    : null;
+  const effectiveBroadcastSettings: BroadcastSettings = {
+    ...broadcastSettings,
+    ...(sceneOverride ? { broadcast_mode: sceneOverride } : {}),
+    ...(matchedSavedAi ? { ai_window_spec: matchedSavedAi } : {}),
+  };
 
   return (
     <div

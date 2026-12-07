@@ -14,6 +14,7 @@ import type { BroadcastMode, BroadcastSettings, Player } from "@/types";
 function BroadcastPopoutWindowInner() {
   const searchParams = useSearchParams();
   const sceneParam = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
+  const aiIdParam = searchParams.get("aiId")?.trim() || "";
 
   const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
     useAuctionState();
@@ -139,9 +140,14 @@ function BroadcastPopoutWindowInner() {
     );
   }
 
-  const effectiveSettings = sceneParam
-    ? { ...broadcastSettings, broadcast_mode: sceneParam }
-    : broadcastSettings;
+  const matchedSavedAi = aiIdParam
+    ? (broadcastSettings.ai_saved_windows ?? []).find((w) => w.id === aiIdParam) ?? null
+    : null;
+  const effectiveSettings: BroadcastSettings = {
+    ...broadcastSettings,
+    ...(sceneParam ? { broadcast_mode: sceneParam } : {}),
+    ...(matchedSavedAi ? { ai_window_spec: matchedSavedAi } : {}),
+  };
 
   return (
     <div className="w-screen h-screen overflow-hidden bg-[#060b16]">

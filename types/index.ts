@@ -109,7 +109,8 @@ export type ScoringBroadcastMode =
   | "player_records"
   | "match_results"
   | "historical_stats"
-  | "match_summary";
+  | "match_summary"
+  | "ai_custom";
 
 export type BroadcastMode =
   | ScoringBroadcastMode
@@ -208,6 +209,90 @@ export interface BallEvent {
 
 export type OverlayTheme = "broadcast_gold" | "minimal_bar" | "full_card";
 
+export type AiWindowLayout = "leaderboard" | "table" | "comparison" | "metric_cards";
+export type AiWindowAccent = "gold" | "green" | "sky" | "purple" | "red";
+
+export type AiQueryMetric =
+  | "catches"
+  | "run_outs"
+  | "stumpings"
+  | "fielding_total"
+  | "runs"
+  | "sixes"
+  | "fours"
+  | "boundaries"
+  | "strike_rate"
+  | "batting_average"
+  | "highest_score"
+  | "fifties"
+  | "wickets"
+  | "economy"
+  | "best_bowling"
+  | "dot_balls"
+  | "maidens"
+  | "mvp"
+  | "matches_played"
+  | "team_points"
+  | "team_nrr"
+  | "team_boundaries"
+  | "shot_zones"
+  | "player_comparison";
+
+export type AiQueryScope =
+  | "combined"
+  | "live_tournament"
+  | "career_historical"
+  | "featured_match";
+
+export interface AiQueryPlan {
+  metric: AiQueryMetric;
+  scope: AiQueryScope;
+  layout: AiWindowLayout;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  accentColor: AiWindowAccent;
+  limit: number;
+  filterTeamId?: string | null;
+  filterRole?: Player["role"] | null;
+  filterPlayerIds?: string[];
+  summaryNote?: string;
+}
+
+export interface AiWindowColumn {
+  key: string;
+  label: string;
+  align?: "left" | "right" | "center";
+  highlight?: boolean;
+}
+
+export interface AiWindowRow {
+  id: string;
+  name: string;
+  subtitle?: string;
+  photoUrl?: string | null;
+  primaryValue: string;
+  primaryLabel?: string;
+  secondaryText?: string;
+  cells: Record<string, string | number | null>;
+}
+
+export interface AiBroadcastSpec {
+  id: string;
+  prompt: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  accentColor?: AiWindowAccent;
+  layout: AiWindowLayout;
+  columns: AiWindowColumn[];
+  rows: AiWindowRow[];
+  summaryNote?: string;
+  queryPlan?: AiQueryPlan;
+  generatedBy: "ai_gateway" | "smart_engine";
+  generatedAt: string;
+}
+
 export interface BroadcastSettings {
   id: number;
   broadcast_mode: BroadcastMode;
@@ -223,6 +308,8 @@ export interface BroadcastSettings {
   sponsor_logo_url: string | null;
   ticker_text: string | null;
   standby_title: string | null;
+  ai_window_spec?: AiBroadcastSpec | null;
+  ai_saved_windows?: AiBroadcastSpec[] | null;
   updated_at?: string;
 }
 

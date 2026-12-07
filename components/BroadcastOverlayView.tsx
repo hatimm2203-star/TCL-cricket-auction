@@ -37,6 +37,7 @@ const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMod
   "match_results",
   "historical_stats",
   "match_summary",
+  "ai_custom",
 ]);
 
 interface BroadcastOverlayViewProps {
@@ -284,6 +285,7 @@ export default function BroadcastOverlayView({
             showScorebug={broadcastSettings.show_player_card}
             showCommentary={broadcastSettings.show_recent_bids}
             showStageBadge={broadcastSettings.show_round_banner}
+            aiWindowSpec={broadcastSettings.ai_window_spec ?? null}
           />
         ) : broadcastSettings.broadcast_mode === "standby" ? (
           <div className="absolute inset-0 flex items-center justify-center px-16">

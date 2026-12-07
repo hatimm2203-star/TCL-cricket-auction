@@ -29,12 +29,19 @@ import {
   PlayerRecordsScene,
   PointsTableScene,
 } from "@/components/broadcast/StandingsAndRecordsScenes";
+import AiCustomWindowScene from "@/components/broadcast/AiCustomWindowScene";
 import {
   getBallBadgeClass,
   INNER_TILE_BG,
   PANEL_BG,
 } from "@/components/broadcast/broadcastConstants";
-import type { BallEvent, Player, ScoringBroadcastMode, Team } from "@/types";
+import type {
+  AiBroadcastSpec,
+  BallEvent,
+  Player,
+  ScoringBroadcastMode,
+  Team,
+} from "@/types";
 
 interface CricketScoringBroadcastLayerProps {
   mode: ScoringBroadcastMode;
@@ -44,6 +51,7 @@ interface CricketScoringBroadcastLayerProps {
   showScorebug?: boolean;
   showCommentary?: boolean;
   showStageBadge?: boolean;
+  aiWindowSpec?: AiBroadcastSpec | null;
 }
 
 export default function CricketScoringBroadcastLayer({
@@ -54,6 +62,7 @@ export default function CricketScoringBroadcastLayer({
   showScorebug = true,
   showCommentary = true,
   showStageBadge = true,
+  aiWindowSpec = null,
 }: CricketScoringBroadcastLayerProps) {
   const { matches, innings, balls, featuredMatch } = useLiveMatches(1500);
   const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
@@ -164,6 +173,23 @@ export default function CricketScoringBroadcastLayer({
   const batTeam = activeInnings ? teamMap.get(activeInnings.batting_team_id) : undefined;
   const bowlTeam = activeInnings ? teamMap.get(activeInnings.bowling_team_id) : undefined;
   const bottomPx = hasTicker ? 82 : 28;
+
+  if (mode === "ai_custom") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <AiCustomWindowScene
+          spec={aiWindowSpec}
+          matches={matches}
+          innings={innings}
+          balls={balls}
+          teams={teams}
+          allPlayers={allPlayers}
+          featuredMatch={featuredMatch}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
 
   if (mode === "match_scorecard") {
     return (
