@@ -38,8 +38,13 @@ import type {
 } from "@/types";
 
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
-  { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Runs/wickets, overs, batters, bowler & 4/6/W alerts" },
-  { id: "match_summary", label: "Match Summary / Break", desc: "Full innings totals, top performers & fixtures" },
+  { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Live score, batters, bowler, this over & ball alerts" },
+  { id: "match_scorecard", label: "Full Match Scorecard", desc: "1st & 2nd innings batting card, bowling stats & FoW" },
+  { id: "commentary_feed", label: "Ball-by-Ball Commentary", desc: "Live over-by-over commentary stream & shot zones" },
+  { id: "points_table", label: "Points Table & NRR", desc: "Tournament standings, P/W/L, Net Run Rate & points" },
+  { id: "leaderboards", label: "Leaderboards & MVP", desc: "Most runs, most wickets & live tournament MVP" },
+  { id: "player_records", label: "Player Records & Stats", desc: "Player spotlight, career stats & all-time highs" },
+  { id: "match_summary", label: "Match Results & History", desc: "Completed results, innings break & tournament stats" },
   { id: "standby", label: "Standby Slate", desc: "Pre-show / innings break title card" },
 ];
 
@@ -250,7 +255,7 @@ export default function LiveBroadcastControlPage() {
     const loadPlayers = async () => {
       const { data } = await supabase
         .from("players")
-        .select("id, name, role, status, sold_to, sold_price, auction_round");
+        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
       if (data) setAllPlayers(data as Player[]);
     };
 
@@ -909,9 +914,9 @@ export default function LiveBroadcastControlPage() {
             <div className="flex items-center justify-between text-xs text-txt-secondary pt-1">
               <span className="flex items-center gap-1.5">
                 <Radio size={14} className="text-gold" />
-                Mode: <strong className="text-txt-primary uppercase">{draft.broadcast_mode.replace("_", " ")}</strong>
+                Mode: <strong className="text-txt-primary uppercase">{draft.broadcast_mode.replace(/_/g, " ")}</strong>
                 {" · "}
-                Theme: <strong className="text-txt-primary uppercase">{draft.overlay_theme.replace("_", " ")}</strong>
+                Theme: <strong className="text-txt-primary uppercase">{draft.overlay_theme.replace(/_/g, " ")}</strong>
               </span>
               <span className="font-mono text-accent-green">
                 LIVE MATCH BROADCAST

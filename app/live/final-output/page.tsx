@@ -93,7 +93,7 @@ function ObsFinalOutputInner() {
     const fetchPlayers = async () => {
       const { data } = await supabase
         .from("players")
-        .select("id, name, role, status, sold_to, sold_price, auction_round");
+        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
       if (data) setAllPlayers(data as Player[]);
     };
     fetchPlayers();

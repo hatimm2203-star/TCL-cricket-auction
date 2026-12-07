@@ -18,8 +18,19 @@ import type {
   Bid,
   BroadcastSettings,
   Player,
+  ScoringBroadcastMode,
   Team,
 } from "@/types";
+
+const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMode>([
+  "live_scoring",
+  "match_scorecard",
+  "commentary_feed",
+  "points_table",
+  "leaderboards",
+  "player_records",
+  "match_summary",
+]);
 
 interface BroadcastOverlayViewProps {
   broadcastSettings: BroadcastSettings;
@@ -133,9 +144,9 @@ export default function BroadcastOverlayView({
       })
     : [];
 
-  const isScoringBroadcast =
-    broadcastSettings.broadcast_mode === "live_scoring" ||
-    broadcastSettings.broadcast_mode === "match_summary";
+  const isScoringBroadcast = SCORING_BROADCAST_MODES.has(
+    broadcastSettings.broadcast_mode
+  );
 
   const hasTicker = Boolean(broadcastSettings.ticker_text?.trim());
   const hasTeamStrip =
@@ -259,7 +270,7 @@ export default function BroadcastOverlayView({
         {/* MODE-SPECIFIC FLOATING GRAPHICS */}
         {isScoringBroadcast ? (
           <CricketScoringBroadcastLayer
-            mode={broadcastSettings.broadcast_mode as "live_scoring" | "match_summary"}
+            mode={broadcastSettings.broadcast_mode as ScoringBroadcastMode}
             teams={teams}
             allPlayers={allPlayers}
             hasTicker={hasTicker}

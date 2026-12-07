@@ -95,9 +95,17 @@ export interface SessionData {
   scoringRole?: "admin" | "scorer";
 }
 
-export type BroadcastMode =
+export type ScoringBroadcastMode =
   | "live_scoring"
-  | "match_summary"
+  | "match_scorecard"
+  | "commentary_feed"
+  | "points_table"
+  | "leaderboards"
+  | "player_records"
+  | "match_summary";
+
+export type BroadcastMode =
+  | ScoringBroadcastMode
   | "live_auction"
   | "standby"
   | "intermission"
