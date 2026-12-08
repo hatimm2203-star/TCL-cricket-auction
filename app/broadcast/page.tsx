@@ -970,7 +970,7 @@ export default function LiveBroadcastControlPage() {
 
             {previewMode === "ground_led" ? (
               <div
-                className="w-full mx-auto max-h-[540px] rounded-xl overflow-hidden border border-accent-green/50 shadow-2xl bg-black"
+                className="w-full mx-auto max-h-[540px] rounded-xl overflow-hidden border border-slate-300 shadow-2xl bg-white"
                 style={{
                   aspectRatio: `${draft.ground_width ?? 800} / ${draft.ground_height ?? 600}`,
                 }}
