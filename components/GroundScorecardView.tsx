@@ -507,47 +507,129 @@ export default function GroundScorecardView({
               })}
             </div>
           ) : featuredMatch && activeInnings ? (
-            /* Default: 'stadium_scorecard' built natively for 800x600 LED readability */
+            /* Default: 'stadium_scorecard' — giant team & score display for ground LED */
             <>
-              {/* Hero Score Strip */}
-              <div className="rounded-2xl border border-gold/55 bg-[#0f1a33] px-5 py-3.5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  {batTeam && (
-                    <TeamLogo
-                      src={batTeam.logo_url}
-                      name={batTeam.name}
-                      color={batTeam.primary_color}
-                      size="lg"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-xs font-mono font-bold uppercase tracking-wider text-gold truncate">
-                      {activeInnings.innings_number === 2 ? "2ND INNINGS" : "1ST INNINGS"} • VS{" "}
-                      {bowlTeam?.name ?? "BOWLING"}
-                    </p>
-                    <h1 className="font-display text-4xl tracking-wider text-white leading-none truncate mt-0.5">
-                      {batTeam?.name ?? "BATTING"}
-                    </h1>
+              {/* Both Teams Header Cards */}
+              <div className="grid grid-cols-11 gap-2.5 items-stretch shrink-0">
+                <div className="col-span-5 rounded-xl border border-gold/65 bg-[#0f1c38] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {batTeam && (
+                      <TeamLogo
+                        src={batTeam.logo_url}
+                        name={batTeam.name}
+                        color={batTeam.primary_color}
+                        size="md"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-gold">
+                        BATTING • {activeInnings.innings_number === 2 ? "2ND INN" : "1ST INN"}
+                      </p>
+                      <p className="font-display text-2xl tracking-wider text-white truncate leading-tight">
+                        {batTeam?.name ?? "BATTING TEAM"}
+                      </p>
+                    </div>
                   </div>
+                  <span className="font-mono text-2xl font-extrabold text-gold shrink-0">
+                    {activeInnings.total_runs}/{activeInnings.wickets}
+                  </span>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <p className="font-mono text-5xl font-extrabold text-gold leading-none">
-                    {activeInnings.total_runs}/{activeInnings.wickets}
-                  </p>
-                  <p className="font-mono text-sm font-bold text-slate-200 mt-1">
-                    {formatOvers(activeInnings.legal_balls)}/{featuredMatch.overs_limit} OV • CRR{" "}
-                    {computeRunRate(activeInnings.total_runs, activeInnings.legal_balls)}
-                  </p>
+                <div className="col-span-1 flex items-center justify-center">
+                  <span className="font-display text-xl tracking-widest text-slate-400">VS</span>
+                </div>
+
+                <div className="col-span-5 rounded-xl border border-border/80 bg-[#0d172c] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {bowlTeam && (
+                      <TeamLogo
+                        src={bowlTeam.logo_url}
+                        name={bowlTeam.name}
+                        color={bowlTeam.primary_color}
+                        size="md"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-accent-green">
+                        BOWLING
+                      </p>
+                      <p className="font-display text-2xl tracking-wider text-white truncate leading-tight">
+                        {bowlTeam?.name ?? "BOWLING TEAM"}
+                      </p>
+                    </div>
+                  </div>
+                  {activeInnings.innings_number === 2 && inn1 ? (
+                    <div className="text-right shrink-0">
+                      <p className="font-mono text-xl font-extrabold text-slate-200 leading-none">
+                        {inn1.total_runs}/{inn1.wickets}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-400 mt-0.5">
+                        ({formatOvers(inn1.legal_balls)} ov)
+                      </p>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-mono uppercase text-slate-400 shrink-0">
+                      Yet to bat
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Situation / Target Bar */}
-              <div className="rounded-xl border border-border/70 bg-[#111d38] px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono">
+              {/* Giant Centerpiece Score & Overs Display */}
+              <div className="flex-1 min-h-0 rounded-2xl border-2 border-gold/60 bg-gradient-to-br from-[#101e3c] via-[#0d172e] to-[#091124] px-6 py-4 flex flex-col justify-center gap-3 shadow-2xl">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-mono font-bold uppercase tracking-[0.25em] text-gold">
+                      {batTeam?.name ?? "SCORE"} • LIVE SCORE
+                    </p>
+                    <p
+                      className="font-mono font-extrabold text-gold leading-none tracking-tight mt-1"
+                      style={{ fontSize: isCompactH ? "64px" : "92px" }}
+                    >
+                      {activeInnings.total_runs}
+                      <span className="text-white/80">/</span>
+                      <span className="text-white">{activeInnings.wickets}</span>
+                    </p>
+                  </div>
+
+                  <div className="text-right space-y-1.5 shrink-0">
+                    <div className="rounded-xl bg-slate-950/70 border border-border/70 px-4 py-2">
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                        OVERS
+                      </p>
+                      <p className="font-mono text-3xl font-extrabold text-white leading-none mt-0.5">
+                        {formatOvers(activeInnings.legal_balls)}
+                        <span className="text-lg text-slate-400 font-normal">
+                          /{featuredMatch.overs_limit}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <div className="rounded-lg bg-slate-950/70 border border-border/70 px-3 py-1.5">
+                        <span className="text-[10px] font-mono text-slate-400 mr-1.5">CRR</span>
+                        <span className="font-mono text-lg font-extrabold text-accent-green">
+                          {computeRunRate(activeInnings.total_runs, activeInnings.legal_balls)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-slate-950/70 border border-border/70 px-3 py-1.5">
+                        <span className="text-[10px] font-mono text-slate-400 mr-1.5">EXT</span>
+                        <span className="font-mono text-lg font-bold text-slate-200">
+                          {activeInnings.extras_wides +
+                            activeInnings.extras_noballs +
+                            activeInnings.extras_byes +
+                            activeInnings.extras_legbyes +
+                            activeInnings.extras_penalty}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Target / Result Banner when applicable */}
                 {featuredMatch.result_summary ? (
-                  <span className="font-bold text-accent-green text-sm flex items-center gap-2">
-                    <Trophy size={15} /> {featuredMatch.result_summary}
-                  </span>
+                  <div className="rounded-xl bg-accent-green/15 border border-accent-green/50 px-4 py-2 flex items-center justify-center gap-2 text-accent-green font-display text-2xl tracking-wider">
+                    <Trophy size={20} /> {featuredMatch.result_summary}
+                  </div>
                 ) : activeInnings.target_runs ? (
                   (() => {
                     const eq = computeRequiredRate(
@@ -557,112 +639,32 @@ export default function GroundScorecardView({
                       featuredMatch.overs_limit
                     );
                     return (
-                      <>
-                        <span className="font-bold text-gold text-sm">
+                      <div className="rounded-xl bg-gold/15 border border-gold/50 px-4 py-2 flex items-center justify-between text-gold font-mono">
+                        <span className="text-base font-extrabold">
                           TARGET {activeInnings.target_runs} • NEED {eq.runsNeeded} RUNS OFF{" "}
                           {eq.ballsRemaining} BALLS
                         </span>
-                        <span className="text-slate-200 font-bold">RRR {eq.requiredRate}</span>
-                      </>
+                        <span className="text-sm font-bold">RRR {eq.requiredRate}</span>
+                      </div>
                     );
                   })()
-                ) : (
-                  <>
-                    <span className="text-slate-200 font-bold">
-                      1ST INNINGS • EXTRAS{" "}
-                      {activeInnings.extras_wides +
-                        activeInnings.extras_noballs +
-                        activeInnings.extras_byes +
-                        activeInnings.extras_legbyes +
-                        activeInnings.extras_penalty}
-                    </span>
-                    <span className="text-gold font-bold">
-                      {featuredMatch.overs_limit} OVERS MATCH
-                    </span>
-                  </>
-                )}
-              </div>
+                ) : null}
 
-              {/* Batters & Bowler Grid */}
-              <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
-                {/* Batters Card */}
-                <div className="col-span-6 rounded-2xl border border-border/80 bg-[#0d172c] p-3.5 flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-gold border-b border-border/50 pb-1.5">
-                    <span>BATTERS AT CREASE</span>
-                    <span className="font-mono text-slate-400">R (B) • 4s/6s • SR</span>
-                  </div>
-                  <div className="space-y-2.5 my-auto">
-                    {[
-                      { stat: striker, isStriker: true },
-                      { stat: nonStriker, isStriker: false },
-                    ].map((row, idx) => (
-                      <div
-                        key={idx}
-                        className={clsx(
-                          "rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2",
-                          row.isStriker
-                            ? "border-gold/60 bg-gold/10"
-                            : "border-border/50 bg-slate-950/50"
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <p
-                            className={clsx(
-                              "text-base font-bold truncate",
-                              row.isStriker ? "text-gold" : "text-white"
-                            )}
-                          >
-                            {row.isStriker ? "▸ " : "  "}
-                            {row.stat?.name ?? "Select Batter"}
-                          </p>
-                          <p className="text-[11px] font-mono text-slate-400">
-                            {row.stat ? `${row.stat.fours}×4 · ${row.stat.sixes}×6 · SR ${row.stat.strikeRate}` : "—"}
-                          </p>
-                        </div>
-                        <div className="text-right font-mono shrink-0">
-                          <span className="text-2xl font-extrabold text-white">
-                            {row.stat?.runs ?? 0}
-                          </span>
-                          <span className="text-xs text-slate-400 ml-1">
-                            ({row.stat?.balls ?? 0})
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Bowler + This Over Card */}
-                <div className="col-span-6 rounded-2xl border border-border/80 bg-[#0d172c] p-3.5 flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-accent-green border-b border-border/50 pb-1.5">
-                    <span>CURRENT BOWLER</span>
-                    <span className="font-mono text-slate-400">O-M-R-W • ECON</span>
-                  </div>
-
-                  <div className="rounded-xl border border-accent-green/45 bg-accent-green/10 px-3 py-2.5 flex items-center justify-between gap-2">
-                    <p className="text-base font-bold text-white truncate">
-                      {bowler?.name ?? "Select Bowler"}
-                    </p>
-                    <p className="font-mono text-sm font-extrabold text-accent-green shrink-0">
-                      {bowler
-                        ? `${bowler.oversDisplay}-${bowler.maidens}-${bowler.runsConceded}-${bowler.wickets} (${bowler.economy})`
-                        : "0.0-0-0-0"}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-mono uppercase text-slate-400">
+                {/* This Over Bar */}
+                <div className="rounded-xl bg-slate-950/55 border border-border/60 px-4 py-2 flex items-center justify-between text-xs font-mono">
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <span className="text-gold font-bold shrink-0">
                       THIS OVER (OV {thisOver.overNumber + 1}):
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
+                    </span>
+                    <div className="flex items-center gap-1.5">
                       {thisOver.balls.length === 0 ? (
-                        <span className="text-xs text-slate-500 font-mono">Waiting for first ball...</span>
+                        <span className="text-slate-400">Waiting for ball...</span>
                       ) : (
                         thisOver.balls.map((b) => (
                           <span
                             key={b.id}
                             className={clsx(
-                              "min-w-[30px] h-7 px-2 inline-flex items-center justify-center rounded-md font-mono text-xs font-extrabold",
+                              "min-w-[28px] h-6 px-1.5 inline-flex items-center justify-center rounded font-mono text-xs font-extrabold",
                               getBallBadgeClass(b)
                             )}
                           >
@@ -672,30 +674,31 @@ export default function GroundScorecardView({
                       )}
                     </div>
                   </div>
+                  <span className="text-slate-300 font-bold shrink-0">
+                    {featuredMatch.overs_limit} OVERS MATCH
+                  </span>
                 </div>
               </div>
 
-              {/* Latest Ball Commentary Strip */}
-              <div className="rounded-xl border border-border/70 bg-[#0d172c] px-4 py-2 flex items-center justify-between gap-3 text-xs">
-                {latestBall ? (
-                  <>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-2 py-0.5 rounded bg-gold/20 text-gold font-mono font-bold shrink-0">
-                        {latestBall.over_number}.{latestBall.ball_in_over} •{" "}
-                        {formatBallBadge(latestBall)}
-                      </span>
-                      <span className="text-slate-100 truncate">
-                        {latestBall.commentary || "Ball delivered"}
-                      </span>
-                    </div>
-                    {latestBall.shot_zone && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold shrink-0">
-                        {latestBall.shot_zone}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="text-slate-400">Live ball-by-ball commentary will appear here.</span>
+              {/* Compact Secondary Players & Last Ball Strip */}
+              <div className="rounded-xl border border-border/70 bg-[#0d172c] px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
+                <div className="flex items-center gap-3 min-w-0 font-mono text-slate-300 truncate">
+                  <span className="truncate">
+                    <strong className="text-gold">{striker?.name ?? "—"}</strong>{" "}
+                    {striker ? `${striker.runs}(${striker.balls})*` : ""}
+                    {nonStriker ? `  ·  ${nonStriker.name} ${nonStriker.runs}(${nonStriker.balls})` : ""}
+                  </span>
+                  <span className="text-slate-600">|</span>
+                  <span className="truncate">
+                    <strong className="text-accent-green">{bowler?.name ?? "—"}</strong>{" "}
+                    {bowler ? `${bowler.oversDisplay}-${bowler.runsConceded}-${bowler.wickets}` : ""}
+                  </span>
+                </div>
+                {latestBall?.shot_zone && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold shrink-0">
+                    {latestBall.over_number}.{latestBall.ball_in_over} {formatBallBadge(latestBall)} ·{" "}
+                    {latestBall.shot_zone}
+                  </span>
                 )}
               </div>
             </>

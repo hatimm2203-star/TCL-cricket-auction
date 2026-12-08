@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Maximize2, Monitor } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -49,6 +49,21 @@ function GroundScorecardInner() {
   );
   const [localMode, setLocalMode] = useState<GroundDisplayMode | null>(modeParam || null);
   const [showHoverControls, setShowHoverControls] = useState(false);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const revealHoverControls = useCallback(() => {
+    setShowHoverControls(true);
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      setShowHoverControls(false);
+    }, 2500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    };
+  }, []);
 
   const loadGroundData = useCallback(async () => {
     const [{ data: teamRows }, { data: playerRows }, { data: cfgData }] =
@@ -90,7 +105,7 @@ function GroundScorecardInner() {
   return (
     <div
       className="relative w-screen h-screen bg-black overflow-hidden"
-      onMouseMove={() => setShowHoverControls(true)}
+      onMouseMove={revealHoverControls}
       onMouseLeave={() => setShowHoverControls(false)}
     >
       <GroundScorecardView
