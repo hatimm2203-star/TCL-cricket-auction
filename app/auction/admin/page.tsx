@@ -13,7 +13,7 @@ import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
   ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play, RotateCcw,
-  Download, CheckCircle2, Save,
+  Download, CheckCircle2, Save, Sparkles,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -22,6 +22,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import LiveBroadcastSecurityPanel from "@/components/LiveBroadcastSecurityPanel";
+import CricHeroesImportModal from "@/components/CricHeroesImportModal";
 import {
   buildTeamSheetData,
   fetchSavedAuctionSnapshot,
@@ -413,6 +414,7 @@ function PlayersTab({
   const [search, setSearch] = useState("");
   const [roundFilter, setRoundFilter] = useState<number | "all">("all");
   const [showCsvImport, setShowCsvImport] = useState(false);
+  const [showCricHeroesImport, setShowCricHeroesImport] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [shuffling, setShuffling] = useState(false);
 
@@ -534,6 +536,13 @@ function PlayersTab({
           </button>
           <button onClick={() => setShowCsvImport(!showCsvImport)} className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg text-sm hover:border-gold hover:text-gold transition-colors">
             <Upload size={14} /> CSV Import
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCricHeroesImport(true)}
+            className="flex items-center gap-2 px-4 py-2 border border-accent-green/50 text-accent-green rounded-lg text-sm hover:bg-accent-green/10 transition-colors"
+          >
+            <Sparkles size={14} /> CricHeroes Import
           </button>
           {!locked && (
             <button
@@ -685,6 +694,15 @@ function PlayersTab({
           onSaved={() => { setShowForm(false); setEditPlayer(null); onRefresh(); }}
         />
       )}
+
+      {showCricHeroesImport && (
+        <CricHeroesImportModal
+          existingPlayers={players}
+          defaultBasePrice={settings?.default_base_price ?? 100000}
+          onClose={() => setShowCricHeroesImport(false)}
+          onImported={() => onRefresh()}
+        />
+      )}
     </div>
   );
 }
@@ -721,6 +739,7 @@ function PlayerForm({
   const [stats, setStats] = useState<Record<string, string>>(() =>
     Object.fromEntries(STAT_FIELDS.map(([key]) => [key, String(player?.stats?.[key] ?? "")]))
   );
+  const [showCricHeroesFill, setShowCricHeroesFill] = useState(false);
   const [saving, setSaving] = useState(false);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -914,7 +933,16 @@ function PlayerForm({
           </Field>
 
           <div className="border-t border-border pt-4">
-            <h4 className="font-display text-lg tracking-wider mb-1">PLAYER STATISTICS</h4>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <h4 className="font-display text-lg tracking-wider">PLAYER STATISTICS</h4>
+              <button
+                type="button"
+                onClick={() => setShowCricHeroesFill(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-accent-green/50 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
+              >
+                <Sparkles size={12} /> Import from CricHeroes
+              </button>
+            </div>
             <p className="text-xs text-txt-secondary mb-3">Fill in the statistics you have. Leave unavailable fields blank; blank values won&apos;t appear during the auction.</p>
             <div className="grid grid-cols-2 gap-3">
               {STAT_FIELDS.map(([key, label]) => (
@@ -939,6 +967,32 @@ function PlayerForm({
           </button>
         </form>
       </div>
+
+      {showCricHeroesFill && (
+        <CricHeroesImportModal
+          existingPlayers={player ? [player] : []}
+          targetPlayer={player}
+          defaultBasePrice={defaultBasePrice}
+          onClose={() => setShowCricHeroesFill(false)}
+          onImported={() => {}}
+          onFillSingleForm={(parsed) => {
+            if (!name.trim() && parsed.name) setName(parsed.name);
+            if (parsed.role && !player) setRole(parsed.role);
+            if (parsed.batting_style) setBattingStyle(parsed.batting_style);
+            if (parsed.bowling_style) setBowlingStyle(parsed.bowling_style);
+            if (parsed.photo_url && !photoUrl.trim()) {
+              setPhotoUrl(parsed.photo_url);
+              setPhotoPreview(parsed.photo_url);
+            }
+            setStats((prev) => ({
+              ...prev,
+              ...Object.fromEntries(
+                Object.entries(parsed.stats).filter(([, v]) => Boolean(v))
+              ),
+            }));
+          }}
+        />
+      )}
 
       <style jsx>{`
         .form-input {

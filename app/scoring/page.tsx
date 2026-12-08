@@ -43,6 +43,7 @@ import {
 import PasscodeGate from "@/components/PasscodeGate";
 import MatchScorecardView from "@/components/MatchScorecardView";
 import WagonWheelGround from "@/components/WagonWheelGround";
+import CricHeroesImportModal from "@/components/CricHeroesImportModal";
 import { TeamLogo } from "@/components/AvatarMedia";
 import type {
   CricketMatch,
@@ -88,6 +89,7 @@ export default function ScoringAdminPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [tab, setTab] = useState<ScoringTab>("scorer");
   const [selectedMatchId, setSelectedMatchId] = useState<string>("");
+  const [showCricHeroesImport, setShowCricHeroesImport] = useState(false);
 
   const loadTeamsAndPlayers = useCallback(async () => {
     const [{ data: tRows }, { data: pRows }] = await Promise.all([
@@ -198,6 +200,13 @@ export default function ScoringAdminPage() {
             >
               <CalendarDays size={13} /> Public Fixtures
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowCricHeroesImport(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/50 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
+            >
+              <Sparkles size={13} /> CricHeroes Import
+            </button>
             <Link
               href="/broadcast"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-blue/50 text-accent-blue hover:bg-accent-blue/10 text-xs font-medium transition-colors"
@@ -273,6 +282,14 @@ export default function ScoringAdminPage() {
 
         {tab === "settings" && <ScorerSettingsTab token={token} />}
       </main>
+
+      {showCricHeroesImport && (
+        <CricHeroesImportModal
+          existingPlayers={players}
+          onClose={() => setShowCricHeroesImport(false)}
+          onImported={loadTeamsAndPlayers}
+        />
+      )}
     </div>
   );
 }
