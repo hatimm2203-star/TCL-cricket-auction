@@ -1,3 +1,4 @@
+import { DEFAULT_TCL_RULE_CONFIG } from "@/lib/tclRules";
 import type {
   BallEvent,
   CricketMatch,
@@ -214,12 +215,25 @@ export function formatBallBadge(ball: BallEvent): string {
     if (ball.extra_type === "noball") return "Nb+W";
     return "W";
   }
+  if (ball.special_rule === "behind_curtain_bat") {
+    return ball.extra_type === "noball" ? `Nb+C${ball.runs_bat || 1}` : `C${ball.runs_bat || 1}`;
+  }
+  if (ball.special_rule === "behind_curtain_bye") {
+    return `CB${ball.runs_extras}`;
+  }
   if (ball.extra_type === "wide") {
     return ball.runs_extras > 1 ? `Wd+${ball.runs_extras - 1}` : "Wd";
   }
   if (ball.extra_type === "noball") {
-    const totalOffBat = ball.runs_bat;
-    return totalOffBat > 0 ? `Nb+${totalOffBat}` : "Nb";
+    const tag =
+      ball.no_ball_reason === "running_line_violation"
+        ? "Nb(RL)"
+        : ball.no_ball_reason === "third_bounce"
+          ? "Nb(3B)"
+          : ball.no_ball_reason === "outside_pitch_area"
+            ? "Nb(OP)"
+            : "Nb";
+    return ball.runs_bat > 0 ? `${tag}+${ball.runs_bat}` : tag;
   }
   if (ball.extra_type === "bye") return `B${ball.runs_extras}`;
   if (ball.extra_type === "legbye") return `Lb${ball.runs_extras}`;
@@ -264,16 +278,20 @@ function formatWicketLabel(
       return `b ${bowlerName}`;
     case "caught":
       return fielderName ? `c ${fielderName} b ${bowlerName}` : `c & b ${bowlerName}`;
-    case "lbw":
-      return `lbw b ${bowlerName}`;
     case "stumped":
       return fielderName ? `st ${fielderName} b ${bowlerName}` : `st b ${bowlerName}`;
     case "run_out":
       return fielderName ? `run out (${fielderName})` : "run out";
     case "hit_wicket":
       return `hit wicket b ${bowlerName}`;
+    case "hit_twice":
+      return "hit the ball twice";
+    case "obstructing_field":
+      return "obstructing the field";
     case "retired":
-      return "retired";
+      return "retired out";
+    case "timed_out":
+      return "timed out";
     default:
       return `out b ${bowlerName}`;
   }
@@ -550,7 +568,11 @@ export function computePointsTable(
       const bowlRow = rows.get(inn.bowling_team_id);
       if (!batRow || !bowlRow) continue;
 
-      const batSquadSize = Math.max(2, squadCounts.get(inn.batting_team_id) ?? 8);
+      const rawSquad = squadCounts.get(inn.batting_team_id) ?? DEFAULT_TCL_RULE_CONFIG.players_per_team;
+      const batSquadSize = Math.max(
+        2,
+        Math.min(DEFAULT_TCL_RULE_CONFIG.players_per_team, rawSquad)
+      );
       const isAllOut = inn.wickets >= batSquadSize - 1;
       const oversUsed = isAllOut
         ? m.overs_limit
@@ -1131,6 +1153,8 @@ export function buildAutoCommentary(params: {
   isWicket?: boolean;
   wicketType?: BallEvent["wicket_type"];
   shotZone?: string | null;
+  specialRule?: BallEvent["special_rule"];
+  noBallReason?: BallEvent["no_ball_reason"];
 }): string {
   const batter = params.batterName || "Batter";
   const bowler = params.bowlerName || "Bowler";
@@ -1139,8 +1163,16 @@ export function buildAutoCommentary(params: {
   const runsExtras = params.runsExtras ?? 0;
 
   if (params.isWicket) {
-    const wt = (params.wicketType || "out").replace("_", " ");
+    const wt = (params.wicketType || "out").replace(/_/g, " ");
     return `${bowler} to ${batter}, OUT (${wt})${zone ? ` near ${zone}` : ""}!`;
+  }
+
+  if (params.specialRule === "behind_curtain_bat") {
+    return `${bowler} to ${batter}, BEHIND CURTAIN – BAT! 1 run to ${batter} (strike stays).`;
+  }
+
+  if (params.specialRule === "behind_curtain_bye") {
+    return `${bowler} to ${batter}, BEHIND CURTAIN – BYE! ${runsExtras} bye run${runsExtras > 1 ? "s" : ""}.`;
   }
 
   if (params.extraType === "wide") {
@@ -1148,8 +1180,20 @@ export function buildAutoCommentary(params: {
     return `${bowler} to ${batter}, WIDE${extra > 0 ? ` + ${extra} extra` : ""}!`;
   }
 
-  if (params.extraType === "noball") {
-    return `${bowler} to ${batter}, NO BALL${runsBat > 0 ? ` and ${runsBat} off the bat${zone ? ` through ${zone}` : ""}` : ""}!`;
+  if (params.extraType === "noball" || params.specialRule?.startsWith("no_ball_")) {
+    const reasonText =
+      params.specialRule === "no_ball_running_line" || params.noBallReason === "running_line_violation"
+        ? "Running Line Violation"
+        : params.specialRule === "no_ball_third_bounce" || params.noBallReason === "third_bounce"
+          ? "Third Bounce"
+          : params.specialRule === "no_ball_outside_pitch" || params.noBallReason === "outside_pitch_area"
+            ? "Outside Pitch Area"
+            : null;
+    return `${bowler} to ${batter}, NO BALL${reasonText ? ` (${reasonText})` : ""}${runsBat > 0 ? ` + ${runsBat} off the bat${zone ? ` through ${zone}` : ""}` : ""}!`;
+  }
+
+  if (params.extraType === "penalty") {
+    return `${bowler} to ${batter}, ${runsExtras} PENALTY run${runsExtras > 1 ? "s" : ""} awarded!`;
   }
 
   if (params.extraType === "bye" || params.extraType === "legbye") {

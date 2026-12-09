@@ -130,11 +130,76 @@ export type ExtraType = "wide" | "noball" | "bye" | "legbye" | "penalty";
 export type WicketType =
   | "bowled"
   | "caught"
-  | "lbw"
-  | "run_out"
   | "stumped"
+  | "run_out"
   | "hit_wicket"
-  | "retired";
+  | "hit_twice"
+  | "obstructing_field"
+  | "retired"
+  | "timed_out";
+
+export type TclSpecialRule =
+  | "behind_curtain_bat"
+  | "behind_curtain_bye"
+  | "no_ball_running_line"
+  | "no_ball_third_bounce"
+  | "no_ball_outside_pitch"
+  | "penalty_runs";
+
+export type TclNoBallReason =
+  | "front_foot"
+  | "running_line_violation"
+  | "third_bounce"
+  | "outside_pitch_area"
+  | "illegal_action"
+  | "dangerous_delivery"
+  | "other";
+
+export interface TclAdminConfirmations {
+  free_hit_no_ball_reasons: TclNoBallReason[];
+  powerplay_applicable: boolean | null;
+  min_overs_for_result: number | null;
+  tie_breaker_procedure: string | null;
+  running_line_interpretation: string | null;
+  front_foot_rule_unchanged: boolean | null;
+  behind_curtain_bye_no_run_policy: string | null;
+}
+
+export interface TclRuleConfig {
+  format: "TCL_LOCAL_CRICKET";
+  players_per_team: number;
+  overs_per_innings: number;
+  legal_balls_per_over: number;
+  max_overs_per_bowler_per_match: number;
+  lbw_enabled: false;
+  wide_enabled: boolean;
+  no_ball_enabled: boolean;
+  free_hit_enabled: boolean;
+  behind_keeper_curtain_rule: boolean;
+  behind_curtain_bat_runs: number;
+  behind_curtain_bat_rotate_strike: boolean;
+  behind_curtain_without_bat: "BYE";
+  max_legal_bounces_before_batter: number;
+  third_bounce_is_no_ball: boolean;
+  pitch_outside_area_is_no_ball: boolean;
+  bowler_running_line_enabled: boolean;
+  bowler_starting_behind_line_is_no_ball: boolean;
+  bowling_restrictions: boolean;
+  confirmed_admin_rules?: TclAdminConfirmations;
+}
+
+export interface BallAuditLog {
+  id: string;
+  match_id: string;
+  innings_id: string;
+  ball_id?: string | null;
+  action: "record" | "edit" | "undo" | "correct_players";
+  actor?: string | null;
+  before_snapshot?: Record<string, unknown> | null;
+  after_snapshot?: Record<string, unknown> | null;
+  note?: string | null;
+  created_at: string;
+}
 
 export interface CricketMatch {
   id: string;
@@ -179,6 +244,8 @@ export interface MatchInnings {
   striker_player_id?: string | null;
   non_striker_player_id?: string | null;
   current_bowler_id?: string | null;
+  is_free_hit?: boolean;
+  last_bowler_id?: string | null;
   is_completed: boolean;
   updated_at?: string;
 }
@@ -208,7 +275,14 @@ export interface BallEvent {
   shot_x?: number | null;
   shot_y?: number | null;
   shot_zone?: string | null;
+  special_rule?: TclSpecialRule | string | null;
+  no_ball_reason?: TclNoBallReason | string | null;
+  strike_rotated?: boolean;
+  is_free_hit?: boolean;
+  next_is_free_hit?: boolean;
+  recorded_by?: string | null;
   created_at?: string;
+  updated_at?: string;
 }
 
 export type OverlayTheme = "broadcast_gold" | "minimal_bar" | "full_card";

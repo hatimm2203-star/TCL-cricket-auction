@@ -36,6 +36,9 @@ import {
   WormGraphScene,
 } from "@/components/broadcast/CricketGraphsScenes";
 import {
+  formatTclSpecialRuleLabel,
+} from "@/lib/tclRules";
+import {
   IncomingPlayerPopupCard,
   PlayerCardBroadcastScene,
   type IncomingPlayerEvent,
@@ -642,6 +645,25 @@ export default function CricketScoringBroadcastLayer({
                 {latestBall.shot_zone}
               </span>
             )}
+            {formatTclSpecialRuleLabel(latestBall.special_rule, latestBall.no_ball_reason) && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 font-mono text-[10px] font-bold shrink-0">
+                {formatTclSpecialRuleLabel(latestBall.special_rule, latestBall.no_ball_reason)}
+              </span>
+            )}
+          </div>
+        )}
+
+      {/* Active Free Hit Pill above Scorebug */}
+      {mode === "live_scoring" &&
+        showScorebug &&
+        featuredMatch &&
+        activeInnings?.is_free_hit &&
+        !celebration && (
+          <div
+            className="absolute right-9 z-20 px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-mono text-xs font-extrabold uppercase tracking-widest shadow-2xl border-2 border-amber-200 animate-pulse"
+            style={{ bottom: bottomPx + 96 }}
+          >
+            ★ FREE HIT ACTIVE
           </div>
         )}
 

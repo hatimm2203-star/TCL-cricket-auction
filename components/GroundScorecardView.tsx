@@ -587,9 +587,16 @@ export default function GroundScorecardView({
               <div className="flex-1 min-h-0 rounded-2xl border-2 border-slate-900 bg-white px-6 py-4 flex flex-col justify-center gap-3 shadow-md">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <span className="inline-block px-3 py-1 rounded-md bg-slate-950 text-amber-300 text-xs font-mono font-extrabold uppercase tracking-[0.2em]">
-                      {batTeam?.name ?? "SCORE"} • LIVE SCORE
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-block px-3 py-1 rounded-md bg-slate-950 text-amber-300 text-xs font-mono font-extrabold uppercase tracking-[0.2em]">
+                        {batTeam?.name ?? "SCORE"} • LIVE SCORE
+                      </span>
+                      {activeInnings.is_free_hit && (
+                        <span className="inline-block px-3 py-1 rounded-md bg-amber-400 border-2 border-slate-950 text-slate-950 text-xs font-mono font-extrabold uppercase tracking-wider animate-pulse">
+                          ★ FREE HIT
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-2 flex items-baseline gap-2">
                       <span
                         className="px-4 py-1 rounded-2xl bg-amber-300 border-2 border-amber-500 font-mono font-extrabold text-slate-950 leading-none tracking-tight shadow-sm"

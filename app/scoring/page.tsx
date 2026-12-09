@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardEdit,
+  History,
   KeyRound,
   LogOut,
   Pencil,
@@ -44,12 +45,25 @@ import PasscodeGate from "@/components/PasscodeGate";
 import MatchScorecardView from "@/components/MatchScorecardView";
 import WagonWheelGround from "@/components/WagonWheelGround";
 import CricHeroesImportModal from "@/components/CricHeroesImportModal";
+import BallAuditModal from "@/components/scoring/BallAuditModal";
+import TclRulesSettingsCard from "@/components/scoring/TclRulesSettingsCard";
 import { TeamLogo } from "@/components/AvatarMedia";
+import {
+  DEFAULT_TCL_RULE_CONFIG,
+  TCL_NO_BALL_REASONS,
+  TCL_WICKET_TYPES,
+  evaluateDeliveryOutcome,
+  getBowlerMatchQuota,
+  getPermittedDismissals,
+} from "@/lib/tclRules";
 import type {
   CricketMatch,
   ExtraType,
   MatchInnings,
   Player,
+  TclNoBallReason,
+  TclRuleConfig,
+  TclSpecialRule,
   Team,
   TossDecision,
   WicketType,
@@ -66,16 +80,6 @@ const STAGES = [
   "Final",
 ];
 
-const WICKET_TYPES: { id: WicketType; label: string }[] = [
-  { id: "bowled", label: "Bowled" },
-  { id: "caught", label: "Caught" },
-  { id: "lbw", label: "LBW" },
-  { id: "run_out", label: "Run Out" },
-  { id: "stumped", label: "Stumped" },
-  { id: "hit_wicket", label: "Hit Wicket" },
-  { id: "retired", label: "Retired" },
-];
-
 export default function ScoringAdminPage() {
   const router = useRouter();
   const { matches, innings, balls, loading, refetchMatches } = useLiveMatches(2000);
@@ -87,17 +91,22 @@ export default function ScoringAdminPage() {
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [tclConfig, setTclConfig] = useState<TclRuleConfig>(DEFAULT_TCL_RULE_CONFIG);
   const [tab, setTab] = useState<ScoringTab>("scorer");
   const [selectedMatchId, setSelectedMatchId] = useState<string>("");
   const [showCricHeroesImport, setShowCricHeroesImport] = useState(false);
 
   const loadTeamsAndPlayers = useCallback(async () => {
-    const [{ data: tRows }, { data: pRows }] = await Promise.all([
+    const [{ data: tRows }, { data: pRows }, { data: cfgData }] = await Promise.all([
       supabase.from("teams").select("*").order("name"),
       supabase.from("players").select("*").order("name"),
+      supabase.rpc("get_tcl_rule_config"),
     ]);
     if (tRows) setTeams(tRows as Team[]);
     if (pRows) setPlayers(pRows as Player[]);
+    if (cfgData && typeof cfgData === "object") {
+      setTclConfig({ ...DEFAULT_TCL_RULE_CONFIG, ...(cfgData as TclRuleConfig) });
+    }
   }, []);
 
   useEffect(() => {
@@ -257,6 +266,7 @@ export default function ScoringAdminPage() {
             balls={balls}
             teams={teams}
             players={players}
+            tclConfig={tclConfig}
             selectedMatchId={selectedMatchId}
             onSelectMatch={setSelectedMatchId}
             onGoFixtures={() => setTab("fixtures")}
@@ -272,6 +282,7 @@ export default function ScoringAdminPage() {
             token={token}
             matches={matches}
             teams={teams}
+            defaultOvers={tclConfig.overs_per_innings}
             onScoreMatch={(matchId) => {
               setSelectedMatchId(matchId);
               setTab("scorer");
@@ -280,7 +291,13 @@ export default function ScoringAdminPage() {
           />
         )}
 
-        {tab === "settings" && <ScorerSettingsTab token={token} />}
+        {tab === "settings" && (
+          <ScorerSettingsTab
+            token={token}
+            tclConfig={tclConfig}
+            onUpdateTclConfig={setTclConfig}
+          />
+        )}
       </main>
 
       {showCricHeroesImport && (
@@ -302,6 +319,7 @@ function LiveScorerPanel({
   balls,
   teams,
   players,
+  tclConfig,
   selectedMatchId,
   onSelectMatch,
   onGoFixtures,
@@ -314,6 +332,7 @@ function LiveScorerPanel({
   balls: ReturnType<typeof useLiveMatches>["balls"];
   teams: Team[];
   players: Player[];
+  tclConfig: TclRuleConfig;
   selectedMatchId: string;
   onSelectMatch: (id: string) => void;
   onGoFixtures: () => void;
@@ -340,7 +359,7 @@ function LiveScorerPanel({
   // Start / setup innings state
   const [tossWinnerId, setTossWinnerId] = useState("");
   const [tossDecision, setTossDecision] = useState<TossDecision>("bat");
-  const [oversInput, setOversInput] = useState(8);
+  const [oversInput, setOversInput] = useState(tclConfig.overs_per_innings || 6);
   const [openStrikerId, setOpenStrikerId] = useState("");
   const [openNonStrikerId, setOpenNonStrikerId] = useState("");
   const [openBowlerId, setOpenBowlerId] = useState("");
@@ -350,8 +369,17 @@ function LiveScorerPanel({
   const [quickPlayerName, setQuickPlayerName] = useState("");
   const [quickPlayerRole, setQuickPlayerRole] = useState("Batsman");
 
-  // Extra runs mode (Wide / No Ball / Bye / Leg Bye)
-  const [extraMenu, setExtraMenu] = useState<ExtraType | null>(null);
+  // Extra runs mode (Wide / No Ball / Bye / Leg Bye / Penalty / Curtain Bye / Special No-Ball)
+  const [extraMenu, setExtraMenu] = useState<
+    | ExtraType
+    | "curtain_bye"
+    | "no_ball_running_line"
+    | "no_ball_third_bounce"
+    | "no_ball_outside_pitch"
+    | null
+  >(null);
+  const [noBallReasonDraft, setNoBallReasonDraft] = useState<TclNoBallReason>("front_foot");
+  const [auditModalOpen, setAuditModalOpen] = useState(false);
 
   // Staged score selection awaiting explicit Confirm
   const [pendingBall, setPendingBall] = useState<{
@@ -360,6 +388,8 @@ function LiveScorerPanel({
     runsBat?: number;
     runsExtras?: number;
     extraType?: ExtraType | null;
+    specialRule?: TclSpecialRule | null;
+    noBallReason?: TclNoBallReason | null;
   } | null>(null);
   const [selectedShot, setSelectedShot] = useState<{
     x: number;
@@ -400,7 +430,7 @@ function LiveScorerPanel({
     lastSetupKeyRef.current = setupKey;
     setTossWinnerId(selectedMatch.toss_winner_id || selectedMatch.team_a_id);
     setTossDecision(selectedMatch.toss_decision || "bat");
-    setOversInput(selectedMatch.overs_limit || 8);
+    setOversInput(selectedMatch.overs_limit || tclConfig.overs_per_innings || 6);
     setOpenStrikerId("");
     setOpenNonStrikerId("");
     setOpenBowlerId("");
@@ -409,7 +439,7 @@ function LiveScorerPanel({
     setSelectedShot(null);
     setCommentaryDraft("");
     setCommentaryEdited(false);
-  }, [selectedMatch, setupKey]);
+  }, [selectedMatch, setupKey, tclConfig.overs_per_innings]);
 
   // Auto-generate live commentary whenever pending delivery or ground shot direction updates
   useEffect(() => {
@@ -430,6 +460,8 @@ function LiveScorerPanel({
         runsExtras: pendingBall.runsExtras ?? 0,
         extraType: pendingBall.extraType ?? null,
         shotZone: selectedShot?.zone ?? null,
+        specialRule: pendingBall.specialRule ?? null,
+        noBallReason: pendingBall.noBallReason ?? null,
       })
     );
   }, [
@@ -591,6 +623,8 @@ function LiveScorerPanel({
     shotX?: number | null;
     shotY?: number | null;
     shotZone?: string | null;
+    specialRule?: TclSpecialRule | null;
+    noBallReason?: TclNoBallReason | null;
   }) => {
     if (!activeInnings || busy) return;
     setBusy(true);
@@ -610,6 +644,8 @@ function LiveScorerPanel({
         p_shot_x: payload.shotX ?? null,
         p_shot_y: payload.shotY ?? null,
         p_shot_zone: payload.shotZone ?? null,
+        p_special_rule: payload.specialRule ?? null,
+        p_no_ball_reason: payload.noBallReason ?? null,
       });
       if (error || data?.error) {
         toast.error(data?.error || error?.message || "Failed to record ball");
@@ -703,7 +739,10 @@ function LiveScorerPanel({
 
   const openFinishModal = () => {
     if (!selectedMatch) return;
-    const batSquadSize = inn2 ? playersForTeam(inn2.batting_team_id).length : 8;
+    const batSquadSize = Math.min(
+      tclConfig.players_per_team || 8,
+      inn2 ? playersForTeam(inn2.batting_team_id).length : 8
+    );
     const suggested = computeSuggestedMatchResult(
       selectedMatch,
       inn1,
@@ -740,6 +779,10 @@ function LiveScorerPanel({
       setBusy(false);
     }
   };
+
+  const matchBalls = selectedMatch
+    ? balls.filter((b) => b.match_id === selectedMatch.id)
+    : [];
 
   const innBalls = activeInnings
     ? balls
@@ -1058,6 +1101,15 @@ function LiveScorerPanel({
               </div>
             )}
 
+            {activeInnings.is_free_hit && (
+              <div className="px-4 py-2.5 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-amber-200 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-between flex-wrap gap-2 animate-pulse">
+                <span>★ FREE HIT ACTIVE ON NEXT DELIVERY</span>
+                <span className="text-[11px] text-amber-100 font-sans normal-case">
+                  Bowled / Caught / Hit Wicket disabled (Run Out, Hit Twice, Obstructing Field still apply)
+                </span>
+              </div>
+            )}
+
             {/* Active Crease & Bowler Controls */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
               {/* Striker */}
@@ -1142,11 +1194,17 @@ function LiveScorerPanel({
                   className="w-full px-2.5 py-2 bg-surface-card border border-border rounded-lg text-xs"
                 >
                   <option value="">Select Bowler...</option>
-                  {bowlingSquad.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {bowlingSquad.map((p) => {
+                    const quota = getBowlerMatchQuota(p.id, matchBalls, activeInnings, tclConfig);
+                    const isCurrent = activeInnings.current_bowler_id === p.id;
+                    const disabled = !isCurrent && Boolean(quota.blockedReason);
+                    return (
+                      <option key={p.id} value={p.id} disabled={disabled}>
+                        {p.name} ({quota.oversText}
+                        {quota.blockedReason ? ` — ${quota.blockedReason}` : ""})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
@@ -1182,26 +1240,38 @@ function LiveScorerPanel({
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={busy || innBalls.length === 0}
-                onClick={handleUndoLastBall}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-accent-red hover:text-accent-red transition-colors disabled:opacity-40"
-              >
-                <RotateCcw size={13} /> Undo Last Ball
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setAuditModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-40"
+                >
+                  <History size={13} /> Edit / Audit ({innBalls.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || innBalls.length === 0}
+                  onClick={handleUndoLastBall}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-accent-red hover:text-accent-red transition-colors disabled:opacity-40"
+                >
+                  <RotateCcw size={13} /> Undo Last Ball
+                </button>
+              </div>
             </div>
 
             {/* Ball-by-Ball Scoring Pad + Shot Direction Ground */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1 items-start">
               <div className="lg:col-span-7 space-y-3">
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {/* Normal Scoring: 0, 1, 2, 3, 4, 5, 6 */}
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                 {[
                   { runs: 0, label: "0", sub: "DOT", cls: "bg-surface-secondary hover:border-txt-secondary" },
                   { runs: 1, label: "1", sub: "RUN", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 2, label: "2", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 3, label: "3", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 4, label: "4", sub: "FOUR", cls: "bg-accent-blue/20 border-accent-blue/50 text-accent-blue hover:bg-accent-blue/30" },
+                  { runs: 5, label: "5", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 6, label: "6", sub: "SIX", cls: "bg-purple-500/20 border-purple-500/50 text-purple-300 hover:bg-purple-500/30" },
                 ].map((btn) => {
                   const selKey = `bat:${btn.runs}`;
@@ -1219,10 +1289,12 @@ function LiveScorerPanel({
                           runsBat: btn.runs,
                           runsExtras: 0,
                           extraType: null,
+                          specialRule: null,
+                          noBallReason: null,
                         });
                       }}
                       className={clsx(
-                        "py-4 rounded-xl border flex flex-col items-center justify-center transition-all active:scale-95 disabled:opacity-40",
+                        "py-3.5 rounded-xl border flex flex-col items-center justify-center transition-all active:scale-95 disabled:opacity-40",
                         isSelected
                           ? "border-gold ring-2 ring-gold bg-gold/15 text-gold shadow-lg"
                           : clsx("border-border", btn.cls)
@@ -1235,13 +1307,15 @@ function LiveScorerPanel({
                 })}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {/* Extras & Wicket */}
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {(
                   [
                     { id: "wide" as const, label: "WIDE" },
                     { id: "noball" as const, label: "NO BALL" },
                     { id: "bye" as const, label: "BYE" },
                     { id: "legbye" as const, label: "LEG BYE" },
+                    { id: "penalty" as const, label: "PENALTY" },
                   ] as const
                 ).map((ext) => (
                   <button
@@ -1250,7 +1324,7 @@ function LiveScorerPanel({
                     disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
                     onClick={() => setExtraMenu(extraMenu === ext.id ? null : ext.id)}
                     className={clsx(
-                      "py-3 rounded-xl border text-xs font-bold tracking-wider transition-colors disabled:opacity-40",
+                      "py-2.5 rounded-xl border text-xs font-bold tracking-wider transition-colors disabled:opacity-40",
                       extraMenu === ext.id || pendingBall?.extraType === ext.id
                         ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
                         : "border-yellow-500/30 bg-yellow-500/10 text-yellow-300 hover:bg-yellow-500/20"
@@ -1264,31 +1338,202 @@ function LiveScorerPanel({
                   type="button"
                   disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
                   onClick={() => {
+                    const permitted = getPermittedDismissals({
+                      isFreeHit: Boolean(activeInnings.is_free_hit),
+                    });
                     setPendingBall(null);
                     setExtraMenu(null);
                     setDismissedId(activeInnings.striker_player_id || "");
-                    setWicketType("bowled");
+                    setWicketType(permitted.allowed[0] ?? "run_out");
                     setFielderId("");
                     setNextBatsmanId(availableNextBatters[0]?.id ?? "");
                     setWicketRunsBat(0);
                     setWicketModalOpen(true);
                   }}
-                  className="col-span-2 sm:col-span-1 py-3 rounded-xl bg-accent-red hover:bg-accent-red/85 text-white font-display text-lg tracking-wider transition-colors disabled:opacity-40"
+                  className="py-2.5 rounded-xl bg-accent-red hover:bg-accent-red/85 text-white font-display text-lg tracking-wider transition-colors disabled:opacity-40"
                 >
                   WICKET
                 </button>
               </div>
 
+              {/* Special TCL Rules Panel (Section 18) */}
+              <div className="p-3 rounded-xl bg-surface-secondary/70 border border-gold/30 space-y-2">
+                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-gold">
+                  Special TCL Scoring Rules
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                    onClick={() => {
+                      setExtraMenu(null);
+                      const runs = tclConfig.behind_curtain_bat_runs || 1;
+                      setPendingBall({
+                        key: "tcl:curtain_bat",
+                        label: `Behind Curtain – Bat (${runs}r to batter, Strike stays)`,
+                        runsBat: runs,
+                        runsExtras: 0,
+                        extraType: null,
+                        specialRule: "behind_curtain_bat",
+                        noBallReason: null,
+                      });
+                    }}
+                    className={clsx(
+                      "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
+                      pendingBall?.key === "tcl:curtain_bat"
+                        ? "border-gold bg-gold/20 text-gold ring-1 ring-gold"
+                        : "border-gold/40 bg-gold/5 text-gold hover:bg-gold/15"
+                    )}
+                  >
+                    BEHIND CURTAIN – BAT (1R)
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                    onClick={() =>
+                      setExtraMenu(extraMenu === "curtain_bye" ? null : "curtain_bye")
+                    }
+                    className={clsx(
+                      "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
+                      extraMenu === "curtain_bye" || pendingBall?.specialRule === "behind_curtain_bye"
+                        ? "border-amber-400 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400"
+                        : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                    )}
+                  >
+                    BEHIND CURTAIN – BYE
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                    onClick={() => {
+                      setExtraMenu(
+                        extraMenu === "no_ball_running_line" ? null : "no_ball_running_line"
+                      );
+                      setPendingBall({
+                        key: "nb_special:running_line_violation:0",
+                        label: "No-Ball – Running Line Violation (1r)",
+                        extraType: "noball",
+                        specialRule: "no_ball_running_line",
+                        noBallReason: "running_line_violation",
+                        runsBat: 0,
+                        runsExtras: 1,
+                      });
+                    }}
+                    className={clsx(
+                      "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
+                      extraMenu === "no_ball_running_line" ||
+                        pendingBall?.specialRule === "no_ball_running_line"
+                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
+                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                    )}
+                  >
+                    NB – RUNNING LINE
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                    onClick={() => {
+                      setExtraMenu(
+                        extraMenu === "no_ball_third_bounce" ? null : "no_ball_third_bounce"
+                      );
+                      setPendingBall({
+                        key: "nb_special:third_bounce:0",
+                        label: "No-Ball – Third Bounce (1r)",
+                        extraType: "noball",
+                        specialRule: "no_ball_third_bounce",
+                        noBallReason: "third_bounce",
+                        runsBat: 0,
+                        runsExtras: 1,
+                      });
+                    }}
+                    className={clsx(
+                      "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
+                      extraMenu === "no_ball_third_bounce" ||
+                        pendingBall?.specialRule === "no_ball_third_bounce"
+                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
+                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                    )}
+                  >
+                    NB – THIRD BOUNCE
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
+                    onClick={() => {
+                      setExtraMenu(
+                        extraMenu === "no_ball_outside_pitch" ? null : "no_ball_outside_pitch"
+                      );
+                      setPendingBall({
+                        key: "nb_special:outside_pitch_area:0",
+                        label: "No-Ball – Outside Pitch Area (1r)",
+                        extraType: "noball",
+                        specialRule: "no_ball_outside_pitch",
+                        noBallReason: "outside_pitch_area",
+                        runsBat: 0,
+                        runsExtras: 1,
+                      });
+                    }}
+                    className={clsx(
+                      "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
+                      extraMenu === "no_ball_outside_pitch" ||
+                        pendingBall?.specialRule === "no_ball_outside_pitch"
+                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
+                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                    )}
+                  >
+                    NB – OUTSIDE PITCH
+                  </button>
+                </div>
+              </div>
+
               {/* Extra Sub-Options */}
               {extraMenu && (
-                <div className="p-3.5 rounded-xl bg-surface-secondary border border-yellow-500/40 flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-xs font-bold uppercase text-yellow-300">
-                    {extraMenu === "wide"
-                      ? "Wide + Extra Runs:"
-                      : extraMenu === "noball"
-                        ? "No Ball + Bat Runs:"
-                        : `${extraMenu.toUpperCase()} Runs:`}
-                  </span>
+                <div className="p-3.5 rounded-xl bg-surface-secondary border border-yellow-500/40 space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-bold uppercase text-yellow-300">
+                      {extraMenu === "wide"
+                        ? "Wide + Extra Runs:"
+                        : extraMenu === "noball"
+                          ? "No Ball Reason & Bat Runs:"
+                          : extraMenu === "curtain_bye"
+                            ? "Behind Curtain – Bye Completed Runs:"
+                            : extraMenu === "penalty"
+                              ? "Penalty Runs Awarded:"
+                              : extraMenu === "no_ball_running_line"
+                                ? "No-Ball (Running Line Violation) + Bat Runs:"
+                                : extraMenu === "no_ball_third_bounce"
+                                  ? "No-Ball (Third Bounce) + Bat Runs:"
+                                  : extraMenu === "no_ball_outside_pitch"
+                                    ? "No-Ball (Outside Pitch Area) + Bat Runs:"
+                                    : `${extraMenu.toUpperCase()} Runs:`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExtraMenu(null)}
+                      className="px-2.5 py-1 text-xs text-txt-secondary hover:text-txt-primary"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  {extraMenu === "noball" && (
+                    <select
+                      value={noBallReasonDraft}
+                      onChange={(e) => setNoBallReasonDraft(e.target.value as TclNoBallReason)}
+                      className="w-full px-3 py-1.5 rounded-lg bg-surface-card border border-border text-xs text-white"
+                    >
+                      {TCL_NO_BALL_REASONS.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
                   <div className="flex items-center gap-2 flex-wrap">
                     {extraMenu === "wide" &&
                       [0, 1, 2, 3, 4].map((r) => {
@@ -1318,9 +1563,22 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
-                    {extraMenu === "noball" &&
-                      [0, 1, 2, 3, 4, 6].map((r) => {
-                        const selKey = `noball:${r}`;
+                    {(extraMenu === "noball" ||
+                      extraMenu === "no_ball_running_line" ||
+                      extraMenu === "no_ball_third_bounce" ||
+                      extraMenu === "no_ball_outside_pitch") &&
+                      [0, 1, 2, 3, 4, 5, 6].map((r) => {
+                        const effReason: TclNoBallReason =
+                          extraMenu === "no_ball_running_line"
+                            ? "running_line_violation"
+                            : extraMenu === "no_ball_third_bounce"
+                              ? "third_bounce"
+                              : extraMenu === "no_ball_outside_pitch"
+                                ? "outside_pitch_area"
+                                : noBallReasonDraft;
+                        const effSpecial: TclSpecialRule | null =
+                          extraMenu === "noball" ? null : extraMenu;
+                        const selKey = `nb:${effReason}:${r}`;
                         const isSelected = pendingBall?.key === selKey;
                         return (
                           <button
@@ -1329,8 +1587,10 @@ function LiveScorerPanel({
                             onClick={() =>
                               setPendingBall({
                                 key: selKey,
-                                label: `No Ball + ${r} (${1 + r} run${1 + r === 1 ? "" : "s"})`,
+                                label: `No Ball (${TCL_NO_BALL_REASONS.find((x) => x.id === effReason)?.shortLabel ?? effReason}) + ${r} (${1 + r}r)`,
                                 extraType: "noball",
+                                specialRule: effSpecial,
+                                noBallReason: effReason,
                                 runsBat: r,
                                 runsExtras: 1,
                               })
@@ -1346,8 +1606,12 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
-                    {(extraMenu === "bye" || extraMenu === "legbye") &&
+                    {(extraMenu === "bye" ||
+                      extraMenu === "legbye" ||
+                      extraMenu === "curtain_bye") &&
                       [1, 2, 3, 4].map((r) => {
+                        const isCurtain = extraMenu === "curtain_bye";
+                        const effExtra: ExtraType = isCurtain ? "bye" : extraMenu;
                         const selKey = `${extraMenu}:${r}`;
                         const isSelected = pendingBall?.key === selKey;
                         return (
@@ -1357,8 +1621,11 @@ function LiveScorerPanel({
                             onClick={() =>
                               setPendingBall({
                                 key: selKey,
-                                label: `${extraMenu === "bye" ? "Bye" : "Leg Bye"} +${r}`,
-                                extraType: extraMenu,
+                                label: isCurtain
+                                  ? `Behind Curtain – Bye +${r}`
+                                  : `${extraMenu === "bye" ? "Bye" : "Leg Bye"} +${r}`,
+                                extraType: effExtra,
+                                specialRule: isCurtain ? "behind_curtain_bye" : null,
                                 runsBat: 0,
                                 runsExtras: r,
                               })
@@ -1374,13 +1641,35 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
-                    <button
-                      type="button"
-                      onClick={() => setExtraMenu(null)}
-                      className="px-2.5 py-1.5 text-xs text-txt-secondary hover:text-txt-primary"
-                    >
-                      Close
-                    </button>
+                    {extraMenu === "penalty" &&
+                      [1, 2, 5].map((r) => {
+                        const selKey = `penalty:${r}`;
+                        const isSelected = pendingBall?.key === selKey;
+                        return (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() =>
+                              setPendingBall({
+                                key: selKey,
+                                label: `Penalty Runs +${r}`,
+                                extraType: "penalty",
+                                specialRule: "penalty_runs",
+                                runsBat: 0,
+                                runsExtras: r,
+                              })
+                            }
+                            className={clsx(
+                              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
+                              isSelected
+                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                : "bg-surface-card border-border hover:border-yellow-400"
+                            )}
+                          >
+                            Penalty +{r}
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -1430,6 +1719,28 @@ function LiveScorerPanel({
                             ({strikerStat?.name ?? "Striker"} vs {bowlerStat?.name ?? "Bowler"})
                           </span>
                         </p>
+                        {(() => {
+                          const preview = evaluateDeliveryOutcome({
+                            config: tclConfig,
+                            runsBat: pendingBall.runsBat,
+                            runsExtras: pendingBall.runsExtras,
+                            extraType: pendingBall.extraType,
+                            specialRule: pendingBall.specialRule,
+                            noBallReason: pendingBall.noBallReason,
+                            isFreeHit: Boolean(activeInnings.is_free_hit),
+                            legalBallsSoFar: activeInnings.legal_balls,
+                            oversLimit: selectedMatch.overs_limit,
+                          });
+                          return (
+                            <p className="text-[11px] font-mono text-txt-secondary flex flex-wrap gap-2">
+                              <span>{preview.isLegalDelivery ? "Legal Ball" : "Extra Ball (Not Legal)"}</span>
+                              <span>• {preview.strikeRotates ? "Ends Change" : "Strike Stays"}</span>
+                              {preview.nextIsFreeHit && (
+                                <span className="text-amber-300 font-bold">• Next Ball FREE HIT</span>
+                              )}
+                            </p>
+                          );
+                        })()}
                       </div>
                       <div className="flex items-center gap-2.5">
                         <button
@@ -1453,6 +1764,8 @@ function LiveScorerPanel({
                               runsBat: pendingBall.runsBat ?? 0,
                               runsExtras: pendingBall.runsExtras ?? 0,
                               extraType: pendingBall.extraType ?? null,
+                              specialRule: pendingBall.specialRule ?? null,
+                              noBallReason: pendingBall.noBallReason ?? null,
                               commentary: commentaryDraft.trim() || null,
                               shotX: selectedShot?.x ?? null,
                               shotY: selectedShot?.y ?? null,
@@ -1626,20 +1939,38 @@ function LiveScorerPanel({
             </div>
 
             <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-txt-secondary mb-1">Dismissal Type</label>
-                <select
-                  value={wicketType}
-                  onChange={(e) => setWicketType(e.target.value as WicketType)}
-                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm"
-                >
-                  {WICKET_TYPES.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {(() => {
+                const perm = getPermittedDismissals({
+                  isFreeHit: Boolean(activeInnings.is_free_hit),
+                });
+                return (
+                  <div>
+                    <label className="block text-xs text-txt-secondary mb-1">
+                      Dismissal Type (LBW Disabled in TCL)
+                    </label>
+                    {perm.blockedReason && (
+                      <p className="text-[11px] text-amber-300 mb-1.5 font-mono">
+                        {perm.blockedReason}
+                      </p>
+                    )}
+                    <select
+                      value={wicketType}
+                      onChange={(e) => setWicketType(e.target.value as WicketType)}
+                      className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm"
+                    >
+                      {TCL_WICKET_TYPES.map((w) => {
+                        const allowed = perm.allowed.includes(w.id);
+                        return (
+                          <option key={w.id} value={w.id} disabled={!allowed}>
+                            {w.label}
+                            {!allowed ? " (Blocked on Free Hit)" : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs text-txt-secondary mb-1">Dismissed Batter</label>
@@ -1761,6 +2092,18 @@ function LiveScorerPanel({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Delivery Audit & Correction Modal */}
+      {auditModalOpen && activeInnings && (
+        <BallAuditModal
+          token={token}
+          inningsId={activeInnings.id}
+          balls={innBalls}
+          players={players}
+          onClose={() => setAuditModalOpen(false)}
+          onRefresh={onRefresh}
+        />
       )}
 
       {/* Quick Add Player Modal */}
@@ -1916,12 +2259,14 @@ function FixturesManagerTab({
   token,
   matches,
   teams,
+  defaultOvers,
   onScoreMatch,
   onRefresh,
 }: {
   token: string;
   matches: CricketMatch[];
   teams: Team[];
+  defaultOvers: number;
   onScoreMatch: (matchId: string) => void;
   onRefresh: () => Promise<void>;
 }) {
@@ -1936,7 +2281,7 @@ function FixturesManagerTab({
   const [title, setTitle] = useState("League Match");
   const [stage, setStage] = useState("Group Stage");
   const [venue, setVenue] = useState("TCL Ground, Alirajpur");
-  const [oversLimit, setOversLimit] = useState(8);
+  const [oversLimit, setOversLimit] = useState(defaultOvers || 6);
   const [scheduledAt, setScheduledAt] = useState("");
   const [teamAId, setTeamAId] = useState("");
   const [teamBId, setTeamBId] = useState("");
@@ -2268,7 +2613,15 @@ function FixturesManagerTab({
 }
 
 // ─── Scorer Settings Tab ────────────────────────────────────────────────────
-function ScorerSettingsTab({ token }: { token: string }) {
+function ScorerSettingsTab({
+  token,
+  tclConfig,
+  onUpdateTclConfig,
+}: {
+  token: string;
+  tclConfig: TclRuleConfig;
+  onUpdateTclConfig: (next: TclRuleConfig) => void;
+}) {
   const [newPass, setNewPass] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -2296,7 +2649,13 @@ function ScorerSettingsTab({ token }: { token: string }) {
   };
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="max-w-3xl space-y-6">
+      <TclRulesSettingsCard
+        token={token}
+        config={tclConfig}
+        onUpdated={onUpdateTclConfig}
+      />
+
       <div className="bg-surface-card border border-border rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-2 text-gold">
           <ShieldCheck size={20} />
