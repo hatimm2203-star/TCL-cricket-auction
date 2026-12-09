@@ -10,6 +10,7 @@ import {
   FolderKanban,
   ArrowRight,
   Trophy,
+  ShieldCheck,
 } from "lucide-react";
 import clsx from "clsx";
 import { supabase } from "@/lib/supabase";
@@ -217,7 +218,7 @@ export default function Home() {
       </div>
 
       {/* AUCTION SUB-MODULE FOLDER */}
-      <div className="max-w-4xl w-full mt-5">
+      <div className="max-w-4xl w-full mt-5 space-y-3">
         <button
           onClick={() => router.push("/auction")}
           className="group relative overflow-hidden w-full flex items-center justify-between gap-4 p-5 rounded-2xl border border-border bg-surface-card hover:border-gold/50 hover:-translate-y-0.5 transition-all duration-300 text-left"
@@ -237,6 +238,29 @@ export default function Home() {
           </div>
           <span className="inline-flex items-center gap-1.5 font-display text-xs tracking-wider px-3 py-1.5 rounded-full bg-surface-secondary text-txt-secondary group-hover:text-gold shrink-0">
             OPEN FOLDER <ArrowRight size={14} />
+          </span>
+        </button>
+
+        {/* SEPARATE TEAM PORTAL ENTRY */}
+        <button
+          onClick={() => router.push("/team")}
+          className="group relative overflow-hidden w-full flex items-center justify-between gap-4 p-5 rounded-2xl border border-accent-blue/35 bg-surface-card hover:border-accent-blue hover:-translate-y-0.5 transition-all duration-300 text-left"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-surface-secondary border border-border flex items-center justify-center group-hover:bg-accent-blue/10 transition-colors shrink-0">
+              <ShieldCheck size={22} className="text-accent-blue" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-xl sm:text-2xl tracking-wider text-txt-primary group-hover:text-accent-blue transition-colors">
+                TEAM PORTAL
+              </h2>
+              <p className="text-txt-secondary text-xs sm:text-sm truncate">
+                Separate login for Team Owners, Captains &amp; Coaches — Squad Stats &amp; Opposition Scouting
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 font-display text-xs tracking-wider px-3 py-1.5 rounded-full bg-accent-blue/15 text-accent-blue shrink-0">
+            TEAM SIGN IN <ArrowRight size={14} />
           </span>
         </button>
       </div>

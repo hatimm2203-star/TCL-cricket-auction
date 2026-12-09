@@ -23,6 +23,7 @@ import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import LiveBroadcastSecurityPanel from "@/components/LiveBroadcastSecurityPanel";
 import CricHeroesImportModal from "@/components/CricHeroesImportModal";
+import AdminTeamPortalTab from "@/components/AdminTeamPortalTab";
 import {
   buildTeamSheetData,
   fetchSavedAuctionSnapshot,
@@ -39,7 +40,7 @@ import {
   checkAuctionCompletionReady,
 } from "@/lib/auctionRules";
 
-type Tab = "players" | "teams" | "management" | "settings" | "overview";
+type Tab = "players" | "teams" | "management" | "settings" | "overview" | "team_portal";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -236,6 +237,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "management", label: "Team Management", icon: Wallet },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "team_portal", label: "Team Portal Access", icon: Users },
 ];
 
   return (
@@ -393,6 +395,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
             savedSnapshot={savedSnapshot}
           />
         )}
+        {tab === "team_portal" && <AdminTeamPortalTab teams={teams} />}
       </main>
     </div>
   );

@@ -17,6 +17,7 @@ export default function RefreshToHome() {
     if (
       window.location.pathname === "/" ||
       window.location.pathname === "/auction" ||
+      window.location.pathname.startsWith("/team") ||
       window.location.pathname.startsWith("/fixtures") ||
       window.location.pathname.startsWith("/overlay") ||
       window.location.pathname.startsWith("/live/") ||

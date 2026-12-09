@@ -390,3 +390,70 @@ export interface CameraBroadcastConfig {
   obs_token_hint?: string | null;
   ice_servers_json?: RTCIceServer[] | null;
 }
+
+// ─── Team Portal & RBAC Types ──────────────────────────────────────────────
+export type PortalRole =
+  | "super_admin"
+  | "admin"
+  | "team_owner"
+  | "captain"
+  | "coach"
+  | "player";
+
+export interface AdminPermissions {
+  auction?: boolean;
+  broadcast?: boolean;
+  cameras?: boolean;
+  scoring?: boolean;
+  team_access?: boolean;
+}
+
+export interface PortalSessionUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: PortalRole;
+  teamId: string | null;
+  teamName: string | null;
+  permissions: AdminPermissions;
+  isAuthorized: boolean;
+}
+
+export interface PortalUserRecord {
+  id: string;
+  username: string;
+  displayName: string;
+  role: PortalRole;
+  teamId: string | null;
+  teamName: string | null;
+  teamColor?: string | null;
+  permissions: AdminPermissions;
+  isAuthorized: boolean;
+  isActive: boolean;
+  createdBy?: string | null;
+  lastLoginAt?: string | null;
+  createdAt?: string | null;
+}
+
+export type ScoutingNoteCategory =
+  | "general"
+  | "batting"
+  | "bowling"
+  | "matchup"
+  | "gameplan";
+
+export interface ScoutingNote {
+  id: string;
+  ownerTeamId: string;
+  targetTeamId?: string | null;
+  targetTeamName?: string | null;
+  targetPlayerId?: string | null;
+  targetPlayerName?: string | null;
+  category: ScoutingNoteCategory;
+  title: string;
+  note: string;
+  createdByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
