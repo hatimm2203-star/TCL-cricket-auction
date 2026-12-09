@@ -339,9 +339,9 @@ export interface BroadcastSecurityStatus {
   obs_token_updated_at: string | null;
 }
 
-export type CameraSlotNumber = 1 | 2 | 3;
-export type CameraResolution = "720p" | "1080p";
-export type CameraFps = 24 | 30;
+export type CameraSlotNumber = 1 | 2 | 3 | 4 | 5;
+export type CameraResolution = "720p" | "1080p" | "max";
+export type CameraFps = 24 | 30 | 60;
 export type CameraFacingMode = "user" | "environment";
 export type CameraNetworkQuality = "excellent" | "good" | "fair" | "poor" | "offline";
 
@@ -349,12 +349,17 @@ export type CameraLayoutId =
   | "cam1_full"
   | "cam2_full"
   | "cam3_full"
+  | "cam4_full"
+  | "cam5_full"
   | "split_1_2"
   | "split_1_3"
   | "split_2_3"
   | "grid_3"
+  | "grid_4"
+  | "grid_5"
   | "pip"
   | "main1_pip23"
+  | "main1_pip4"
   | "auction_plus_main";
 
 export interface CameraSlotState {
@@ -366,6 +371,11 @@ export interface CameraSlotState {
   facing_mode: CameraFacingMode;
   resolution: CameraResolution;
   fps: CameraFps;
+  zoom_level?: number;
+  max_zoom?: number;
+  hardware_max_zoom?: number;
+  night_boost?: boolean;
+  torch_enabled?: boolean;
   network_quality: CameraNetworkQuality;
   bitrate_kbps: number | null;
   packet_loss: number | null;
@@ -383,6 +393,8 @@ export interface CameraBroadcastConfig {
   main_slot: CameraSlotNumber;
   secondary_slot: CameraSlotNumber;
   third_slot: CameraSlotNumber;
+  fourth_slot?: CameraSlotNumber;
+  fifth_slot?: CameraSlotNumber;
   active_layout: CameraLayoutId;
   primary_mic_slot: CameraSlotNumber | null;
   obs_output_enabled?: boolean;

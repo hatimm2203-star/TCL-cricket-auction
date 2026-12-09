@@ -23,7 +23,7 @@ import { supabase } from "@/lib/supabase";
 import { clearSession, getSession, setSession } from "@/lib/session";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
-import { getEffectiveIceServers } from "@/lib/cameraLayouts";
+import { CAMERA_SLOTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
 import { useLiveMatches } from "@/lib/useLiveMatchData";
 import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
@@ -174,7 +174,8 @@ export default function LiveBroadcastControlPage() {
 
   const handleCameraControlUpdate = useCallback(
     async (payload: Record<string, unknown>, message?: string) => {
-      if (!sessionToken || savingCamera) return;
+      if (!sessionToken) return;
+      if (savingCamera && payload.control_slot === undefined) return;
       setSavingCamera(true);
       try {
         const { data, error } = await supabase.rpc("update_live_camera_control", {
@@ -199,7 +200,10 @@ export default function LiveBroadcastControlPage() {
     const keepMultiView =
       cameraConfig.active_layout === "pip" ||
       cameraConfig.active_layout === "auction_plus_main" ||
-      cameraConfig.active_layout === "grid_3";
+      cameraConfig.active_layout === "grid_3" ||
+      cameraConfig.active_layout === "grid_4" ||
+      cameraConfig.active_layout === "grid_5" ||
+      cameraConfig.active_layout === "main1_pip4";
     const nextLayout = keepMultiView
       ? cameraConfig.active_layout
       : (`cam${num}_full` as CameraLayoutId);
@@ -542,14 +546,17 @@ export default function LiveBroadcastControlPage() {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-gold flex items-center gap-1.5 mr-1">
                   <Video size={14} className="text-accent-green" /> Quick Camera Switch:
                 </span>
-                {([1, 2, 3] as CameraSlotNumber[]).map((num) => {
+                {CAMERA_SLOTS.map((num) => {
                   const slot = cameraSlots.find((s) => s.slot_number === num);
                   const fullId = `cam${num}_full` as CameraLayoutId;
                   const isActive =
                     cameraConfig.active_layout === fullId ||
                     ((cameraConfig.active_layout === "pip" ||
                       cameraConfig.active_layout === "auction_plus_main" ||
-                      cameraConfig.active_layout === "grid_3") &&
+                      cameraConfig.active_layout === "grid_3" ||
+                      cameraConfig.active_layout === "grid_4" ||
+                      cameraConfig.active_layout === "grid_5" ||
+                      cameraConfig.active_layout === "main1_pip4") &&
                       cameraConfig.main_slot === num);
                   return (
                     <button
@@ -589,7 +596,9 @@ export default function LiveBroadcastControlPage() {
                 {(
                   [
                     ["split_1_2", "Split 1+2"],
-                    ["grid_3", "3-Cam Grid"],
+                    ["grid_3", "3-Cam"],
+                    ["grid_4", "4-Cam"],
+                    ["grid_5", "5-Cam"],
                     ["pip", "PiP"],
                     ["auction_plus_main", "Scorecard + Main"],
                   ] as const

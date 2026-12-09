@@ -1,19 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import clsx from "clsx";
 import {
+  Flashlight,
   LayoutGrid,
   Mic,
   MicOff,
   RotateCcw,
+  Sparkles,
   Video,
   Volume2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import { CAMERA_LAYOUTS } from "@/lib/cameraLayouts";
+import { CAMERA_LAYOUTS, CAMERA_SLOTS } from "@/lib/cameraLayouts";
+import { sendCameraRemoteControl } from "@/lib/cameraWebRTC";
 import CameraStageView from "@/components/CameraStageView";
 import type {
   CameraBroadcastConfig,
+  CameraFps,
   CameraLayoutId,
+  CameraResolution,
   CameraSlotNumber,
   CameraSlotState,
 } from "@/types";
@@ -37,6 +45,9 @@ export default function LiveCameraControlPanel({
   onReturnToMainAuctionLayout,
 }: LiveCameraControlPanelProps) {
   const updateControl = onUpdateControl;
+  const [controlSlot, setControlSlot] = useState<CameraSlotNumber>(
+    config?.main_slot ?? 1
+  );
 
   if (!config) {
     return (
@@ -45,6 +56,36 @@ export default function LiveCameraControlPanel({
       </section>
     );
   }
+
+  const activeControlSlot = slots.find((s) => s.slot_number === controlSlot);
+  const currentZoom = Number(activeControlSlot?.zoom_level ?? 1);
+  const maxZoom = Math.max(8, Number(activeControlSlot?.max_zoom ?? 8));
+  const hwMaxZoom = Number(activeControlSlot?.hardware_max_zoom ?? 1);
+  const nightBoost = Boolean(activeControlSlot?.night_boost);
+  const torchEnabled = Boolean(activeControlSlot?.torch_enabled);
+
+  const pushRemoteCamera = async (
+    patch: {
+      zoom_level?: number;
+      night_boost?: boolean;
+      torch_enabled?: boolean;
+      resolution?: CameraResolution;
+      fps?: CameraFps;
+    },
+    toastMsg?: string
+  ) => {
+    sendCameraRemoteControl({
+      slotNumber: controlSlot,
+      ...patch,
+    }).catch(() => {});
+    await updateControl(
+      {
+        control_slot: controlSlot,
+        ...patch,
+      },
+      toastMsg
+    );
+  };
 
   return (
     <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-5">
@@ -88,24 +129,26 @@ export default function LiveCameraControlPanel({
       {/* Quick Direct Camera Switch */}
       <div className="space-y-2">
         <p className="text-xs uppercase tracking-wider text-txt-secondary font-semibold">
-          Quick Full-Screen Camera Switch
+          Quick Full-Screen Camera Switch (5 Cameras)
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {([1, 2, 3] as CameraSlotNumber[]).map((num) => {
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {CAMERA_SLOTS.map((num) => {
             const slot = slots.find((s) => s.slot_number === num);
             const fullId = `cam${num}_full` as CameraLayoutId;
             const isSelected = config.active_layout === fullId || config.main_slot === num;
+            const zoomVal = Number(slot?.zoom_level ?? 1);
             return (
               <button
                 key={num}
                 type="button"
                 disabled={saving}
-                onClick={() =>
+                onClick={() => {
+                  setControlSlot(num);
                   updateControl(
                     { active_layout: fullId, main_slot: num },
                     `Switched to Camera 0${num}`
-                  )
-                }
+                  );
+                }}
                 className={clsx(
                   "rounded-xl p-3 border text-left transition-all",
                   config.active_layout === fullId
@@ -128,19 +171,210 @@ export default function LiveCameraControlPanel({
                     )}
                   />
                 </div>
-                <p className="text-xs text-txt-secondary truncate mt-0.5">
-                  {slot?.camera_name ?? `Camera 0${num}`}
-                </p>
+                <div className="flex items-center justify-between gap-1 mt-0.5">
+                  <p className="text-xs text-txt-secondary truncate">
+                    {slot?.camera_name ?? `Camera 0${num}`}
+                  </p>
+                  {zoomVal > 1.05 && (
+                    <span className="text-[10px] font-mono text-gold shrink-0">
+                      {zoomVal.toFixed(1)}×
+                    </span>
+                  )}
+                </div>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* All 10 Camera Layouts */}
+      {/* Remote Zoom, Night Tournament & Quality Controls */}
+      <div className="rounded-xl bg-surface-secondary/50 border border-gold/35 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-gold font-bold flex items-center gap-1.5">
+              <ZoomIn size={14} /> Remote Lens Zoom, Night Boost &amp; Quality
+            </p>
+            <p className="text-[11px] text-txt-secondary mt-0.5">
+              Synced live with phone operator for{" "}
+              <span className="text-white font-semibold">
+                Camera 0{controlSlot} ({activeControlSlot?.camera_name ?? `Camera 0${controlSlot}`})
+              </span>
+              {hwMaxZoom > 1.05
+                ? ` • Optical ${hwMaxZoom.toFixed(1)}× / Max ${maxZoom}×`
+                : ` • Hybrid Max ${maxZoom}×`}
+            </p>
+          </div>
+          <div className="flex items-center gap-1 flex-wrap">
+            {CAMERA_SLOTS.map((num) => (
+              <button
+                key={num}
+                type="button"
+                onClick={() => setControlSlot(num)}
+                className={clsx(
+                  "px-2.5 py-1 rounded-md text-[11px] font-mono font-bold border transition-colors",
+                  controlSlot === num
+                    ? "bg-gold text-surface-primary border-gold"
+                    : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                )}
+              >
+                CAM 0{num}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-1 min-w-[230px]">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                pushRemoteCamera({
+                  zoom_level: Math.max(1, Number((currentZoom - 0.5).toFixed(1))),
+                })
+              }
+              className="p-2 rounded-lg bg-surface-card border border-border text-txt-primary hover:border-gold disabled:opacity-50"
+              title="Zoom Out"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <input
+              type="range"
+              min={1}
+              max={maxZoom}
+              step={0.1}
+              value={currentZoom}
+              onChange={(e) =>
+                pushRemoteCamera({ zoom_level: Number(e.target.value) })
+              }
+              className="flex-1 accent-gold cursor-pointer"
+            />
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                pushRemoteCamera({
+                  zoom_level: Math.min(maxZoom, Number((currentZoom + 0.5).toFixed(1))),
+                })
+              }
+              className="p-2 rounded-lg bg-surface-card border border-border text-txt-primary hover:border-gold disabled:opacity-50"
+              title="Zoom In"
+            >
+              <ZoomIn size={14} />
+            </button>
+            <span className="font-mono text-sm font-bold text-gold w-12 text-right">
+              {currentZoom.toFixed(1)}×
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[1, 2, 3, 5, maxZoom].map((preset, idx) => {
+              const label = idx === 4 ? "MAX" : `${preset}×`;
+              const active = Math.abs(currentZoom - preset) < 0.15;
+              return (
+                <button
+                  key={`${preset}-${idx}`}
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    pushRemoteCamera(
+                      { zoom_level: preset },
+                      `Cam 0${controlSlot} zoom: ${preset.toFixed(1)}×`
+                    )
+                  }
+                  className={clsx(
+                    "px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors disabled:opacity-50",
+                    active
+                      ? "bg-gold text-surface-primary border-gold"
+                      : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() =>
+              pushRemoteCamera(
+                { night_boost: !nightBoost },
+                `Cam 0${controlSlot} Night Boost ${!nightBoost ? "ON" : "OFF"}`
+              )
+            }
+            className={clsx(
+              "flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50",
+              nightBoost
+                ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                : "bg-surface-card border-border text-txt-secondary hover:text-white"
+            )}
+          >
+            <Sparkles size={13} />
+            Night Boost: {nightBoost ? "ON" : "OFF"}
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() =>
+              pushRemoteCamera(
+                { torch_enabled: !torchEnabled },
+                `Cam 0${controlSlot} Torch ${!torchEnabled ? "ON" : "OFF"}`
+              )
+            }
+            className={clsx(
+              "flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50",
+              torchEnabled
+                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                : "bg-surface-card border-border text-txt-secondary hover:text-white"
+            )}
+          >
+            <Flashlight size={13} />
+            Torch: {torchEnabled ? "ON" : "OFF"}
+          </button>
+
+          <select
+            value={activeControlSlot?.resolution ?? "1080p"}
+            disabled={saving}
+            onChange={(e) =>
+              pushRemoteCamera(
+                { resolution: e.target.value as CameraResolution },
+                `Cam 0${controlSlot} Resolution: ${e.target.value}`
+              )
+            }
+            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-white focus:outline-none focus:border-gold"
+          >
+            <option value="max">MAX (Up to 4K)</option>
+            <option value="1080p">1080p Full HD</option>
+            <option value="720p">720p Balanced</option>
+          </select>
+
+          <select
+            value={activeControlSlot?.fps ?? 30}
+            disabled={saving}
+            onChange={(e) =>
+              pushRemoteCamera(
+                { fps: Number(e.target.value) as CameraFps },
+                `Cam 0${controlSlot} FPS: ${e.target.value}`
+              )
+            }
+            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-white focus:outline-none focus:border-gold"
+          >
+            <option value={60}>60 FPS (Smooth)</option>
+            <option value={30}>30 FPS (Night)</option>
+            <option value={24}>24 FPS (Low-Light)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* All Camera Layouts */}
       <div className="space-y-2">
         <p className="text-xs uppercase tracking-wider text-txt-secondary font-semibold flex items-center gap-1.5">
-          <LayoutGrid size={13} className="text-gold" /> Camera Layouts (10 Presets)
+          <LayoutGrid size={13} className="text-gold" /> Camera Layouts ({CAMERA_LAYOUTS.length} Presets)
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {CAMERA_LAYOUTS.map((layout) => {
@@ -194,8 +428,8 @@ export default function LiveCameraControlPanel({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {([1, 2, 3] as CameraSlotNumber[]).map((num) => {
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {CAMERA_SLOTS.map((num) => {
             const slot = slots.find((s) => s.slot_number === num);
             const isActiveMic = config.primary_mic_slot === num && !slot?.audio_muted;
             return (
