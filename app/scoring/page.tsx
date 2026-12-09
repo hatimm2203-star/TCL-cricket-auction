@@ -684,6 +684,38 @@ function LiveScorerPanel({
     }
   };
 
+  const handleResetMatch = async () => {
+    if (!selectedMatch || busy) return;
+    if (
+      !confirm(
+        `Clear ALL recorded balls, innings, and scores for Match #${selectedMatch.match_number}? The fixture stays ready to start fresh.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("scoring_reset_match", {
+        p_token: token,
+        p_match_id: selectedMatch.id,
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to clear match");
+        return;
+      }
+      lastSetupKeyRef.current = "";
+      setPendingBall(null);
+      setExtraMenu(null);
+      setSelectedShot(null);
+      setCommentaryDraft("");
+      setCommentaryEdited(false);
+      toast.success(`Match #${selectedMatch.match_number} cleared & reset!`);
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleUpdatePlayers = async (opts: {
     strikerId?: string | null;
     nonStrikerId?: string | null;
@@ -885,6 +917,15 @@ function LiveScorerPanel({
               {selectedMatch.is_broadcast_featured
                 ? "ON AIR IN BROADCAST ✓"
                 : "SEND LIVE TO BROADCAST & OBS"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleResetMatch}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-accent-red/40 bg-accent-red/10 text-accent-red hover:bg-accent-red/20 text-xs font-semibold transition-colors disabled:opacity-40"
+              title="Clear all balls and innings for this test match"
+            >
+              <RotateCcw size={13} /> Clear / Reset Match
             </button>
           </div>
         )}
@@ -2587,6 +2628,34 @@ function FixturesManagerTab({
                 >
                   <Play size={12} /> Score Match
                 </button>
+                {m.status !== "scheduled" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (
+                        !confirm(
+                          `Clear ALL scores, innings, and balls for Match #${m.match_number}?`
+                        )
+                      ) {
+                        return;
+                      }
+                      const { data, error } = await supabase.rpc("scoring_reset_match", {
+                        p_token: token,
+                        p_match_id: m.id,
+                      });
+                      if (error || data?.error) {
+                        toast.error(data?.error || error?.message || "Failed to clear match");
+                        return;
+                      }
+                      toast.success(`Match #${m.match_number} cleared!`);
+                      await onRefresh();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-accent-red/40 text-accent-red hover:bg-accent-red/10 text-xs font-semibold"
+                    title="Clear test match score"
+                  >
+                    <RotateCcw size={12} /> Clear
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => startEdit(m)}
