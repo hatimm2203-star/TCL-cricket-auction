@@ -106,6 +106,7 @@ export type ScoringBroadcastMode =
   | "most_wickets"
   | "mvp_leaderboard"
   | "leaderboards"
+  | "player_card"
   | "player_records"
   | "match_results"
   | "historical_stats"
@@ -311,6 +312,10 @@ export interface BroadcastSettings {
   broadcast_mode: BroadcastMode;
   overlay_theme: OverlayTheme;
   show_player_card: boolean;
+  show_incoming_player_card?: boolean;
+  featured_player_id?: string | null;
+  featured_player_role?: string | null;
+  featured_player_at?: string | null;
   show_team_strip: boolean;
   show_recent_bids: boolean;
   show_timer: boolean;

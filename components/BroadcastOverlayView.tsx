@@ -33,6 +33,7 @@ const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMod
   "most_wickets",
   "mvp_leaderboard",
   "leaderboards",
+  "player_card",
   "player_records",
   "match_results",
   "historical_stats",
@@ -288,6 +289,10 @@ export default function BroadcastOverlayView({
             showScorebug={broadcastSettings.show_player_card}
             showCommentary={broadcastSettings.show_recent_bids}
             showStageBadge={broadcastSettings.show_round_banner}
+            showIncomingPlayerCard={broadcastSettings.show_incoming_player_card ?? true}
+            featuredPlayerId={broadcastSettings.featured_player_id ?? null}
+            featuredPlayerRole={broadcastSettings.featured_player_role ?? null}
+            featuredPlayerAt={broadcastSettings.featured_player_at ?? null}
             aiWindowSpec={broadcastSettings.ai_window_spec ?? null}
           />
         ) : broadcastSettings.broadcast_mode === "standby" ? (

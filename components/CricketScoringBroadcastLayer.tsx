@@ -36,6 +36,11 @@ import {
   WormGraphScene,
 } from "@/components/broadcast/CricketGraphsScenes";
 import {
+  IncomingPlayerPopupCard,
+  PlayerCardBroadcastScene,
+  type IncomingPlayerEvent,
+} from "@/components/broadcast/PlayerCardScene";
+import {
   getBallBadgeClass,
   INNER_TILE_BG,
   PANEL_BG,
@@ -56,6 +61,10 @@ interface CricketScoringBroadcastLayerProps {
   showScorebug?: boolean;
   showCommentary?: boolean;
   showStageBadge?: boolean;
+  showIncomingPlayerCard?: boolean;
+  featuredPlayerId?: string | null;
+  featuredPlayerRole?: string | null;
+  featuredPlayerAt?: string | null;
   aiWindowSpec?: AiBroadcastSpec | null;
 }
 
@@ -67,6 +76,10 @@ export default function CricketScoringBroadcastLayer({
   showScorebug = true,
   showCommentary = true,
   showStageBadge = true,
+  showIncomingPlayerCard = true,
+  featuredPlayerId = null,
+  featuredPlayerRole = null,
+  featuredPlayerAt = null,
   aiWindowSpec = null,
 }: CricketScoringBroadcastLayerProps) {
   const { matches, innings, balls, featuredMatch } = useLiveMatches(1500);
@@ -140,6 +153,113 @@ export default function CricketScoringBroadcastLayer({
     const timer = setTimeout(() => setCelebration(null), 4500);
     return () => clearTimeout(timer);
   }, [latestBall, allPlayers]);
+
+  // Auto-trigger Incoming Player Card whenever a new batter or bowler enters
+  const lastFeaturedKeyRef = useRef<string | null>(null);
+  const prevCreaseRef = useRef<{
+    inningsId: string;
+    striker: string | null;
+    nonStriker: string | null;
+    bowler: string | null;
+  } | null>(null);
+  const [incomingEvent, setIncomingEvent] = useState<IncomingPlayerEvent | null>(null);
+
+  const normalizeRole = (raw?: string | null): IncomingPlayerEvent["role"] => {
+    if (
+      raw === "striker" ||
+      raw === "non_striker" ||
+      raw === "bowler" ||
+      raw === "batter" ||
+      raw === "spotlight"
+    ) {
+      return raw;
+    }
+    return "batter";
+  };
+
+  useEffect(() => {
+    if (!showIncomingPlayerCard || !featuredPlayerId || !featuredPlayerAt) return;
+    const key = `${featuredPlayerId}:${featuredPlayerAt}`;
+    const ageMs = Date.now() - Date.parse(featuredPlayerAt);
+
+    if (lastFeaturedKeyRef.current === null) {
+      lastFeaturedKeyRef.current = key;
+      if (Number.isFinite(ageMs) && ageMs >= -5000 && ageMs <= 15000) {
+        setIncomingEvent({
+          playerId: featuredPlayerId,
+          role: normalizeRole(featuredPlayerRole),
+          eventKey: key,
+        });
+      }
+      return;
+    }
+
+    if (lastFeaturedKeyRef.current === key) return;
+    lastFeaturedKeyRef.current = key;
+    if (!Number.isFinite(ageMs) || ageMs <= 30000) {
+      setIncomingEvent({
+        playerId: featuredPlayerId,
+        role: normalizeRole(featuredPlayerRole),
+        eventKey: key,
+      });
+    }
+  }, [showIncomingPlayerCard, featuredPlayerId, featuredPlayerRole, featuredPlayerAt]);
+
+  // Fallback detector directly on match_innings player changes (non-swap)
+  useEffect(() => {
+    if (!showIncomingPlayerCard || !activeInnings) return;
+    const cur = {
+      inningsId: activeInnings.id,
+      striker: activeInnings.striker_player_id ?? null,
+      nonStriker: activeInnings.non_striker_player_id ?? null,
+      bowler: activeInnings.current_bowler_id ?? null,
+    };
+    const prev = prevCreaseRef.current;
+    if (!prev || prev.inningsId !== cur.inningsId) {
+      prevCreaseRef.current = cur;
+      return;
+    }
+
+    let detected: { playerId: string; role: IncomingPlayerEvent["role"] } | null = null;
+    if (cur.striker && cur.striker !== prev.striker && cur.striker !== prev.nonStriker) {
+      detected = { playerId: cur.striker, role: "striker" };
+    } else if (
+      cur.nonStriker &&
+      cur.nonStriker !== prev.nonStriker &&
+      cur.nonStriker !== prev.striker
+    ) {
+      detected = { playerId: cur.nonStriker, role: "non_striker" };
+    } else if (cur.bowler && cur.bowler !== prev.bowler) {
+      detected = { playerId: cur.bowler, role: "bowler" };
+    }
+
+    prevCreaseRef.current = cur;
+
+    if (detected) {
+      setIncomingEvent((existing) =>
+        existing?.playerId === detected.playerId && existing.role === detected.role
+          ? existing
+          : {
+              playerId: detected.playerId,
+              role: detected.role,
+              eventKey: `local-${detected.playerId}-${Date.now()}`,
+            }
+      );
+    }
+  }, [
+    showIncomingPlayerCard,
+    activeInnings,
+    activeInnings?.id,
+    activeInnings?.striker_player_id,
+    activeInnings?.non_striker_player_id,
+    activeInnings?.current_bowler_id,
+  ]);
+
+  useEffect(() => {
+    if (!incomingEvent) return;
+    const timer = setTimeout(() => setIncomingEvent(null), 10000);
+    return () => clearTimeout(timer);
+  }, [incomingEvent]);
 
   const battingCard = useMemo(
     () =>
@@ -337,6 +457,23 @@ export default function CricketScoringBroadcastLayer({
     );
   }
 
+  if (mode === "player_card") {
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        <PlayerCardBroadcastScene
+          featuredPlayerId={featuredPlayerId}
+          featuredPlayerRole={featuredPlayerRole}
+          featuredMatch={featuredMatch}
+          activeInnings={activeInnings}
+          innBalls={innBalls}
+          teams={teams}
+          allPlayers={allPlayers}
+          hasTicker={hasTicker}
+        />
+      </div>
+    );
+  }
+
   if (mode === "player_records") {
     return (
       <div className="absolute inset-0 pointer-events-none">
@@ -431,6 +568,22 @@ export default function CricketScoringBroadcastLayer({
           showScorebug={showScorebug}
         />
       )}
+
+      {/* Animated Incoming New Player Arrival Card */}
+      {mode === "live_scoring" &&
+        showIncomingPlayerCard &&
+        incomingEvent &&
+        !celebration && (
+          <IncomingPlayerPopupCard
+            event={incomingEvent}
+            featuredMatch={featuredMatch}
+            activeInnings={activeInnings}
+            innBalls={innBalls}
+            teams={teams}
+            allPlayers={allPlayers}
+            bottomPx={bottomPx + (latestBall?.commentary && showCommentary ? 142 : 104)}
+          />
+        )}
 
       {/* Animated 4 / 6 / Wicket Stinger */}
       {celebration && (

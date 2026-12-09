@@ -44,6 +44,7 @@ import type {
 
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
   { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Live score, batters, bowler, this over & alerts" },
+  { id: "player_card", label: "Player Card Spotlight", desc: "Incoming & spotlight player card with photo & career stats" },
   { id: "match_scorecard", label: "Full Match Scorecard", desc: "1st & 2nd innings batting, bowling & FoW" },
   { id: "batting_stats", label: "Batting Statistics", desc: "Dedicated batting card, dismissals & strike rates" },
   { id: "bowling_stats", label: "Bowling Statistics", desc: "Dedicated bowling figures, maidens & economy" },
@@ -102,6 +103,7 @@ export default function LiveBroadcastControlPage() {
   const { matches, innings, balls, featuredMatch } = useLiveMatches(2000);
   const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
   const [previewMode, setPreviewMode] = useState<"combined" | "overlay_only" | "ground_led">("combined");
+  const [spotlightPlayerId, setSpotlightPlayerId] = useState<string>("");
 
   const iceServers = useMemo(
     () => getEffectiveIceServers(cameraConfig?.ice_servers_json ?? null),
@@ -713,9 +715,64 @@ export default function LiveBroadcastControlPage() {
             </div>
             <p className="text-[11px] text-txt-secondary">
               OBS tip: Append <code className="text-gold">&amp;scene=most_runs</code> (or any mode ID like{" "}
-              <code className="text-gold">points_table</code>, <code className="text-gold">mvp_leaderboard</code>,{" "}
-              <code className="text-gold">commentary_feed</code>) to <code className="text-gold">/overlay?token=...</code> to lock a dedicated OBS Browser Source window.
+              <code className="text-gold">player_card</code>, <code className="text-gold">points_table</code>,{" "}
+              <code className="text-gold">mvp_leaderboard</code>, <code className="text-gold">commentary_feed</code>) to <code className="text-gold">/overlay?token=...</code> to lock a dedicated OBS Browser Source window.
             </p>
+
+            {/* Manual Spotlight / Incoming Player Card Trigger */}
+            <div className="pt-3 border-t border-border/70 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-xs font-bold uppercase tracking-wider text-gold">
+                  Live Player Card Spotlight &amp; Auto-Arrival
+                </p>
+                <span className="text-[10px] font-mono text-txt-secondary">
+                  Auto-triggers on any new batter / bowler in Scoring Admin
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={spotlightPlayerId || draft.featured_player_id || ""}
+                  onChange={(e) => setSpotlightPlayerId(e.target.value)}
+                  className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-white focus:outline-none focus:border-gold"
+                >
+                  <option value="">Select any player to spotlight...</option>
+                  {allPlayers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.role})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={saving || !(spotlightPlayerId || draft.featured_player_id)}
+                  onClick={() =>
+                    persistSettings({
+                      featured_player_id: spotlightPlayerId || draft.featured_player_id,
+                      featured_player_role: "spotlight",
+                      show_incoming_player_card: true,
+                      broadcast_mode: "live_scoring",
+                    })
+                  }
+                  className="px-3 py-2 rounded-lg bg-accent-green/20 border border-accent-green/60 text-accent-green hover:bg-accent-green/30 text-xs font-semibold transition-colors disabled:opacity-40"
+                >
+                  Pop Arrival Card
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || !(spotlightPlayerId || draft.featured_player_id)}
+                  onClick={() =>
+                    persistSettings({
+                      featured_player_id: spotlightPlayerId || draft.featured_player_id,
+                      featured_player_role: "spotlight",
+                      broadcast_mode: "player_card",
+                    })
+                  }
+                  className="px-3 py-2 rounded-lg bg-gold text-surface-primary hover:bg-gold-dim text-xs font-bold transition-colors disabled:opacity-40"
+                >
+                  Show Full Card
+                </button>
+              </div>
+            </div>
           </section>
 
           {/* Overlay Configuration */}
@@ -758,6 +815,7 @@ export default function LiveBroadcastControlPage() {
               {(
                 [
                   ["show_player_card", "Live Scorebug"],
+                  ["show_incoming_player_card", "Auto New-Player Card"],
                   ["show_recent_bids", "Live Ball Commentary"],
                   ["show_round_banner", "Match Stage Pill"],
                   ["show_sponsor", "Sponsor Branding"],
