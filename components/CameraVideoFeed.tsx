@@ -44,6 +44,13 @@ export default function CameraVideoFeed({
   }, [muted]);
 
   const isLive = Boolean(stream && slot?.is_connected && slot?.enabled);
+  const targetZoom = Math.max(1, Number(slot?.zoom_level ?? 1));
+  const hwMaxZoom = Math.max(1, Number(slot?.hardware_max_zoom ?? 1));
+  const digitalScale =
+    hwMaxZoom > 1.05
+      ? Math.max(1, Number((targetZoom / hwMaxZoom).toFixed(2)))
+      : targetZoom;
+  const nightBoost = Boolean(slot?.night_boost);
 
   return (
     <div
@@ -59,7 +66,14 @@ export default function CameraVideoFeed({
           autoPlay
           playsInline
           muted={muted}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover transition-transform duration-150"
+          style={{
+            transform: digitalScale > 1.01 ? `scale(${digitalScale})` : undefined,
+            transformOrigin: "center center",
+            filter: nightBoost
+              ? "brightness(1.12) contrast(1.08) saturate(1.06)"
+              : undefined,
+          }}
         />
       ) : !transparentOffline ? (
         <div className="flex flex-col items-center justify-center text-center p-4 gap-2 text-txt-secondary">
@@ -86,6 +100,16 @@ export default function CameraVideoFeed({
           />
           <span>CAM 0{slot.slot_number}</span>
           <span className="text-gold">{slot.camera_name}</span>
+          {targetZoom > 1.05 && (
+            <span className="text-[10px] font-mono text-gold bg-gold/15 px-1.5 py-0.5 rounded">
+              {targetZoom.toFixed(1)}×
+            </span>
+          )}
+          {nightBoost && (
+            <span className="text-[10px] font-mono text-sky-300 bg-sky-500/15 px-1.5 py-0.5 rounded">
+              NIGHT
+            </span>
+          )}
           {muted ? (
             <VolumeX size={12} className="text-slate-400" />
           ) : (

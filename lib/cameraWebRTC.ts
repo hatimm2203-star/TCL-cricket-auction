@@ -3,11 +3,78 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type {
+  CameraFps,
   CameraNetworkQuality,
   CameraResolution,
   CameraSlotNumber,
   CameraSlotState,
 } from "@/types";
+
+export interface CameraRemoteControlPayload {
+  slotNumber: CameraSlotNumber;
+  zoom_level?: number;
+  night_boost?: boolean;
+  torch_enabled?: boolean;
+  resolution?: CameraResolution;
+  fps?: CameraFps;
+}
+
+export async function sendCameraRemoteControl(
+  payload: CameraRemoteControlPayload
+): Promise<void> {
+  const topic = `tcl-camera-room-${payload.slotNumber}`;
+  const fullTopic = `realtime:${topic}`;
+  const existing = supabase.getChannels().find((c) => c.topic === fullTopic);
+  const messagePayload = {
+    type: "camera-remote-control",
+    ...payload,
+  };
+
+  if (existing) {
+    try {
+      await existing.send({
+        type: "broadcast",
+        event: "signal",
+        payload: messagePayload,
+      });
+    } catch {
+      // Ignore transient broadcast errors; heartbeat DB target sync backs it up
+    }
+    return;
+  }
+
+  const ch = supabase.channel(topic, { config: { broadcast: { self: false } } });
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const timeout = setTimeout(() => {
+      supabase.removeChannel(ch);
+      finish();
+    }, 2000);
+
+    ch.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        ch.send({
+          type: "broadcast",
+          event: "signal",
+          payload: messagePayload,
+        })
+          .catch(() => {})
+          .finally(() => {
+            clearTimeout(timeout);
+            setTimeout(() => {
+              supabase.removeChannel(ch);
+              finish();
+            }, 250);
+          });
+      }
+    });
+  });
+}
 
 export interface CameraStatsSample {
   bitrateKbps: number | null;
@@ -26,6 +93,7 @@ interface PublisherOptions {
   resolution: CameraResolution;
   iceServers: RTCIceServer[];
   onStatsSample?: (stats: CameraStatsSample) => void;
+  onRemoteControl?: (command: CameraRemoteControlPayload) => void;
 }
 
 function classifyQuality(
@@ -45,7 +113,12 @@ function classifyQuality(
 }
 
 function applyBitrateCap(pc: RTCPeerConnection, resolution: CameraResolution) {
-  const maxBitrate = resolution === "1080p" ? 2_200_000 : 1_100_000;
+  const maxBitrate =
+    resolution === "max"
+      ? 6_500_000
+      : resolution === "1080p"
+        ? 4_200_000
+        : 2_000_000;
   for (const sender of pc.getSenders()) {
     if (sender.track?.kind !== "video") continue;
     try {
@@ -54,7 +127,7 @@ function applyBitrateCap(pc: RTCPeerConnection, resolution: CameraResolution) {
         params.encodings = [{}];
       }
       params.encodings[0].maxBitrate = maxBitrate;
-      params.degradationPreference = "maintain-framerate";
+      params.degradationPreference = "maintain-resolution";
       sender.setParameters(params).catch(() => {});
     } catch {
       // Some mobile Safari versions restrict setParameters selectively
@@ -71,6 +144,7 @@ export function useCameraPublisher({
   resolution,
   iceServers,
   onStatsSample,
+  onRemoteControl,
 }: PublisherOptions) {
   const [viewerCount, setViewerCount] = useState(0);
   const streamRef = useRef<MediaStream | null>(stream);
@@ -79,6 +153,7 @@ export function useCameraPublisher({
   const resolutionRef = useRef<CameraResolution>(resolution);
   const iceServersRef = useRef<RTCIceServer[]>(iceServers);
   const onStatsRef = useRef(onStatsSample);
+  const onRemoteControlRef = useRef(onRemoteControl);
 
   streamRef.current = stream;
   signalKeyRef.current = signalKey;
@@ -86,6 +161,7 @@ export function useCameraPublisher({
   resolutionRef.current = resolution;
   iceServersRef.current = iceServers;
   onStatsRef.current = onStatsSample;
+  onRemoteControlRef.current = onRemoteControl;
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -215,6 +291,10 @@ export function useCameraPublisher({
     channel
       .on("broadcast", { event: "signal" }, async ({ payload }) => {
         if (!payload || payload.slotNumber !== slotNumber) return;
+        if (payload.type === "camera-remote-control") {
+          onRemoteControlRef.current?.(payload as CameraRemoteControlPayload);
+          return;
+        }
         if (!signalKeyRef.current || payload.signalKey !== signalKeyRef.current) return;
 
         if (payload.type === "viewer-join" && payload.viewerId) {
@@ -384,6 +464,8 @@ export function useCameraViewer({
     1: 0,
     2: 0,
     3: 0,
+    4: 0,
+    5: 0,
   });
 
   const iceServersRef = useRef<RTCIceServer[]>(iceServers);
@@ -400,6 +482,8 @@ export function useCameraViewer({
   const slot1 = slots.find((s) => s.slot_number === 1);
   const slot2 = slots.find((s) => s.slot_number === 2);
   const slot3 = slots.find((s) => s.slot_number === 3);
+  const slot4 = slots.find((s) => s.slot_number === 4);
+  const slot5 = slots.find((s) => s.slot_number === 5);
 
   const slotConfigs = useMemo(
     () => [
@@ -430,6 +514,24 @@ export function useCameraViewer({
         sessionId: slot3?.active_session_id ?? null,
         tick: reconnectTicks[3],
       },
+      {
+        slotNumber: 4 as CameraSlotNumber,
+        active: Boolean(
+          enabled && slot4?.is_connected && slot4?.enabled && slot4?.signal_key && slot4?.active_session_id
+        ),
+        signalKey: slot4?.signal_key ?? null,
+        sessionId: slot4?.active_session_id ?? null,
+        tick: reconnectTicks[4],
+      },
+      {
+        slotNumber: 5 as CameraSlotNumber,
+        active: Boolean(
+          enabled && slot5?.is_connected && slot5?.enabled && slot5?.signal_key && slot5?.active_session_id
+        ),
+        signalKey: slot5?.signal_key ?? null,
+        sessionId: slot5?.active_session_id ?? null,
+        tick: reconnectTicks[5],
+      },
     ],
     [
       enabled,
@@ -445,11 +547,19 @@ export function useCameraViewer({
       slot3?.enabled,
       slot3?.signal_key,
       slot3?.active_session_id,
+      slot4?.is_connected,
+      slot4?.enabled,
+      slot4?.signal_key,
+      slot4?.active_session_id,
+      slot5?.is_connected,
+      slot5?.enabled,
+      slot5?.signal_key,
+      slot5?.active_session_id,
       reconnectTicks,
     ]
   );
 
-  // Manage 3 completely independent peer effects (one per slot)
+  // Manage 5 completely independent peer effects (one per slot)
   useSlotPeer({
     ...slotConfigs[0],
     viewerId: viewerIdRef.current,
@@ -470,6 +580,20 @@ export function useCameraViewer({
     iceServersRef,
     onStream: (s) => setStreams((prev) => ({ ...prev, 3: s ?? undefined })),
     onState: (st) => setConnectionStates((prev) => ({ ...prev, 3: st })),
+  });
+  useSlotPeer({
+    ...slotConfigs[3],
+    viewerId: viewerIdRef.current,
+    iceServersRef,
+    onStream: (s) => setStreams((prev) => ({ ...prev, 4: s ?? undefined })),
+    onState: (st) => setConnectionStates((prev) => ({ ...prev, 4: st })),
+  });
+  useSlotPeer({
+    ...slotConfigs[4],
+    viewerId: viewerIdRef.current,
+    iceServersRef,
+    onStream: (s) => setStreams((prev) => ({ ...prev, 5: s ?? undefined })),
+    onState: (st) => setConnectionStates((prev) => ({ ...prev, 5: st })),
   });
 
   return {

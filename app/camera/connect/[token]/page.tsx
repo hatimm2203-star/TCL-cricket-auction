@@ -5,20 +5,30 @@ import { useParams } from "next/navigation";
 import clsx from "clsx";
 import {
   Camera,
+  Flashlight,
   Moon,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Square,
   SwitchCamera,
   Video,
   Wifi,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
+  applyTrackCameraControls,
   getEffectiveIceServers,
   getResolutionConstraints,
+  inspectCameraCapabilities,
 } from "@/lib/cameraLayouts";
-import { useCameraPublisher, type CameraStatsSample } from "@/lib/cameraWebRTC";
+import {
+  useCameraPublisher,
+  type CameraRemoteControlPayload,
+  type CameraStatsSample,
+} from "@/lib/cameraWebRTC";
 import type {
   CameraFacingMode,
   CameraFps,
@@ -55,8 +65,15 @@ export default function MobileCameraConnectPage() {
   const [slotEnabled, setSlotEnabled] = useState(true);
 
   const [facingMode, setFacingMode] = useState<CameraFacingMode>("environment");
-  const [resolution, setResolution] = useState<CameraResolution>("720p");
+  const [resolution, setResolution] = useState<CameraResolution>("max");
   const [fps, setFps] = useState<CameraFps>(30);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [maxZoom, setMaxZoom] = useState<number>(8);
+  const [hardwareMaxZoom, setHardwareMaxZoom] = useState<number>(1);
+  const [digitalZoomFactor, setDigitalZoomFactor] = useState<number>(1);
+  const [nightBoost, setNightBoost] = useState<boolean>(true);
+  const [torchEnabled, setTorchEnabled] = useState<boolean>(false);
+  const [supportsTorch, setSupportsTorch] = useState<boolean>(false);
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [streaming, setStreaming] = useState(false);
@@ -78,6 +95,31 @@ export default function MobileCameraConnectPage() {
   const lastTapRef = useRef<number>(0);
   const statsRef = useRef<CameraStatsSample>(stats);
   statsRef.current = stats;
+  const streamRef = useRef<MediaStream | null>(stream);
+  streamRef.current = stream;
+  const streamingRef = useRef<boolean>(streaming);
+  streamingRef.current = streaming;
+  const resolutionRef = useRef<CameraResolution>(resolution);
+  resolutionRef.current = resolution;
+  const fpsRef = useRef<CameraFps>(fps);
+  fpsRef.current = fps;
+  const facingModeRef = useRef<CameraFacingMode>(facingMode);
+  facingModeRef.current = facingMode;
+  const zoomLevelRef = useRef<number>(zoomLevel);
+  zoomLevelRef.current = zoomLevel;
+  const maxZoomRef = useRef<number>(maxZoom);
+  maxZoomRef.current = maxZoom;
+  const hardwareMaxZoomRef = useRef<number>(hardwareMaxZoom);
+  hardwareMaxZoomRef.current = hardwareMaxZoom;
+  const nightBoostRef = useRef<boolean>(nightBoost);
+  nightBoostRef.current = nightBoost;
+  const torchEnabledRef = useRef<boolean>(torchEnabled);
+  torchEnabledRef.current = torchEnabled;
+  const pendingUserFlagsRef = useRef<{
+    zoom?: boolean;
+    night?: boolean;
+    torch?: boolean;
+  }>({});
 
   const iceServers = useMemo(() => getEffectiveIceServers(customIce), [customIce]);
 
@@ -105,11 +147,27 @@ export default function MobileCameraConnectPage() {
     setSessionId(data.session_id);
     setSignalKey(data.signal_key);
     setSlotEnabled(Boolean(data.enabled));
-    if (data.resolution === "720p" || data.resolution === "1080p") {
+    if (
+      data.resolution === "720p" ||
+      data.resolution === "1080p" ||
+      data.resolution === "max"
+    ) {
       setResolution(data.resolution);
     }
-    if (data.fps === 24 || data.fps === 30) {
+    if (data.fps === 24 || data.fps === 30 || data.fps === 60) {
       setFps(data.fps);
+    }
+    if (typeof data.zoom_level === "number" && data.zoom_level >= 1) {
+      setZoomLevel(Number(data.zoom_level));
+    }
+    if (typeof data.max_zoom === "number" && data.max_zoom >= 2) {
+      setMaxZoom(Number(data.max_zoom));
+    }
+    if (typeof data.night_boost === "boolean") {
+      setNightBoost(data.night_boost);
+    }
+    if (typeof data.torch_enabled === "boolean") {
+      setTorchEnabled(data.torch_enabled);
     }
     if (Array.isArray(data.ice_servers_json)) {
       setCustomIce(data.ice_servers_json);
@@ -179,7 +237,7 @@ export default function MobileCameraConnectPage() {
         if ("mediaSession" in navigator && typeof MediaMetadata !== "undefined") {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: `${camLabel} Live`,
-            artist: "TCL Cricket Auction Studio",
+            artist: "TCL Live Broadcast Studio",
           });
         }
       } catch {
@@ -272,6 +330,71 @@ export default function MobileCameraConnectPage() {
     []
   );
 
+  const syncTrackControls = useCallback(
+    async (
+      targetStream: MediaStream | null,
+      nextZoom: number,
+      nextNight: boolean,
+      nextTorch: boolean
+    ) => {
+      const videoTrack = targetStream?.getVideoTracks()[0] ?? null;
+      const caps = inspectCameraCapabilities(videoTrack);
+      setHardwareMaxZoom(caps.hardwareMaxZoom);
+      setMaxZoom(caps.effectiveMaxZoom);
+      setSupportsTorch(caps.supportsTorch);
+
+      const clampedZoom = Number(
+        Math.min(caps.effectiveMaxZoom, Math.max(1, nextZoom)).toFixed(1)
+      );
+      setZoomLevel(clampedZoom);
+
+      const applied = await applyTrackCameraControls(videoTrack, {
+        targetZoom: clampedZoom,
+        nightBoost: nextNight,
+        torchEnabled: nextTorch,
+      });
+      setDigitalZoomFactor(applied.digitalZoomFactor);
+      return { clampedZoom, caps };
+    },
+    []
+  );
+
+  const flushCameraStateHeartbeat = useCallback(
+    async (overrides?: {
+      zoom?: number;
+      night?: boolean;
+      torch?: boolean;
+      userZoomChanged?: boolean;
+      userNightChanged?: boolean;
+      userTorchChanged?: boolean;
+    }) => {
+      if (!token) return;
+      const s = statsRef.current;
+      await supabase.rpc("heartbeat_camera_slot", {
+        p_token: token,
+        p_device_id: deviceId,
+        p_stats: {
+          facing_mode: facingModeRef.current,
+          resolution: resolutionRef.current,
+          fps: fpsRef.current,
+          zoom_level: overrides?.zoom ?? zoomLevelRef.current,
+          max_zoom: maxZoomRef.current,
+          hardware_max_zoom: hardwareMaxZoomRef.current,
+          night_boost: overrides?.night ?? nightBoostRef.current,
+          torch_enabled: overrides?.torch ?? torchEnabledRef.current,
+          user_zoom_changed: Boolean(overrides?.userZoomChanged),
+          user_night_changed: Boolean(overrides?.userNightChanged),
+          user_torch_changed: Boolean(overrides?.userTorchChanged),
+          network_quality: s.networkQuality,
+          bitrate_kbps: s.bitrateKbps,
+          packet_loss: s.packetLoss,
+          rtt_ms: s.rttMs,
+        },
+      });
+    },
+    [token, deviceId]
+  );
+
   const handleStartCamera = async () => {
     if (starting || !token) return;
     setCameraError(null);
@@ -283,6 +406,12 @@ export default function MobileCameraConnectPage() {
 
       const videoTrack = nextStream.getVideoTracks()[0];
       const deviceLabel = videoTrack?.label || "Mobile Camera";
+      const { clampedZoom, caps } = await syncTrackControls(
+        nextStream,
+        zoomLevel,
+        nightBoost,
+        torchEnabled
+      );
 
       const { data, error } = await supabase.rpc("claim_camera_slot", {
         p_token: token,
@@ -309,6 +438,23 @@ export default function MobileCameraConnectPage() {
       setOsPausedNotice(false);
       requestWakeLock();
       startKeepAliveAudio(cameraName);
+      // Sync max hardware capability immediately
+      supabase.rpc("heartbeat_camera_slot", {
+        p_token: token,
+        p_device_id: deviceId,
+        p_stats: {
+          facing_mode: facingMode,
+          resolution,
+          fps,
+          zoom_level: clampedZoom,
+          max_zoom: caps.effectiveMaxZoom,
+          hardware_max_zoom: caps.hardwareMaxZoom,
+          night_boost: nightBoost,
+          torch_enabled: torchEnabled,
+          user_zoom_changed: true,
+          user_night_changed: true,
+        },
+      }).then(() => {}, () => {});
     } finally {
       setStarting(false);
     }
@@ -345,6 +491,12 @@ export default function MobileCameraConnectPage() {
       if (!curVideo || curVideo.readyState === "ended") {
         const recovered = await acquireCameraStream(resolution, fps, facingMode);
         if (recovered) {
+          await syncTrackControls(
+            recovered,
+            zoomLevelRef.current,
+            nightBoostRef.current,
+            torchEnabledRef.current
+          );
           setStream((prev) => {
             prev?.getTracks().forEach((t) => t.stop());
             return recovered;
@@ -373,28 +525,136 @@ export default function MobileCameraConnectPage() {
     facingMode,
     requestWakeLock,
     acquireCameraStream,
+    syncTrackControls,
   ]);
 
-  const swapStreamLive = async (
-    nextRes: CameraResolution,
-    nextFps: CameraFps,
-    nextFacing: CameraFacingMode
-  ) => {
-    setResolution(nextRes);
-    setFps(nextFps);
-    setFacingMode(nextFacing);
+  const swapStreamLive = useCallback(
+    async (
+      nextRes: CameraResolution,
+      nextFps: CameraFps,
+      nextFacing: CameraFacingMode
+    ) => {
+      setResolution(nextRes);
+      setFps(nextFps);
+      setFacingMode(nextFacing);
 
-    if (!streaming) return;
+      if (!streamingRef.current) return;
 
-    const prevStream = stream;
-    prevStream?.getTracks().forEach((t) => t.stop());
-    const nextStream = await acquireCameraStream(nextRes, nextFps, nextFacing);
-    if (nextStream) {
-      setStream(nextStream);
-    } else {
-      await stopCamera();
+      const prevStream = streamRef.current;
+      prevStream?.getTracks().forEach((t) => t.stop());
+      const nextStream = await acquireCameraStream(nextRes, nextFps, nextFacing);
+      if (nextStream) {
+        await syncTrackControls(
+          nextStream,
+          zoomLevelRef.current,
+          nightBoostRef.current,
+          nextFacing === "user" ? false : torchEnabledRef.current
+        );
+        if (nextFacing === "user") setTorchEnabled(false);
+        setStream(nextStream);
+      } else {
+        await stopCamera();
+      }
+    },
+    [acquireCameraStream, syncTrackControls, stopCamera]
+  );
+
+  const handleLocalZoomChange = useCallback(
+    (nextZoom: number) => {
+      const clamped = Number(
+        Math.min(maxZoomRef.current, Math.max(1, nextZoom)).toFixed(1)
+      );
+      setZoomLevel(clamped);
+      pendingUserFlagsRef.current.zoom = true;
+      syncTrackControls(
+        streamRef.current,
+        clamped,
+        nightBoostRef.current,
+        torchEnabledRef.current
+      );
+      if (streamingRef.current) {
+        flushCameraStateHeartbeat({ zoom: clamped, userZoomChanged: true }).catch(
+          () => {}
+        );
+      }
+    },
+    [syncTrackControls, flushCameraStateHeartbeat]
+  );
+
+  const handleToggleNightBoost = useCallback(() => {
+    const next = !nightBoostRef.current;
+    setNightBoost(next);
+    pendingUserFlagsRef.current.night = true;
+    syncTrackControls(
+      streamRef.current,
+      zoomLevelRef.current,
+      next,
+      torchEnabledRef.current
+    );
+    if (streamingRef.current) {
+      flushCameraStateHeartbeat({ night: next, userNightChanged: true }).catch(
+        () => {}
+      );
     }
-  };
+  }, [syncTrackControls, flushCameraStateHeartbeat]);
+
+  const handleToggleTorch = useCallback(() => {
+    const next = !torchEnabledRef.current;
+    setTorchEnabled(next);
+    pendingUserFlagsRef.current.torch = true;
+    syncTrackControls(
+      streamRef.current,
+      zoomLevelRef.current,
+      nightBoostRef.current,
+      next
+    );
+    if (streamingRef.current) {
+      flushCameraStateHeartbeat({ torch: next, userTorchChanged: true }).catch(
+        () => {}
+      );
+    }
+  }, [syncTrackControls, flushCameraStateHeartbeat]);
+
+  const handleRemoteControl = useCallback(
+    async (cmd: CameraRemoteControlPayload) => {
+      let nextZoom = zoomLevelRef.current;
+      let nextNight = nightBoostRef.current;
+      let nextTorch = torchEnabledRef.current;
+      let trackChanged = false;
+
+      if (typeof cmd.zoom_level === "number") {
+        nextZoom = Number(
+          Math.min(maxZoomRef.current, Math.max(1, cmd.zoom_level)).toFixed(1)
+        );
+        setZoomLevel(nextZoom);
+        trackChanged = true;
+      }
+      if (typeof cmd.night_boost === "boolean") {
+        nextNight = cmd.night_boost;
+        setNightBoost(nextNight);
+        trackChanged = true;
+      }
+      if (typeof cmd.torch_enabled === "boolean") {
+        nextTorch = cmd.torch_enabled;
+        setTorchEnabled(nextTorch);
+        trackChanged = true;
+      }
+
+      if (
+        (cmd.resolution && cmd.resolution !== resolutionRef.current) ||
+        (cmd.fps && cmd.fps !== fpsRef.current)
+      ) {
+        await swapStreamLive(
+          cmd.resolution ?? resolutionRef.current,
+          cmd.fps ?? fpsRef.current,
+          facingModeRef.current
+        );
+      } else if (trackChanged) {
+        await syncTrackControls(streamRef.current, nextZoom, nextNight, nextTorch);
+      }
+    },
+    [swapStreamLive, syncTrackControls]
+  );
 
   useCameraPublisher({
     slotNumber,
@@ -405,14 +665,18 @@ export default function MobileCameraConnectPage() {
     resolution,
     iceServers,
     onStatsSample: (sample) => setStats(sample),
+    onRemoteControl: handleRemoteControl,
   });
 
-  // Heartbeat loop every 5s while streaming
+  // Heartbeat loop every 5s while streaming (syncs telemetry + receives remote changes)
   useEffect(() => {
     if (!streaming || !token) return;
 
     const sendHeartbeat = async () => {
       const s = statsRef.current;
+      const flags = pendingUserFlagsRef.current;
+      pendingUserFlagsRef.current = {};
+
       const { data } = await supabase.rpc("heartbeat_camera_slot", {
         p_token: token,
         p_device_id: deviceId,
@@ -420,6 +684,14 @@ export default function MobileCameraConnectPage() {
           facing_mode: facingMode,
           resolution,
           fps,
+          zoom_level: zoomLevelRef.current,
+          max_zoom: maxZoomRef.current,
+          hardware_max_zoom: hardwareMaxZoomRef.current,
+          night_boost: nightBoostRef.current,
+          torch_enabled: torchEnabledRef.current,
+          user_zoom_changed: Boolean(flags.zoom),
+          user_night_changed: Boolean(flags.night),
+          user_torch_changed: Boolean(flags.torch),
           network_quality: s.networkQuality,
           bitrate_kbps: s.bitrateKbps,
           packet_loss: s.packetLoss,
@@ -436,12 +708,70 @@ export default function MobileCameraConnectPage() {
       if (typeof data?.enabled === "boolean") {
         setSlotEnabled(data.enabled);
       }
+
+      // Apply any remote updates made from Camera Control / Studio
+      const targetRes = data?.target_resolution as CameraResolution | undefined;
+      const targetFps = data?.target_fps as CameraFps | undefined;
+      const targetZoom =
+        typeof data?.target_zoom === "number" ? Number(data.target_zoom) : undefined;
+      const targetNight =
+        typeof data?.target_night_boost === "boolean"
+          ? Boolean(data.target_night_boost)
+          : undefined;
+      const targetTorch =
+        typeof data?.target_torch_enabled === "boolean"
+          ? Boolean(data.target_torch_enabled)
+          : undefined;
+
+      if (
+        (targetRes && targetRes !== resolutionRef.current) ||
+        (targetFps && targetFps !== fpsRef.current)
+      ) {
+        await swapStreamLive(
+          targetRes ?? resolutionRef.current,
+          targetFps ?? fpsRef.current,
+          facingModeRef.current
+        );
+      } else {
+        let shouldSync = false;
+        let z = zoomLevelRef.current;
+        let nb = nightBoostRef.current;
+        let tr = torchEnabledRef.current;
+        if (!flags.zoom && targetZoom !== undefined && Math.abs(targetZoom - z) > 0.05) {
+          z = targetZoom;
+          setZoomLevel(z);
+          shouldSync = true;
+        }
+        if (!flags.night && targetNight !== undefined && targetNight !== nb) {
+          nb = targetNight;
+          setNightBoost(nb);
+          shouldSync = true;
+        }
+        if (!flags.torch && targetTorch !== undefined && targetTorch !== tr) {
+          tr = targetTorch;
+          setTorchEnabled(tr);
+          shouldSync = true;
+        }
+        if (shouldSync) {
+          await syncTrackControls(streamRef.current, z, nb, tr);
+        }
+      }
     };
 
     sendHeartbeat();
     const timer = setInterval(sendHeartbeat, 5000);
     return () => clearInterval(timer);
-  }, [streaming, token, deviceId, facingMode, resolution, fps, stopCamera]);
+  }, [
+    streaming,
+    token,
+    deviceId,
+    facingMode,
+    resolution,
+    fps,
+    stopCamera,
+    swapStreamLive,
+    syncTrackControls,
+  ]);
 
   if (loading) {
     return (
@@ -474,7 +804,7 @@ export default function MobileCameraConnectPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-gold">
-              TCL CRICKET AUCTION
+              TCL LIVE BROADCAST
             </p>
             <h1 className="font-display text-3xl tracking-wider text-white leading-none">
               {slotLabel}
@@ -525,16 +855,44 @@ export default function MobileCameraConnectPage() {
       <div className="my-4 flex-1 flex flex-col justify-center">
         <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-gold/40 bg-[#050811] flex items-center justify-center shadow-2xl">
           {stream ? (
-            <video
-              ref={previewRef}
-              autoPlay
-              playsInline
-              muted
-              className={clsx(
-                "w-full h-full object-cover",
-                facingMode === "user" && "scale-x-[-1]"
-              )}
-            />
+            <>
+              <video
+                ref={previewRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover transition-transform duration-150"
+                style={{
+                  transform:
+                    [
+                      facingMode === "user" ? "scaleX(-1)" : "",
+                      digitalZoomFactor > 1.01 ? `scale(${digitalZoomFactor})` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || undefined,
+                  filter: nightBoost
+                    ? "brightness(1.12) contrast(1.08) saturate(1.05)"
+                    : undefined,
+                }}
+              />
+              <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                {zoomLevel > 1.05 && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-gold/60 text-[11px] font-mono font-bold text-gold">
+                    {zoomLevel.toFixed(1)}×
+                  </span>
+                )}
+                {nightBoost && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-sky-400/50 text-[10px] font-mono font-semibold text-sky-300 flex items-center gap-1">
+                    <Sparkles size={10} /> NIGHT
+                  </span>
+                )}
+                {torchEnabled && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-yellow-400/60 text-[10px] font-mono font-semibold text-yellow-300 flex items-center gap-1">
+                    <Flashlight size={10} /> TORCH
+                  </span>
+                )}
+              </div>
+            </>
           ) : (
             <div className="text-center p-6 space-y-2 text-txt-secondary">
               <Camera size={40} className="mx-auto text-gold opacity-50" />
@@ -563,6 +921,105 @@ export default function MobileCameraConnectPage() {
 
       {/* Mobile Controls */}
       <div className="space-y-3">
+        {/* Night Tournament Zoom & Low-Light Deck */}
+        <div className="rounded-xl bg-surface-card border border-gold/40 p-3 space-y-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold uppercase tracking-wider text-gold flex items-center gap-1.5">
+              <ZoomIn size={14} /> Camera Zoom ({zoomLevel.toFixed(1)}×)
+            </span>
+            <span className="font-mono text-[10px] text-txt-secondary">
+              {hardwareMaxZoom > 1.05
+                ? `Optical ${hardwareMaxZoom.toFixed(1)}× • Max ${maxZoom}×`
+                : `Digital Max ${maxZoom}×`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleLocalZoomChange(zoomLevel - 0.5)}
+              className="p-2 rounded-lg bg-surface-secondary border border-border text-white hover:border-gold"
+              aria-label="Zoom out"
+            >
+              <ZoomOut size={15} />
+            </button>
+            <input
+              type="range"
+              min={1}
+              max={maxZoom}
+              step={0.1}
+              value={zoomLevel}
+              onChange={(e) => handleLocalZoomChange(Number(e.target.value))}
+              className="flex-1 accent-gold cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => handleLocalZoomChange(zoomLevel + 0.5)}
+              className="p-2 rounded-lg bg-surface-secondary border border-border text-white hover:border-gold"
+              aria-label="Zoom in"
+            >
+              <ZoomIn size={15} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
+            {[1, 2, 3, 5, maxZoom].map((preset, idx) => {
+              const label = idx === 4 ? `MAX` : `${preset}×`;
+              const active = Math.abs(zoomLevel - preset) < 0.15;
+              return (
+                <button
+                  key={`${preset}-${idx}`}
+                  type="button"
+                  onClick={() => handleLocalZoomChange(preset)}
+                  className={clsx(
+                    "py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors",
+                    active
+                      ? "bg-gold text-surface-primary border-gold"
+                      : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={handleToggleNightBoost}
+              className={clsx(
+                "flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-semibold transition-colors",
+                nightBoost
+                  ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                  : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
+              )}
+            >
+              <Sparkles size={14} />
+              Night Boost: {nightBoost ? "ON" : "OFF"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleTorch}
+              disabled={facingMode === "user" || (streaming && !supportsTorch)}
+              className={clsx(
+                "flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40",
+                torchEnabled
+                  ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                  : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
+              )}
+            >
+              <Flashlight size={14} />
+              {facingMode === "user"
+                ? "Torch (Rear)"
+                : streaming && !supportsTorch
+                  ? "No Torch LED"
+                  : `Torch: ${torchEnabled ? "ON" : "OFF"}`}
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block text-[11px] text-txt-secondary uppercase mb-1">
@@ -575,8 +1032,9 @@ export default function MobileCameraConnectPage() {
               }
               className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-white focus:outline-none focus:border-gold"
             >
-              <option value="720p">720p (Recommended)</option>
-              <option value="1080p">1080p HD</option>
+              <option value="max">MAX Quality (Up to 4K)</option>
+              <option value="1080p">1080p Full HD</option>
+              <option value="720p">720p Balanced</option>
             </select>
           </div>
           <div>
@@ -590,8 +1048,9 @@ export default function MobileCameraConnectPage() {
               }
               className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-white focus:outline-none focus:border-gold"
             >
-              <option value={30}>30 FPS</option>
-              <option value={24}>24 FPS</option>
+              <option value={60}>60 FPS (Smooth)</option>
+              <option value={30}>30 FPS (Night Best)</option>
+              <option value={24}>24 FPS (Low-Light)</option>
             </select>
           </div>
         </div>

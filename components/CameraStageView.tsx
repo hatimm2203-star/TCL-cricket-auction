@@ -84,6 +84,8 @@ export default function CameraStageView({
   );
 
   const layout = config.active_layout;
+  const fourthSlot = (config.fourth_slot ?? 4) as CameraSlotNumber;
+  const fifthSlot = (config.fifth_slot ?? 5) as CameraSlotNumber;
 
   return (
     <div
@@ -111,6 +113,12 @@ export default function CameraStageView({
 
         {/* 3. Camera 03 Full Screen */}
         {layout === "cam3_full" && renderFeed(3, "w-full h-full")}
+
+        {/* 4. Camera 04 Full Screen */}
+        {layout === "cam4_full" && renderFeed(4, "w-full h-full")}
+
+        {/* 5. Camera 05 Full Screen */}
+        {layout === "cam5_full" && renderFeed(5, "w-full h-full")}
 
         {/* 4. Camera 01 + Camera 02 Split Screen */}
         {layout === "split_1_2" && (
@@ -156,7 +164,63 @@ export default function CameraStageView({
           </div>
         )}
 
-        {/* 8. Picture-in-Picture (Main Camera full + Secondary Camera window) */}
+        {/* 10. Four Camera Quad Grid */}
+        {layout === "grid_4" && (
+          <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-3 p-3">
+            {renderFeed(
+              config.main_slot,
+              "w-full h-full rounded-2xl border-2 border-gold/50",
+              true
+            )}
+            {renderFeed(
+              config.secondary_slot,
+              "w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+            {renderFeed(
+              config.third_slot,
+              "w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+            {renderFeed(
+              fourthSlot,
+              "w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+          </div>
+        )}
+
+        {/* 11. Five Camera Multi-View */}
+        {layout === "grid_5" && (
+          <div className="w-full h-full grid grid-cols-12 grid-rows-4 gap-3 p-3">
+            {renderFeed(
+              config.main_slot,
+              "col-span-8 row-span-4 w-full h-full rounded-2xl border-2 border-gold/50"
+            )}
+            {renderFeed(
+              config.secondary_slot,
+              "col-span-4 row-span-1 w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+            {renderFeed(
+              config.third_slot,
+              "col-span-4 row-span-1 w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+            {renderFeed(
+              fourthSlot,
+              "col-span-4 row-span-1 w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+            {renderFeed(
+              fifthSlot,
+              "col-span-4 row-span-1 w-full h-full rounded-2xl border-2 border-border",
+              true
+            )}
+          </div>
+        )}
+
+        {/* 12. Picture-in-Picture (Main Camera full + Secondary Camera window) */}
         {layout === "pip" && (
           <div className="relative w-full h-full">
             {renderFeed(config.main_slot, "w-full h-full")}
@@ -166,7 +230,7 @@ export default function CameraStageView({
           </div>
         )}
 
-        {/* 9. Camera 01 Main + Camera 02 and 03 Small Windows */}
+        {/* 13. Camera 01 Main + Camera 02 and 03 Small Windows */}
         {layout === "main1_pip23" && (
           <div className="relative w-full h-full">
             {renderFeed(1, "w-full h-full")}
@@ -177,6 +241,25 @@ export default function CameraStageView({
               <div className="w-full h-[230px] rounded-2xl overflow-hidden border-2 border-gold/70 shadow-2xl">
                 {renderFeed(3, "w-full h-full", true)}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* 14. Main Cam + 4 Corner Feeds */}
+        {layout === "main1_pip4" && (
+          <div className="relative w-full h-full">
+            {renderFeed(config.main_slot, "w-full h-full")}
+            <div className="absolute top-6 right-6 w-[340px] flex flex-col gap-3">
+              {[config.secondary_slot, config.third_slot, fourthSlot, fifthSlot].map(
+                (camNum) => (
+                  <div
+                    key={camNum}
+                    className="w-full h-[191px] rounded-xl overflow-hidden border-2 border-gold/70 shadow-2xl"
+                  >
+                    {renderFeed(camNum, "w-full h-full", true)}
+                  </div>
+                )
+              )}
             </div>
           </div>
         )}

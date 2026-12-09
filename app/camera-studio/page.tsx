@@ -12,6 +12,7 @@ import {
   Check,
   Copy,
   Eye,
+  Flashlight,
   LogOut,
   Maximize2,
   Mic,
@@ -24,15 +25,18 @@ import {
   Settings,
   Shield,
   Sliders,
+  Sparkles,
   Star,
   Video,
   Wifi,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { clearSession, getSession } from "@/lib/session";
-import { getEffectiveIceServers } from "@/lib/cameraLayouts";
-import { useCameraViewer } from "@/lib/cameraWebRTC";
+import { CAMERA_SLOTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
+import { sendCameraRemoteControl, useCameraViewer } from "@/lib/cameraWebRTC";
 import CameraVideoFeed from "@/components/CameraVideoFeed";
 import type {
   CameraBroadcastConfig,
@@ -198,13 +202,56 @@ export default function CameraStudioPage() {
       toast.error(data?.error || error?.message || "Update failed");
       return;
     }
+    if (payload.resolution !== undefined || payload.fps !== undefined) {
+      sendCameraRemoteControl({
+        slotNumber,
+        resolution: payload.resolution,
+        fps: payload.fps,
+      }).catch(() => {});
+    }
     await fetchStudioState();
+  };
+
+  const handleRemoteSlotControl = async (
+    slotNumber: CameraSlotNumber,
+    patch: {
+      zoom_level?: number;
+      night_boost?: boolean;
+      torch_enabled?: boolean;
+    }
+  ) => {
+    if (!adminToken) return;
+    setSlots((prev) =>
+      prev.map((s) =>
+        s.slot_number === slotNumber
+          ? {
+              ...s,
+              ...(patch.zoom_level !== undefined ? { zoom_level: patch.zoom_level } : {}),
+              ...(patch.night_boost !== undefined ? { night_boost: patch.night_boost } : {}),
+              ...(patch.torch_enabled !== undefined ? { torch_enabled: patch.torch_enabled } : {}),
+            }
+          : s
+      )
+    );
+    sendCameraRemoteControl({ slotNumber, ...patch }).catch(() => {});
+    const { error } = await supabase.rpc("update_live_camera_control", {
+      p_session_token: adminToken,
+      p_payload: {
+        control_slot: slotNumber,
+        ...patch,
+      },
+    });
+    if (error) {
+      toast.error(error.message);
+    }
   };
 
   const handleAssignmentsChange = async (
     mainSlot: CameraSlotNumber,
     secondarySlot: CameraSlotNumber,
-    thirdSlot: CameraSlotNumber
+    thirdSlot: CameraSlotNumber,
+    fourthSlot: CameraSlotNumber = (config?.fourth_slot ?? 4) as CameraSlotNumber,
+    fifthSlot: CameraSlotNumber = (config?.fifth_slot ?? 5) as CameraSlotNumber
   ) => {
     if (!adminToken) return;
     const { data, error } = await supabase.rpc("update_camera_assignments", {
@@ -212,6 +259,8 @@ export default function CameraStudioPage() {
       p_main_slot: mainSlot,
       p_secondary_slot: secondarySlot,
       p_third_slot: thirdSlot,
+      p_fourth_slot: fourthSlot,
+      p_fifth_slot: fifthSlot,
     });
     if (error || !data?.success) {
       toast.error(data?.error || error?.message || "Failed to update assignments");
@@ -336,7 +385,7 @@ export default function CameraStudioPage() {
               <Video size={24} className="text-accent-green" /> TCL CAMERA STUDIO
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-surface-card border border-border text-txt-secondary">
-              {slots.filter((s) => s.is_connected).length} / 3 Online
+              {slots.filter((s) => s.is_connected).length} / 5 Online
             </span>
           </div>
 
@@ -387,9 +436,9 @@ export default function CameraStudioPage() {
       </header>
 
       <main className="max-w-[1600px] mx-auto px-6 py-6 space-y-8">
-        {/* THREE PERMANENT CAMERA SLOTS */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {([1, 2, 3] as CameraSlotNumber[]).map((slotNum) => {
+        {/* FIVE PERMANENT CAMERA SLOTS */}
+        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {CAMERA_SLOTS.map((slotNum) => {
             const slot = slots.find((s) => s.slot_number === slotNum) ?? {
               slot_number: slotNum,
               camera_name: `Camera 0${slotNum}`,
@@ -397,8 +446,13 @@ export default function CameraStudioPage() {
               is_connected: false,
               device_label: null,
               facing_mode: "environment" as const,
-              resolution: "720p" as const,
+              resolution: "1080p" as const,
               fps: 30 as const,
+              zoom_level: 1,
+              max_zoom: 8,
+              hardware_max_zoom: 1,
+              night_boost: true,
+              torch_enabled: false,
               network_quality: "offline" as const,
               bitrate_kbps: null,
               packet_loss: null,
@@ -413,12 +467,21 @@ export default function CameraStudioPage() {
             const isMain = config.main_slot === slotNum;
             const isSecondary = config.secondary_slot === slotNum;
             const isThird = config.third_slot === slotNum;
+            const isFourth = (config.fourth_slot ?? 4) === slotNum;
+            const isFifth = (config.fifth_slot ?? 5) === slotNum;
             const isPrimaryMic = config.primary_mic_slot === slotNum;
             const roleBadges = [
               isMain ? "MAIN CAM" : null,
               isSecondary ? "2ND CAM" : null,
               isThird ? "3RD CAM" : null,
+              isFourth ? "4TH CAM" : null,
+              isFifth ? "5TH CAM" : null,
             ].filter(Boolean);
+            const curZoom = Number(slot.zoom_level ?? 1);
+            const maxZoom = Math.max(8, Number(slot.max_zoom ?? 8));
+            const hwMaxZoom = Number(slot.hardware_max_zoom ?? 1);
+            const nightBoost = Boolean(slot.night_boost);
+            const torchOn = Boolean(slot.torch_enabled);
 
             return (
               <div
@@ -571,6 +634,108 @@ export default function CameraStudioPage() {
                     </div>
                   </div>
 
+                  {/* Per-Card Zoom & Night Tournament Controls */}
+                  <div className="rounded-xl bg-surface-secondary/60 border border-gold/25 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-gold flex items-center gap-1">
+                        <ZoomIn size={13} /> Zoom ({curZoom.toFixed(1)}×)
+                      </span>
+                      <span className="text-[10px] font-mono text-txt-secondary">
+                        {hwMaxZoom > 1.05 ? `Optical ${hwMaxZoom.toFixed(1)}× / ` : ""}Max {maxZoom}×
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleRemoteSlotControl(slotNum, {
+                            zoom_level: Math.max(1, Number((curZoom - 0.5).toFixed(1))),
+                          })
+                        }
+                        className="p-1.5 rounded bg-surface-primary border border-border text-txt-primary hover:border-gold"
+                        title="Zoom Out"
+                      >
+                        <ZoomOut size={12} />
+                      </button>
+                      <input
+                        type="range"
+                        min={1}
+                        max={maxZoom}
+                        step={0.1}
+                        value={curZoom}
+                        onChange={(e) =>
+                          handleRemoteSlotControl(slotNum, {
+                            zoom_level: Number(e.target.value),
+                          })
+                        }
+                        className="flex-1 accent-gold cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleRemoteSlotControl(slotNum, {
+                            zoom_level: Math.min(maxZoom, Number((curZoom + 0.5).toFixed(1))),
+                          })
+                        }
+                        className="p-1.5 rounded bg-surface-primary border border-border text-txt-primary hover:border-gold"
+                        title="Zoom In"
+                      >
+                        <ZoomIn size={12} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, maxZoom].map((preset, idx) => (
+                          <button
+                            key={`${preset}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              handleRemoteSlotControl(slotNum, { zoom_level: preset })
+                            }
+                            className={clsx(
+                              "px-2 py-0.5 rounded border text-[10px] font-mono font-bold",
+                              Math.abs(curZoom - preset) < 0.15
+                                ? "bg-gold text-surface-primary border-gold"
+                                : "bg-surface-primary border-border text-txt-secondary hover:text-white"
+                            )}
+                          >
+                            {idx === 3 ? "MAX" : `${preset}×`}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleRemoteSlotControl(slotNum, { night_boost: !nightBoost })
+                          }
+                          className={clsx(
+                            "px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1",
+                            nightBoost
+                              ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                              : "bg-surface-primary border-border text-txt-secondary hover:text-white"
+                          )}
+                        >
+                          <Sparkles size={10} /> Night
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleRemoteSlotControl(slotNum, { torch_enabled: !torchOn })
+                          }
+                          className={clsx(
+                            "px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1",
+                            torchOn
+                              ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                              : "bg-surface-primary border-border text-txt-secondary hover:text-white"
+                          )}
+                        >
+                          <Flashlight size={10} /> Torch
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Optional Settings Drawer */}
                   {settingsSlot === slotNum && (
                     <div className="rounded-xl bg-surface-secondary border border-gold/40 p-3 space-y-2.5 text-xs">
@@ -598,8 +763,9 @@ export default function CameraStudioPage() {
                             }
                             className="w-full px-2 py-1.5 bg-surface-primary border border-border rounded text-xs font-mono"
                           >
-                            <option value="720p">720p</option>
-                            <option value="1080p">1080p</option>
+                            <option value="max">MAX (Up to 4K)</option>
+                            <option value="1080p">1080p Full HD</option>
+                            <option value="720p">720p Balanced</option>
                           </select>
                         </div>
                         <div>
@@ -615,8 +781,9 @@ export default function CameraStudioPage() {
                             }
                             className="w-full px-2 py-1.5 bg-surface-primary border border-border rounded text-xs font-mono"
                           >
-                            <option value={30}>30 FPS</option>
-                            <option value={24}>24 FPS</option>
+                            <option value={60}>60 FPS (Smooth)</option>
+                            <option value={30}>30 FPS (Night Best)</option>
+                            <option value={24}>24 FPS (Low-Light)</option>
                           </select>
                         </div>
                       </div>
@@ -822,6 +989,54 @@ export default function CameraStudioPage() {
                           handleAssignmentsChange(
                             config.main_slot,
                             config.secondary_slot,
+                            Number(e.target.value) as CameraSlotNumber
+                          )
+                        }
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                      >
+                        {slots.map((s) => (
+                          <option key={s.slot_number} value={s.slot_number}>
+                            Camera 0{s.slot_number} — {s.camera_name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-4 font-semibold text-txt-primary">Fourth Camera</td>
+                    <td className="py-3 px-4">
+                      <select
+                        value={config.fourth_slot ?? 4}
+                        onChange={(e) =>
+                          handleAssignmentsChange(
+                            config.main_slot,
+                            config.secondary_slot,
+                            config.third_slot,
+                            Number(e.target.value) as CameraSlotNumber,
+                            config.fifth_slot ?? 5
+                          )
+                        }
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                      >
+                        {slots.map((s) => (
+                          <option key={s.slot_number} value={s.slot_number}>
+                            Camera 0{s.slot_number} — {s.camera_name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-4 font-semibold text-txt-primary">Fifth Camera</td>
+                    <td className="py-3 px-4">
+                      <select
+                        value={config.fifth_slot ?? 5}
+                        onChange={(e) =>
+                          handleAssignmentsChange(
+                            config.main_slot,
+                            config.secondary_slot,
+                            config.third_slot,
+                            config.fourth_slot ?? 4,
                             Number(e.target.value) as CameraSlotNumber
                           )
                         }
