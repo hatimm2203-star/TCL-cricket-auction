@@ -94,14 +94,14 @@ export default function ProjectorDisplayPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-primary">
+      <div className="broadcast-dark-stage min-h-screen flex items-center justify-center bg-surface-primary">
         <div className="skeleton w-96 h-64 rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen xl:h-screen xl:overflow-hidden flex flex-col bg-surface-primary text-txt-primary relative z-10 border-t-4 border-t-gold">
+    <div className="broadcast-dark-stage min-h-screen xl:h-screen xl:overflow-hidden flex flex-col bg-surface-primary text-txt-primary relative z-10 border-t-4 border-t-gold">
       <AuctionOutcomeOverlay outcome={outcome} />
 
       {/* Top Broadcast Bar */}

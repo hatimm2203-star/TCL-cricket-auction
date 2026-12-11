@@ -46,7 +46,7 @@ export default function RootLayout({
         {children}
         <Toaster
           position="top-right"
-          theme="dark"
+          theme="light"
           toastOptions={{
             style: {
               background: "var(--bg-card)",

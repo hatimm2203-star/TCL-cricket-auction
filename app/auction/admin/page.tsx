@@ -240,62 +240,64 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 
   return (
     <div className="min-h-screen relative z-10">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
-            <span className="text-txt-secondary text-sm">/ ADMIN</span>
-            {auctionState?.status && (
-              <span
-                className={clsx(
-                  "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase",
-                  auctionState.status === "live"
-                    ? "bg-accent-green/20 text-accent-green"
-                    : auctionState.status === "paused"
-                      ? "bg-yellow-500/20 text-yellow-400"
-                      : "bg-txt-secondary/20 text-txt-secondary"
-                )}
+      {/* Header — Cricbuzz Emerald + White Tabs */}
+      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
+        <div className="bg-[#009270] text-white">
+          <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-4">
+              <h1 className="font-display text-3xl text-white tracking-wider">TCL ALIRAJPUR</h1>
+              <span className="text-emerald-100 text-xs font-mono uppercase tracking-wider">/ ADMIN</span>
+              {auctionState?.status && (
+                <span
+                  className={clsx(
+                    "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase",
+                    auctionState.status === "live"
+                      ? "bg-white text-[#007e60] font-bold"
+                      : auctionState.status === "paused"
+                        ? "bg-amber-400 text-slate-950 font-bold"
+                        : "bg-white/20 text-white"
+                  )}
+                >
+                  {auctionState.status}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Link
+                href="/camera-studio"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
               >
-                {auctionState.status}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/camera-studio"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/40 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
-            >
-              Camera Studio
-            </Link>
-            {auctionState?.status === "live" && (
+                Camera Studio
+              </Link>
+              {auctionState?.status === "live" && (
+                <button
+                  type="button"
+                  onClick={handleQuickPause}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition-colors"
+                >
+                  <Pause size={14} /> Pause & Unlock Admin
+                </button>
+              )}
+              {auctionState?.status === "paused" && (
+                <button
+                  type="button"
+                  onClick={handleQuickResume}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition-colors"
+                >
+                  <Play size={14} /> Resume Auction
+                </button>
+              )}
               <button
-                type="button"
-                onClick={handleQuickPause}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-yellow-600/20 border border-yellow-500/40 text-yellow-300 hover:bg-yellow-600/30 text-xs font-medium transition-colors"
+                onClick={() => { clearSession(); router.push("/"); }}
+                className="flex items-center gap-2 text-emerald-50 hover:text-white transition-colors text-sm"
               >
-                <Pause size={14} /> Pause & Unlock Admin
+                <LogOut size={16} /> Exit
               </button>
-            )}
-            {auctionState?.status === "paused" && (
-              <button
-                type="button"
-                onClick={handleQuickResume}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-green/20 border border-accent-green/40 text-accent-green hover:bg-accent-green/30 text-xs font-medium transition-colors"
-              >
-                <Play size={14} /> Resume Auction
-              </button>
-            )}
-            <button
-              onClick={() => { clearSession(); router.push("/"); }}
-              className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm"
-            >
-              <LogOut size={16} /> Exit
-            </button>
+            </div>
           </div>
         </div>
         {/* Tabs */}
-        <div className="max-w-7xl mx-auto px-6 flex gap-1">
+        <div className="max-w-7xl mx-auto px-6 flex gap-1 bg-surface-card">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -316,8 +318,8 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 
       <main className="max-w-7xl mx-auto px-6 py-8">
         {auctionState?.status === "paused" && (
-          <div className="mb-6 flex items-center justify-between gap-4 flex-wrap rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm">
-            <p className="text-yellow-200">
+          <div className="mb-6 flex items-center justify-between gap-4 flex-wrap rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm">
+            <p className="text-amber-950">
               <span className="font-semibold">Auction Paused (Progress Saved):</span>{" "}
               Admin player and team editing is unlocked. Click{" "}
               <span className="font-semibold">Resume Auction</span> when ready to continue bidding.

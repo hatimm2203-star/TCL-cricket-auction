@@ -449,33 +449,33 @@ const handleNextPlayer = async () => {
   return (
     <div className="min-h-screen relative z-10">
       <AuctionOutcomeOverlay outcome={outcome} />
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
-            <span className="text-txt-secondary text-sm">/ AUCTIONEER</span>
+      {/* Header — Cricbuzz Emerald */}
+      <header className="sticky top-0 z-40 bg-[#009270] text-white border-b border-[#007458] shadow-sm">
+        <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-3xl text-white tracking-wider">TCL ALIRAJPUR</h1>
+            <span className="text-emerald-100 text-xs font-mono uppercase tracking-wider">/ AUCTIONEER</span>
             <span className={clsx(
-              "px-3 py-1 rounded-full text-xs font-semibold",
-              auctionState?.status === "live" ? "bg-accent-green/20 text-accent-green" :
-              auctionState?.status === "paused" ? "bg-yellow-500/20 text-yellow-400" :
-              "bg-txt-secondary/20 text-txt-secondary"
+              "px-3 py-1 rounded-full text-xs font-bold",
+              auctionState?.status === "live" ? "bg-white text-[#007e60]" :
+              auctionState?.status === "paused" ? "bg-amber-400 text-slate-950" :
+              "bg-white/20 text-white"
             )}>
               {auctionState?.status?.toUpperCase()}
             </span>
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gold/20 text-gold">
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white">
               {roundInfo.shortTitle}
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Link
               href="/auction/display"
               target="_blank"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
             >
               <Monitor size={14} /> Projector 16:9
             </Link>
-            <button onClick={() => { clearSession(); router.push("/auction"); }} className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm">
+            <button onClick={() => { clearSession(); router.push("/auction"); }} className="flex items-center gap-2 text-emerald-50 hover:text-white transition-colors text-sm">
               <LogOut size={16} /> Exit
             </button>
           </div>

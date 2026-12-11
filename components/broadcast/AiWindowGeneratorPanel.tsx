@@ -86,12 +86,12 @@ export default function AiWindowGeneratorPanel({
   };
 
   return (
-    <section className="bg-surface-card border border-sky-400/40 rounded-2xl p-5 space-y-3.5">
+    <section className="bg-surface-card border border-sky-500/40 rounded-2xl p-5 space-y-3.5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-xl tracking-wider text-sky-300 flex items-center gap-2">
+        <h2 className="font-display text-xl tracking-wider text-accent-blue flex items-center gap-2">
           <Sparkles size={18} /> AI REAL-TIME WINDOW BUILDER
         </h2>
-        <span className="px-2.5 py-0.5 rounded-full bg-sky-400/15 border border-sky-400/35 text-[10px] font-mono font-bold text-sky-300 uppercase">
+        <span className="px-2.5 py-0.5 rounded-full bg-accent-blue/10 border border-accent-blue/30 text-[10px] font-mono font-bold text-accent-blue uppercase">
           Live Data
         </span>
       </div>
@@ -119,7 +119,7 @@ export default function AiWindowGeneratorPanel({
           <button
             type="submit"
             disabled={!prompt.trim() || generating || saving}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-display text-sm tracking-wider transition-colors disabled:opacity-50"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-accent-blue hover:bg-sky-700 text-white font-display text-sm tracking-wider transition-colors disabled:opacity-50"
           >
             {generating ? (
               <Loader2 size={15} className="animate-spin" />
@@ -133,7 +133,7 @@ export default function AiWindowGeneratorPanel({
             type="button"
             disabled={!prompt.trim() || generating || saving}
             onClick={() => runGenerate(prompt, false)}
-            className="px-3.5 py-2 rounded-xl border border-sky-400/50 text-sky-300 hover:bg-sky-400/10 text-xs font-semibold transition-colors disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl border border-accent-blue/50 text-accent-blue hover:bg-accent-blue/10 text-xs font-semibold transition-colors disabled:opacity-50"
           >
             Save Only
           </button>
@@ -148,7 +148,7 @@ export default function AiWindowGeneratorPanel({
             type="button"
             disabled={generating || saving}
             onClick={() => runGenerate(qp, true)}
-            className="px-2.5 py-1 rounded-full bg-surface-secondary border border-border hover:border-sky-400/60 hover:text-sky-300 text-[11px] text-txt-secondary transition-colors disabled:opacity-50"
+            className="px-2.5 py-1 rounded-full bg-surface-secondary border border-border hover:border-accent-blue hover:text-accent-blue text-[11px] text-txt-secondary transition-colors disabled:opacity-50"
           >
             + {qp}
           </button>
@@ -170,7 +170,7 @@ export default function AiWindowGeneratorPanel({
                   className={clsx(
                     "rounded-xl border flex items-center justify-between gap-2 px-3 py-2 text-xs transition-colors",
                     isLive
-                      ? "border-sky-400 bg-sky-400/15"
+                      ? "border-accent-blue bg-accent-blue/10"
                       : "border-border bg-surface-secondary/60"
                   )}
                 >
@@ -185,7 +185,7 @@ export default function AiWindowGeneratorPanel({
                     <p
                       className={clsx(
                         "font-display text-sm tracking-wider truncate",
-                        isLive ? "text-sky-300" : "text-txt-primary"
+                        isLive ? "text-accent-blue" : "text-txt-primary"
                       )}
                     >
                       {w.title}
@@ -206,7 +206,7 @@ export default function AiWindowGeneratorPanel({
                           "width=1280,height=720,noopener,noreferrer"
                         )
                       }
-                      className="p-1.5 rounded-lg border border-border/70 text-txt-secondary hover:text-sky-300 hover:border-sky-400/60 transition-colors"
+                      className="p-1.5 rounded-lg border border-border/70 text-txt-secondary hover:text-accent-blue hover:border-accent-blue transition-colors"
                     >
                       <ExternalLink size={13} />
                     </button>

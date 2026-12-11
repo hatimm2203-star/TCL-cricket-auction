@@ -86,33 +86,33 @@ export default function SpectatorPage() {
   return (
     <div className="min-h-screen relative z-10">
       <AuctionOutcomeOverlay outcome={outcome} />
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="font-display text-4xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
+      {/* Header — Cricbuzz Emerald */}
+      <header className="sticky top-0 z-40 bg-[#009270] text-white border-b border-[#007458] shadow-sm">
+        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-4xl text-white tracking-wider">TCL ALIRAJPUR</h1>
             <span className={clsx(
-              "px-3 py-1 rounded-full text-xs font-semibold",
-              auctionState?.status === "live" ? "bg-accent-green/20 text-accent-green" :
-              auctionState?.status === "paused" ? "bg-yellow-500/20 text-yellow-400" :
-              auctionState?.status === "completed" ? "bg-accent-blue/20 text-accent-blue" :
-              "bg-txt-secondary/20 text-txt-secondary"
+              "px-3 py-1 rounded-full text-xs font-bold",
+              auctionState?.status === "live" ? "bg-white text-[#007e60]" :
+              auctionState?.status === "paused" ? "bg-amber-400 text-slate-950" :
+              auctionState?.status === "completed" ? "bg-sky-200 text-slate-950" :
+              "bg-white/20 text-white"
             )}>
               {auctionState?.status === "live" ? "LIVE" : auctionState?.status?.toUpperCase()}
             </span>
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gold/20 text-gold">
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 border border-white/25 text-white">
               {roundInfo.shortTitle}
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Link
               href="/auction/display"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
             >
               <Monitor size={14} /> Projector 16:9
             </Link>
-            <Link href="/auction" className="text-txt-secondary hover:text-txt-primary text-sm transition-colors">Auction Hub</Link>
-            <Link href="/" className="text-txt-secondary hover:text-txt-primary text-sm transition-colors">Home</Link>
+            <Link href="/auction" className="text-emerald-50 hover:text-white text-sm transition-colors">Auction Hub</Link>
+            <Link href="/" className="text-emerald-50 hover:text-white text-sm transition-colors">Home</Link>
           </div>
         </div>
       </header>

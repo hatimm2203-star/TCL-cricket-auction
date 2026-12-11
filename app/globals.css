@@ -3,31 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #060911;
-  --bg-secondary: #0b1120;
-  --bg-card: #10182b;
-  --border: #233252;
+  --bg-primary: #e4e8e5;
+  --bg-secondary: #f2f5f3;
+  --bg-card: #ffffff;
+  --border: #cfd9d3;
 
-  --gold: #fbbf24;
-  --gold-dim: #d97706;
+  --gold: #007e60;
+  --gold-dim: #00664d;
 
-  --amber: #f59e0b;
+  --amber: #d97706;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
+  --text-primary: #18221e;
+  --text-secondary: #4e5d57;
 
-  --green: #10b981;
-  --red: #f43f5e;
-  --blue: #38bdf8;
+  --green: #009270;
+  --red: #dc2626;
+  --blue: #0275b8;
 }
 
 body {
-  background-color: var(--bg-primary);
-  background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(56, 189, 248, 0.12), transparent 65%),
-    radial-gradient(ellipse 55% 35% at 88% 12%, rgba(251, 191, 36, 0.07), transparent 60%);
-  background-attachment: fixed;
+  background: var(--bg-primary);
   color: var(--text-primary);
+}
+
+/* Crisp Broadcast dark stage tokens (OBS / Projector / Live TV previews) */
+.broadcast-dark-stage,
+html.obs-overlay-mode {
+  --bg-primary: #060b14;
+  --bg-secondary: #0d1526;
+  --bg-card: #131d33;
+  --border: #233352;
+  --gold: #fbbf24;
+  --gold-dim: #d97706;
+  --amber: #f59e0b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --green: #22c55e;
+  --red: #ef4444;
+  --blue: #38bdf8;
 }
 
 /* Noise texture overlay */
@@ -108,16 +121,16 @@ body::before {
 /* Gold glow */
 @keyframes goldGlow {
   0%, 100% {
-    box-shadow: 0 0 5px rgba(245, 180, 0, 0.25);
+    box-shadow: 0 0 5px rgba(0, 146, 112, 0.2);
   }
   50% {
-    box-shadow: 0 0 20px rgba(245, 180, 0, 0.45);
+    box-shadow: 0 0 18px rgba(0, 146, 112, 0.35);
   }
 }
 
 /* Flash for team win highlight */
 @keyframes flashHighlight {
-  0% { background-color: rgba(245, 180, 0, 0.3); }
+  0% { background-color: rgba(0, 146, 112, 0.22); }
   100% { background-color: transparent; }
 }
 

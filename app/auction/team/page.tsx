@@ -293,11 +293,11 @@ export default function TeamPage() {
   return (
     <div className="min-h-screen relative z-10">
       <AuctionOutcomeOverlay outcome={outcome} />
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/80 backdrop-blur-md border-b border-border">
+      {/* Header — Cricbuzz Emerald */}
+      <header className="sticky top-0 z-40 bg-[#009270] text-white border-b border-[#007458] shadow-sm">
         <div className="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPR</h1>
+            <h1 className="font-display text-3xl text-white tracking-wider">TCL ALIRAJPUR</h1>
             <div className="flex items-center gap-2">
               {myTeam && (
                 <TeamLogo
@@ -307,10 +307,10 @@ export default function TeamPage() {
                   size="sm"
                 />
               )}
-              <span className="text-sm">{session.teamName}</span>
+              <span className="text-sm font-semibold text-white">{session.teamName}</span>
             </div>
           </div>
-          <button onClick={() => { clearSession(); router.push("/"); }} className="flex items-center gap-2 text-txt-secondary hover:text-txt-primary transition-colors text-sm">
+          <button onClick={() => { clearSession(); router.push("/"); }} className="flex items-center gap-2 text-emerald-50 hover:text-white transition-colors text-sm">
             <LogOut size={16} /> Exit
           </button>
         </div>

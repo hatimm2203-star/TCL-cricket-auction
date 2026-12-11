@@ -113,7 +113,7 @@ export default function LiveCameraControlPanel({
                 "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors",
                 bandwidthSaver
                   ? "border-accent-green bg-accent-green/20 text-accent-green"
-                  : "border-border bg-surface-secondary text-txt-secondary hover:text-white"
+                  : "border-border bg-surface-secondary text-txt-secondary hover:text-txt-primary"
               )}
               title="Pause browser video previews here so OBS gets 100% of phone upload bandwidth"
             >
@@ -142,7 +142,7 @@ export default function LiveCameraControlPanel({
       {bandwidthSaver ? (
         <div className="w-full py-10 rounded-xl border border-accent-green/40 bg-surface-secondary/60 flex flex-col items-center justify-center text-center px-4 gap-2">
           <Wifi size={26} className="text-accent-green" />
-          <p className="font-display text-xl tracking-wider text-white">
+          <p className="font-display text-xl tracking-wider text-txt-primary">
             BANDWIDTH SAVER ACTIVE — PREVIEWS PAUSED HERE
           </p>
           <p className="text-xs text-txt-secondary max-w-md">
@@ -194,7 +194,7 @@ export default function LiveCameraControlPanel({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-base tracking-wider text-white">
+                  <span className="font-display text-base tracking-wider text-txt-primary">
                     CAMERA 0{num}
                   </span>
                   <span
@@ -231,7 +231,7 @@ export default function LiveCameraControlPanel({
             </p>
             <p className="text-[11px] text-txt-secondary mt-0.5">
               Synced live with phone operator for{" "}
-              <span className="text-white font-semibold">
+              <span className="text-txt-primary font-semibold">
                 Camera 0{controlSlot} ({activeControlSlot?.camera_name ?? `Camera 0${controlSlot}`})
               </span>
               {hwMaxZoom > 1.05
@@ -249,7 +249,7 @@ export default function LiveCameraControlPanel({
                   "px-2.5 py-1 rounded-md text-[11px] font-mono font-bold border transition-colors",
                   controlSlot === num
                     ? "bg-gold text-surface-primary border-gold"
-                    : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                    : "bg-surface-card border-border text-txt-secondary hover:text-txt-primary"
                 )}
               >
                 CAM 0{num}
@@ -321,7 +321,7 @@ export default function LiveCameraControlPanel({
                     "px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors disabled:opacity-50",
                     active
                       ? "bg-gold text-surface-primary border-gold"
-                      : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                      : "bg-surface-card border-border text-txt-secondary hover:text-txt-primary"
                   )}
                 >
                   {label}
@@ -344,8 +344,8 @@ export default function LiveCameraControlPanel({
             className={clsx(
               "flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50",
               nightBoost
-                ? "bg-sky-500/20 border-sky-400 text-sky-200"
-                : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                ? "bg-sky-500/15 border-sky-500 text-sky-700"
+                : "bg-surface-card border-border text-txt-secondary hover:text-txt-primary"
             )}
           >
             <Sparkles size={13} />
@@ -364,8 +364,8 @@ export default function LiveCameraControlPanel({
             className={clsx(
               "flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-50",
               torchEnabled
-                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
-                : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                ? "bg-amber-500/15 border-amber-500 text-amber-800"
+                : "bg-surface-card border-border text-txt-secondary hover:text-txt-primary"
             )}
           >
             <Flashlight size={13} />
@@ -381,7 +381,7 @@ export default function LiveCameraControlPanel({
                 `Cam 0${controlSlot} Resolution: ${e.target.value}`
               )
             }
-            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-white focus:outline-none focus:border-gold"
+            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
           >
             <option value="max">MAX (Up to 4K)</option>
             <option value="1080p">1080p Full HD</option>
@@ -399,7 +399,7 @@ export default function LiveCameraControlPanel({
                 `Cam 0${controlSlot} FPS: ${e.target.value}`
               )
             }
-            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-white focus:outline-none focus:border-gold"
+            className="px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
           >
             <option value={60}>60 FPS (Smooth)</option>
             <option value={30}>30 FPS (Night)</option>
@@ -501,7 +501,7 @@ export default function LiveCameraControlPanel({
               "px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors",
               config.primary_mic_slot === null
                 ? "border-accent-red bg-accent-red/20 text-accent-red"
-                : "border-border text-txt-secondary hover:text-white"
+                : "border-border text-txt-secondary hover:text-txt-primary"
             )}
           >
             Mute All Mics
@@ -572,7 +572,7 @@ export default function LiveCameraControlPanel({
                   "flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition-colors",
                   isActiveMic
                     ? "border-accent-green bg-accent-green/15 text-accent-green font-semibold"
-                    : "border-border bg-surface-card text-txt-secondary hover:text-white"
+                    : "border-border bg-surface-card text-txt-secondary hover:text-txt-primary"
                 )}
               >
                 <span>Cam 0{num} Mic</span>

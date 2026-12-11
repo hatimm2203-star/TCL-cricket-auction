@@ -154,7 +154,7 @@ export default function BallAuditModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-txt-secondary hover:text-white"
+            className="text-txt-secondary hover:text-txt-primary"
           >
             <X size={20} />
           </button>
@@ -168,7 +168,7 @@ export default function BallAuditModal({
               "px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors",
               view === "deliveries"
                 ? "border-gold bg-gold text-surface-primary"
-                : "border-border text-txt-secondary hover:text-white"
+                : "border-border text-txt-secondary hover:text-txt-primary"
             )}
           >
             Recorded Deliveries ({balls.length})
@@ -183,7 +183,7 @@ export default function BallAuditModal({
               "px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors",
               view === "audit"
                 ? "border-gold bg-gold text-surface-primary"
-                : "border-border text-txt-secondary hover:text-white"
+                : "border-border text-txt-secondary hover:text-txt-primary"
             )}
           >
             Audit History ({auditLogs.length})
@@ -204,7 +204,7 @@ export default function BallAuditModal({
                 <button
                   type="button"
                   onClick={() => setEditingBall(null)}
-                  className="text-xs text-txt-secondary hover:text-white"
+                  className="text-xs text-txt-secondary hover:text-txt-primary"
                 >
                   Back to list
                 </button>
@@ -449,7 +449,7 @@ export default function BallAuditModal({
                         <span className="font-mono font-bold text-gold shrink-0">
                           {b.over_number}.{b.ball_in_over}
                         </span>
-                        <span className="px-2.5 py-1 rounded bg-surface-card border border-border font-mono font-bold text-white shrink-0">
+                        <span className="px-2.5 py-1 rounded bg-surface-card border border-border font-mono font-bold text-txt-primary shrink-0">
                           {formatBallBadge(b)}
                         </span>
                         <div className="min-w-0">

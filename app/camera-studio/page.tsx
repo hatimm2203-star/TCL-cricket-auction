@@ -381,20 +381,20 @@ export default function CameraStudioPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/90 backdrop-blur-md border-b border-border">
+      {/* Header — Cricbuzz Emerald */}
+      <header className="sticky top-0 z-40 bg-[#009270] text-white border-b border-[#007458] shadow-sm">
         <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-display text-3xl text-gold tracking-wider flex items-center gap-2">
-              <Video size={24} className="text-accent-green" /> TCL CAMERA STUDIO
+            <h1 className="font-display text-3xl text-white tracking-wider flex items-center gap-2">
+              <Video size={24} className="text-white" /> TCL CAMERA STUDIO
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-surface-card border border-border text-txt-secondary">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-white/15 border border-white/25 text-white">
               {slots.filter((s) => s.slot_number <= 5 && s.is_connected).length} / 5 Cams •{" "}
               {slots.find((s) => s.slot_number === MIC_SLOT_NUMBER)?.is_connected ? "Mic ON" : "Mic Off"}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={() => {
@@ -409,10 +409,10 @@ export default function CameraStudioPage() {
                 });
               }}
               className={clsx(
-                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors",
                 bandwidthSaver
-                  ? "bg-accent-green/20 border-accent-green text-accent-green"
-                  : "border-border text-txt-secondary hover:border-gold hover:text-gold"
+                  ? "bg-amber-400 border-amber-300 text-slate-950"
+                  : "bg-white/15 border-white/25 text-white hover:bg-white/25"
               )}
               title="Pause heavy video previews in this admin tab so phones only upload to OBS"
             >
@@ -433,19 +433,19 @@ export default function CameraStudioPage() {
                 setTurnCredential(existingTurn?.credential ?? "");
                 setShowTurnModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 border border-white/25 text-xs text-white hover:bg-white/25 transition-colors"
             >
               <Sliders size={14} /> STUN / TURN Network
             </button>
             <Link
               href="/broadcast"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-blue/50 text-accent-blue hover:bg-accent-blue/10 text-xs font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
             >
               <Radio size={14} /> Broadcast Control Room
             </Link>
             <Link
               href="/auction/admin"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-txt-secondary hover:text-txt-primary text-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 border border-white/25 text-white hover:bg-white/25 text-xs transition-colors"
             >
               <Shield size={14} /> Auction Admin
             </Link>
@@ -455,7 +455,7 @@ export default function CameraStudioPage() {
                 clearSession();
                 router.push("/");
               }}
-              className="inline-flex items-center gap-1.5 text-sm text-txt-secondary hover:text-txt-primary transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm text-emerald-50 hover:text-white transition-colors"
             >
               <LogOut size={15} /> Exit
             </button>
@@ -553,7 +553,7 @@ export default function CameraStudioPage() {
                         <input
                           value={nameDraft}
                           onChange={(e) => setNameDraft(e.target.value)}
-                          className="flex-1 px-2.5 py-1 bg-surface-primary border border-gold rounded text-xs text-white focus:outline-none"
+                          className="flex-1 px-2.5 py-1 bg-surface-primary border border-gold rounded text-xs text-txt-primary focus:outline-none"
                           autoFocus
                         />
                         <button
@@ -568,7 +568,7 @@ export default function CameraStudioPage() {
                         </button>
                       </div>
                     ) : (
-                      <p className="font-display text-xl tracking-wider text-white truncate mt-1">
+                      <p className="font-display text-xl tracking-wider text-txt-primary truncate mt-1">
                         {slot.camera_name}
                       </p>
                     )}
@@ -724,7 +724,7 @@ export default function CameraStudioPage() {
                               "px-2 py-0.5 rounded border text-[10px] font-mono font-bold",
                               Math.abs(curZoom - preset) < 0.15
                                 ? "bg-gold text-surface-primary border-gold"
-                                : "bg-surface-primary border-border text-txt-secondary hover:text-white"
+                                : "bg-surface-primary border-border text-txt-secondary hover:text-txt-primary"
                             )}
                           >
                             {idx === 3 ? "MAX" : `${preset}×`}
@@ -740,7 +740,7 @@ export default function CameraStudioPage() {
                           className={clsx(
                             "px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1",
                             nightBoost
-                              ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                              ? "bg-sky-100 border-sky-500 text-sky-800"
                               : "bg-surface-primary border-border text-txt-secondary hover:text-white"
                           )}
                         >
@@ -754,7 +754,7 @@ export default function CameraStudioPage() {
                           className={clsx(
                             "px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1",
                             torchOn
-                              ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                              ? "bg-amber-100 border-amber-500 text-amber-900"
                               : "bg-surface-primary border-border text-txt-secondary hover:text-white"
                           )}
                         >
@@ -772,7 +772,7 @@ export default function CameraStudioPage() {
                         <button
                           type="button"
                           onClick={() => setSettingsSlot(null)}
-                          className="text-txt-secondary hover:text-white"
+                          className="text-txt-secondary hover:text-txt-primary"
                         >
                           <X size={14} />
                         </button>
@@ -854,7 +854,7 @@ export default function CameraStudioPage() {
                           setEditingNameSlot(slotNum);
                           setNameDraft(slot.camera_name);
                         }}
-                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-white transition-colors"
+                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-txt-primary transition-colors"
                         title="Rename Camera"
                       >
                         Rename
@@ -862,7 +862,7 @@ export default function CameraStudioPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewSlotModal(slotNum)}
-                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-white transition-colors inline-flex items-center justify-center gap-1"
+                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-txt-primary transition-colors inline-flex items-center justify-center gap-1"
                         title="Preview"
                       >
                         <Eye size={12} /> View
@@ -898,7 +898,7 @@ export default function CameraStudioPage() {
                         onClick={() =>
                           setSettingsSlot(settingsSlot === slotNum ? null : slotNum)
                         }
-                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-white transition-colors inline-flex items-center justify-center"
+                        className="py-1.5 rounded-lg border border-border hover:border-gold text-txt-secondary hover:text-txt-primary transition-colors inline-flex items-center justify-center"
                         title="Camera Settings"
                       >
                         <Settings size={12} />
@@ -915,7 +915,7 @@ export default function CameraStudioPage() {
                           "flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs transition-colors",
                           isPrimaryMic && !slot.audio_muted
                             ? "border-accent-green/50 bg-accent-green/15 text-accent-green"
-                            : "border-border text-txt-secondary hover:text-white"
+                            : "border-border text-txt-secondary hover:text-txt-primary"
                         )}
                       >
                         {isPrimaryMic && !slot.audio_muted ? (
@@ -983,7 +983,7 @@ export default function CameraStudioPage() {
             >
               <div className="space-y-2 min-w-0 flex-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
                     <Mic size={13} /> DEDICATED MIC 01 (AUDIO ONLY)
                   </span>
                   <span
@@ -1033,7 +1033,7 @@ export default function CameraStudioPage() {
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-display text-2xl tracking-wider text-white">
+                    <p className="font-display text-2xl tracking-wider text-txt-primary">
                       {micSlot.camera_name}
                     </p>
                     <button
@@ -1145,7 +1145,7 @@ export default function CameraStudioPage() {
                             config.third_slot
                           )
                         }
-                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                       >
                         {slots
                           .filter((s) => s.slot_number <= 5)
@@ -1171,7 +1171,7 @@ export default function CameraStudioPage() {
                             config.third_slot
                           )
                         }
-                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                       >
                         {slots
                           .filter((s) => s.slot_number <= 5)
@@ -1195,7 +1195,7 @@ export default function CameraStudioPage() {
                             Number(e.target.value) as CameraSlotNumber
                           )
                         }
-                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                       >
                         {slots
                           .filter((s) => s.slot_number <= 5)
@@ -1221,7 +1221,7 @@ export default function CameraStudioPage() {
                             config.fifth_slot ?? 5
                           )
                         }
-                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                       >
                         {slots
                           .filter((s) => s.slot_number <= 5)
@@ -1247,7 +1247,7 @@ export default function CameraStudioPage() {
                             Number(e.target.value) as CameraSlotNumber
                           )
                         }
-                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
+                        className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-txt-primary focus:outline-none focus:border-gold"
                       >
                         {slots
                           .filter((s) => s.slot_number <= 5)
@@ -1322,7 +1322,7 @@ export default function CameraStudioPage() {
                   <input
                     readOnly
                     value={issuedObsCamUrl}
-                    className="flex-1 px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-white select-all"
+                    className="flex-1 px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-txt-primary select-all"
                   />
                   <button
                     type="button"
@@ -1400,7 +1400,7 @@ export default function CameraStudioPage() {
                 <input
                   readOnly
                   value={qrModal.url}
-                  className="flex-1 px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-white select-all"
+                  className="flex-1 px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-txt-primary select-all"
                 />
                 <button
                   type="button"
@@ -1491,7 +1491,7 @@ export default function CameraStudioPage() {
                   value={turnUrl}
                   onChange={(e) => setTurnUrl(e.target.value)}
                   placeholder="turn:your-turn-host.com:3478 or turns:...:5349"
-                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-gold"
+                  className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1500,7 +1500,7 @@ export default function CameraStudioPage() {
                   <input
                     value={turnUser}
                     onChange={(e) => setTurnUser(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-gold"
+                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
                   />
                 </div>
                 <div>
@@ -1509,7 +1509,7 @@ export default function CameraStudioPage() {
                     type="password"
                     value={turnCredential}
                     onChange={(e) => setTurnCredential(e.target.value)}
-                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-white focus:outline-none focus:border-gold"
+                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs font-mono text-txt-primary focus:outline-none focus:border-gold"
                   />
                 </div>
               </div>
@@ -1519,7 +1519,7 @@ export default function CameraStudioPage() {
               <button
                 type="button"
                 onClick={() => setShowTurnModal(false)}
-                className="px-4 py-2 border border-border rounded-lg text-xs text-txt-secondary hover:text-white"
+                className="px-4 py-2 border border-border rounded-lg text-xs text-txt-secondary hover:text-txt-primary"
               >
                 Cancel
               </button>

@@ -100,36 +100,40 @@ export default function FixturesHubPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/85 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL ALIRAJPUR</h1>
-            <span className="text-txt-secondary text-sm">/ MATCH CENTER &amp; FIXTURES</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/scoring"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
-            >
-              Scoring Admin
-            </Link>
-            <Link
-              href="/broadcast"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-blue/40 text-accent-blue hover:bg-accent-blue/10 text-xs font-medium transition-colors"
-            >
-              <Radio size={13} /> Broadcast
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm text-txt-secondary hover:text-txt-primary transition-colors"
-            >
-              <Home size={15} /> Home
-            </Link>
+      {/* Header — Cricbuzz Emerald Bar + White Sub-Tabs */}
+      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
+        <div className="bg-[#009270] text-white">
+          <div className="max-w-7xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <h1 className="font-display text-3xl text-white tracking-wider">TCL ALIRAJPUR</h1>
+              <span className="text-emerald-100 text-xs font-mono uppercase tracking-wider">
+                / MATCH CENTER &amp; FIXTURES
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Link
+                href="/scoring"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+              >
+                Scoring Admin
+              </Link>
+              <Link
+                href="/broadcast"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
+              >
+                <Radio size={13} /> Broadcast
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-emerald-50 hover:text-white transition-colors"
+              >
+                <Home size={15} /> Home
+              </Link>
+            </div>
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-5 flex gap-1 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-5 flex gap-1 overflow-x-auto bg-surface-card">
           {[
             { id: "fixtures" as const, label: "Fixtures & Live Scores", icon: CalendarDays },
             { id: "points" as const, label: "Points Table", icon: Trophy },
@@ -255,7 +259,7 @@ export default function FixturesHubPage() {
                               m.status === "live"
                                 ? "bg-accent-green/20 text-accent-green"
                                 : m.status === "innings_break"
-                                  ? "bg-yellow-500/20 text-yellow-300"
+                                  ? "bg-amber-100 text-amber-800"
                                   : m.status === "completed"
                                     ? "bg-gold/15 text-gold"
                                     : "bg-surface-secondary text-txt-secondary"

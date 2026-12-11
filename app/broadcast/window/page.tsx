@@ -111,7 +111,7 @@ function BroadcastPopoutWindowInner() {
 
   if (checking) {
     return (
-      <div className="w-screen h-screen bg-surface-primary flex items-center justify-center text-slate-300 text-sm font-mono gap-2">
+      <div className="broadcast-dark-stage w-screen h-screen bg-surface-primary flex items-center justify-center text-slate-300 text-sm font-mono gap-2">
         <Radio size={16} className="text-gold animate-pulse" />
         Loading Broadcast Window...
       </div>
@@ -120,7 +120,7 @@ function BroadcastPopoutWindowInner() {
 
   if (!authorized || !broadcastSettings) {
     return (
-      <div className="w-screen h-screen bg-surface-primary flex items-center justify-center p-6 text-white">
+      <div className="broadcast-dark-stage w-screen h-screen bg-surface-primary flex items-center justify-center p-6 text-white">
         <div className="max-w-md w-full bg-surface-card border border-gold/40 rounded-2xl p-7 text-center space-y-4">
           <Lock size={32} className="mx-auto text-gold" />
           <h1 className="font-display text-2xl tracking-wider text-gold">
@@ -150,7 +150,7 @@ function BroadcastPopoutWindowInner() {
   };
 
   return (
-    <div className="w-screen h-screen overflow-hidden bg-[#060b16]">
+    <div className="broadcast-dark-stage w-screen h-screen overflow-hidden bg-[#060b16]">
       <BroadcastOverlayView
         broadcastSettings={effectiveSettings}
         auctionState={auctionState}

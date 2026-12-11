@@ -97,7 +97,7 @@ export default function GroundDisplayControlPanel({
                   "px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors",
                   active
                     ? "border-accent-green bg-accent-green/20 text-accent-green font-semibold"
-                    : "border-border bg-surface-secondary/60 text-txt-secondary hover:text-white"
+                    : "border-border bg-surface-secondary/60 text-txt-secondary hover:text-txt-primary"
                 )}
               >
                 {gm.label}
@@ -127,7 +127,7 @@ export default function GroundDisplayControlPanel({
                   "px-2.5 py-1.5 rounded-lg border text-[11px] font-mono transition-colors",
                   active
                     ? "border-gold bg-gold/20 text-gold font-bold"
-                    : "border-border bg-surface-secondary/60 text-txt-secondary hover:text-white"
+                    : "border-border bg-surface-secondary/60 text-txt-secondary hover:text-txt-primary"
                 )}
               >
                 {preset.label}
@@ -181,7 +181,7 @@ export default function GroundDisplayControlPanel({
         <button
           type="button"
           onClick={handleOpenGroundWindow}
-          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-emerald-500 text-slate-950 font-display text-sm tracking-wider transition-colors"
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-accent-green hover:bg-[#00775b] text-white font-display text-sm tracking-wider transition-colors"
         >
           <ExternalLink size={15} /> OPEN GROUND SCORECARD ({groundWidth}×{groundHeight})
         </button>

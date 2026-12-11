@@ -964,7 +964,7 @@ export default function MobileCameraConnectPage() {
 
   if (tokenError || !slotNumber) {
     return (
-      <div className="min-h-screen bg-surface-primary flex items-center justify-center p-6 text-white">
+      <div className="min-h-screen bg-surface-primary flex items-center justify-center p-6 text-txt-primary">
         <div className="max-w-sm w-full bg-surface-card border border-accent-red/50 rounded-2xl p-6 text-center space-y-3">
           <ShieldAlert size={36} className="mx-auto text-accent-red" />
           <h1 className="font-display text-2xl tracking-wider">CAMERA LINK UNAVAILABLE</h1>
@@ -982,24 +982,24 @@ export default function MobileCameraConnectPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary flex flex-col justify-between p-4 pb-8 max-w-md mx-auto">
-      {/* Top Status Bar */}
+      {/* Top Status Bar — Cricbuzz Emerald Header Card */}
       <header className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl bg-[#009270] text-white px-4 py-3 shadow-sm">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-gold">
+            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-100">
               {isDedicatedMic ? "TCL AUDIO BROADCAST" : "TCL LIVE BROADCAST"}
             </p>
             <h1 className="font-display text-3xl tracking-wider text-white leading-none">
               {slotLabel}
             </h1>
-            <p className="text-xs text-txt-secondary">{cameraName}</p>
+            <p className="text-xs text-emerald-50">{cameraName}</p>
           </div>
           <span
             className={clsx(
               "px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border",
               streaming
-                ? "bg-accent-green/20 border-accent-green/50 text-accent-green"
-                : "bg-surface-card border-border text-txt-secondary"
+                ? "bg-white text-[#007e60] border-white"
+                : "bg-white/15 border-white/30 text-white"
             )}
           >
             {streaming ? "LIVE" : "STANDBY"}
@@ -1189,7 +1189,7 @@ export default function MobileCameraConnectPage() {
               <select
                 value={selectedAudioDeviceId}
                 onChange={(e) => swapMicLive(e.target.value, rawAudioMode)}
-                className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-xl text-sm text-white focus:outline-none focus:border-gold"
+                className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-xl text-sm text-txt-primary focus:outline-none focus:border-gold"
               >
                 {audioDevices.length === 0 ? (
                   <option value="">Default System / External Mic</option>
@@ -1216,7 +1216,7 @@ export default function MobileCameraConnectPage() {
                   "flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-medium transition-colors",
                   localMicMuted
                     ? "bg-rose-500/20 border-rose-400 text-rose-200"
-                    : "bg-surface-card border-border text-white hover:border-emerald-400"
+                    : "bg-surface-card border-border text-txt-primary hover:border-emerald-500"
                 )}
               >
                 {localMicMuted ? <MicOff size={16} /> : <Mic size={16} className="text-emerald-400" />}
@@ -1229,8 +1229,8 @@ export default function MobileCameraConnectPage() {
                 className={clsx(
                   "flex items-center justify-center gap-1.5 py-3 rounded-xl border text-xs font-semibold transition-colors",
                   rawAudioMode
-                    ? "bg-amber-400/20 border-amber-400 text-amber-200"
-                    : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                    ? "bg-amber-100 border-amber-500 text-amber-900"
+                    : "bg-surface-card border-border text-txt-secondary hover:text-txt-primary"
                 )}
                 title="Disable voice echo/noise filter when using an external DJ mixer or audio interface"
               >
@@ -1239,7 +1239,7 @@ export default function MobileCameraConnectPage() {
               </button>
             </div>
 
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 text-[11px] text-emerald-200 font-mono">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-300 p-2.5 text-[11px] text-emerald-900 font-mono">
               Audio-only mode uses ~48 kbps (zero video upload). Make sure{" "}
               <strong>Primary Audio</strong> in Broadcast Control Room is set to Dedicated Mic 01.
             </div>
@@ -1263,7 +1263,7 @@ export default function MobileCameraConnectPage() {
             <button
               type="button"
               onClick={() => handleLocalZoomChange(zoomLevel - 0.5)}
-              className="p-2 rounded-lg bg-surface-secondary border border-border text-white hover:border-gold"
+              className="p-2 rounded-lg bg-surface-secondary border border-border text-txt-primary hover:border-gold"
               aria-label="Zoom out"
             >
               <ZoomOut size={15} />
@@ -1280,7 +1280,7 @@ export default function MobileCameraConnectPage() {
             <button
               type="button"
               onClick={() => handleLocalZoomChange(zoomLevel + 0.5)}
-              className="p-2 rounded-lg bg-surface-secondary border border-border text-white hover:border-gold"
+              className="p-2 rounded-lg bg-surface-secondary border border-border text-txt-primary hover:border-gold"
               aria-label="Zoom in"
             >
               <ZoomIn size={15} />
@@ -1300,7 +1300,7 @@ export default function MobileCameraConnectPage() {
                     "py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors",
                     active
                       ? "bg-gold text-surface-primary border-gold"
-                      : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
+                      : "bg-surface-secondary border-border text-txt-secondary hover:text-txt-primary"
                   )}
                 >
                   {label}
@@ -1316,7 +1316,7 @@ export default function MobileCameraConnectPage() {
               className={clsx(
                 "flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-semibold transition-colors",
                 nightBoost
-                  ? "bg-sky-500/20 border-sky-400 text-sky-200"
+                  ? "bg-sky-100 border-sky-500 text-sky-800"
                   : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
               )}
             >
@@ -1331,7 +1331,7 @@ export default function MobileCameraConnectPage() {
               className={clsx(
                 "flex items-center justify-center gap-1.5 py-2 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40",
                 torchEnabled
-                  ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                  ? "bg-amber-100 border-amber-500 text-amber-900"
                   : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
               )}
             >
@@ -1355,7 +1355,7 @@ export default function MobileCameraConnectPage() {
               onChange={(e) =>
                 swapStreamLive(e.target.value as CameraResolution, fps, facingMode)
               }
-              className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-white focus:outline-none focus:border-gold"
+              className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
             >
               <option value="max">MAX Quality (Up to 4K)</option>
               <option value="1080p">1080p Full HD</option>
@@ -1373,7 +1373,7 @@ export default function MobileCameraConnectPage() {
               onChange={(e) =>
                 swapStreamLive(resolution, Number(e.target.value) as CameraFps, facingMode)
               }
-              className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-white focus:outline-none focus:border-gold"
+              className="w-full px-3 py-2.5 bg-surface-card border border-border rounded-xl text-sm font-mono text-txt-primary focus:outline-none focus:border-gold"
             >
               <option value={60}>60 FPS (Smooth)</option>
               <option value={30}>30 FPS (Night Best)</option>
@@ -1392,7 +1392,7 @@ export default function MobileCameraConnectPage() {
                 facingMode === "environment" ? "user" : "environment"
               )
             }
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-card border border-border text-sm font-medium text-white hover:border-gold transition-colors"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-card border border-border text-sm font-medium text-txt-primary hover:border-gold transition-colors"
           >
             <SwitchCamera size={17} className="text-gold" />
             {facingMode === "environment" ? "Rear Cam" : "Front Cam"}
@@ -1407,7 +1407,7 @@ export default function MobileCameraConnectPage() {
                 validateToken();
               }
             }}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-card border border-border text-sm font-medium text-white hover:border-accent-blue transition-colors"
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-card border border-border text-sm font-medium text-txt-primary hover:border-accent-blue transition-colors"
           >
             <RefreshCw size={16} className="text-accent-blue" />
             Reconnect
@@ -1417,7 +1417,7 @@ export default function MobileCameraConnectPage() {
         )}
 
         {osPausedNotice && (
-          <div className="mt-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 p-3 text-xs text-yellow-200">
+          <div className="mt-3 rounded-xl bg-amber-100 border border-amber-400 p-3 text-xs text-amber-950">
             Phone OS paused {isDedicatedMic ? "microphone" : "camera"} while locked. Use{" "}
             <strong>Screen Off Saver Mode</strong> below instead of the power button to keep it live continuously.
           </div>

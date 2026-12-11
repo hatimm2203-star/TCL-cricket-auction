@@ -193,48 +193,50 @@ export default function ScoringAdminPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
-      <header className="sticky top-0 z-40 bg-surface-primary/85 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <ClipboardEdit size={22} className="text-gold" />
-            <h1 className="font-display text-3xl text-gold tracking-wider">TCL SCORING ADMIN</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase bg-gold/15 text-gold">
-              {scoringRole}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <Link
-              href="/fixtures"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:text-gold hover:border-gold transition-colors"
-            >
-              <CalendarDays size={13} /> Public Fixtures
-            </Link>
-            <button
-              type="button"
-              onClick={() => setShowCricHeroesImport(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/50 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
-            >
-              <Sparkles size={13} /> CricHeroes Import
-            </button>
-            <Link
-              href="/broadcast"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-blue/50 text-accent-blue hover:bg-accent-blue/10 text-xs font-medium transition-colors"
-            >
-              <Radio size={13} /> Broadcast Control
-            </Link>
-            <button
-              onClick={() => {
-                clearSession();
-                router.push("/");
-              }}
-              className="inline-flex items-center gap-1.5 text-sm text-txt-secondary hover:text-txt-primary transition-colors"
-            >
-              <LogOut size={15} /> Exit
-            </button>
+      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
+        <div className="bg-[#009270] text-white">
+          <div className="max-w-7xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <ClipboardEdit size={22} className="text-white" />
+              <h1 className="font-display text-3xl text-white tracking-wider">TCL SCORING ADMIN</h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase bg-white/20 text-white">
+                {scoringRole}
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Link
+                href="/fixtures"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs text-white font-semibold transition-colors"
+              >
+                <CalendarDays size={13} /> Public Fixtures
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowCricHeroesImport(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+              >
+                <Sparkles size={13} /> CricHeroes Import
+              </button>
+              <Link
+                href="/broadcast"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
+              >
+                <Radio size={13} /> Broadcast Control
+              </Link>
+              <button
+                onClick={() => {
+                  clearSession();
+                  router.push("/");
+                }}
+                className="inline-flex items-center gap-1.5 text-sm text-emerald-50 hover:text-white transition-colors"
+              >
+                <LogOut size={15} /> Exit
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-5 flex gap-1 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-5 flex gap-1 overflow-x-auto bg-surface-card">
           {[
             { id: "scorer" as const, label: "Live Ball-by-Ball Scorer", icon: Play },
             { id: "fixtures" as const, label: `Fixtures & Schedule (${matches.length})`, icon: CalendarDays },
@@ -1137,15 +1139,15 @@ function LiveScorerPanel({
             )}
 
             {overCompletedNeedBowler && (
-              <div className="px-4 py-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 text-yellow-200 text-sm font-medium">
+              <div className="px-4 py-3 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 text-sm font-semibold">
                 Over {Math.floor(activeInnings.legal_balls / 6)} complete! Select the next bowler below before scoring the next delivery.
               </div>
             )}
 
             {activeInnings.is_free_hit && (
-              <div className="px-4 py-2.5 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-amber-200 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-between flex-wrap gap-2 animate-pulse">
+              <div className="px-4 py-2.5 rounded-xl bg-amber-100 border-2 border-amber-500 text-amber-950 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-between flex-wrap gap-2 animate-pulse">
                 <span>★ FREE HIT ACTIVE ON NEXT DELIVERY</span>
-                <span className="text-[11px] text-amber-100 font-sans normal-case">
+                <span className="text-[11px] text-amber-900 font-sans normal-case font-medium">
                   Bowled / Caught / Hit Wicket disabled (Run Out, Hit Twice, Obstructing Field still apply)
                 </span>
               </div>
@@ -1271,7 +1273,7 @@ function LiveScorerPanel({
                             : b.is_four
                               ? "bg-accent-blue text-white"
                               : b.extra_type
-                                ? "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40"
+                                ? "bg-amber-100 text-amber-900 border border-amber-400"
                                 : "bg-surface-card text-txt-primary border border-border"
                       )}
                     >
@@ -1313,7 +1315,7 @@ function LiveScorerPanel({
                   { runs: 3, label: "3", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
                   { runs: 4, label: "4", sub: "FOUR", cls: "bg-accent-blue/20 border-accent-blue/50 text-accent-blue hover:bg-accent-blue/30" },
                   { runs: 5, label: "5", sub: "RUNS", cls: "bg-surface-secondary hover:border-gold" },
-                  { runs: 6, label: "6", sub: "SIX", cls: "bg-purple-500/20 border-purple-500/50 text-purple-300 hover:bg-purple-500/30" },
+                  { runs: 6, label: "6", sub: "SIX", cls: "bg-purple-100 border-purple-400 text-purple-800 hover:bg-purple-200" },
                 ].map((btn) => {
                   const selKey = `bat:${btn.runs}`;
                   const isSelected = pendingBall?.key === selKey;
@@ -1367,8 +1369,8 @@ function LiveScorerPanel({
                     className={clsx(
                       "py-2.5 rounded-xl border text-xs font-bold tracking-wider transition-colors disabled:opacity-40",
                       extraMenu === ext.id || pendingBall?.extraType === ext.id
-                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
-                        : "border-yellow-500/30 bg-yellow-500/10 text-yellow-300 hover:bg-yellow-500/20"
+                        ? "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-amber-500"
+                        : "border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
                     )}
                   >
                     {ext.label}
@@ -1438,8 +1440,8 @@ function LiveScorerPanel({
                     className={clsx(
                       "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
                       extraMenu === "curtain_bye" || pendingBall?.specialRule === "behind_curtain_bye"
-                        ? "border-amber-400 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400"
-                        : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                        ? "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-amber-500"
+                        : "border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
                     )}
                   >
                     BEHIND CURTAIN – BYE
@@ -1466,8 +1468,8 @@ function LiveScorerPanel({
                       "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
                       extraMenu === "no_ball_running_line" ||
                         pendingBall?.specialRule === "no_ball_running_line"
-                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
-                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                        ? "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-amber-500"
+                        : "border-border bg-surface-card text-txt-primary hover:border-amber-500"
                     )}
                   >
                     NB – RUNNING LINE
@@ -1494,8 +1496,8 @@ function LiveScorerPanel({
                       "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
                       extraMenu === "no_ball_third_bounce" ||
                         pendingBall?.specialRule === "no_ball_third_bounce"
-                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
-                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                        ? "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-amber-500"
+                        : "border-border bg-surface-card text-txt-primary hover:border-amber-500"
                     )}
                   >
                     NB – THIRD BOUNCE
@@ -1522,8 +1524,8 @@ function LiveScorerPanel({
                       "px-3 py-2 rounded-lg border text-left text-[11px] font-bold transition-colors disabled:opacity-40",
                       extraMenu === "no_ball_outside_pitch" ||
                         pendingBall?.specialRule === "no_ball_outside_pitch"
-                        ? "border-yellow-400 bg-yellow-500/20 text-yellow-200 ring-1 ring-yellow-400"
-                        : "border-border bg-surface-card text-txt-primary hover:border-yellow-400"
+                        ? "border-amber-600 bg-amber-100 text-amber-950 ring-1 ring-amber-500"
+                        : "border-border bg-surface-card text-txt-primary hover:border-amber-500"
                     )}
                   >
                     NB – OUTSIDE PITCH
@@ -1535,7 +1537,7 @@ function LiveScorerPanel({
               {extraMenu && (
                 <div className="p-3.5 rounded-xl bg-surface-secondary border border-yellow-500/40 space-y-2.5">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold uppercase text-yellow-300">
+                    <span className="text-xs font-bold uppercase text-amber-900">
                       {extraMenu === "wide"
                         ? "Wide + Extra Runs:"
                         : extraMenu === "noball"
@@ -1565,7 +1567,7 @@ function LiveScorerPanel({
                     <select
                       value={noBallReasonDraft}
                       onChange={(e) => setNoBallReasonDraft(e.target.value as TclNoBallReason)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-surface-card border border-border text-xs text-white"
+                      className="w-full px-3 py-1.5 rounded-lg bg-surface-card border border-border text-xs text-txt-primary"
                     >
                       {TCL_NO_BALL_REASONS.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -1596,7 +1598,7 @@ function LiveScorerPanel({
                             className={clsx(
                               "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
                               isSelected
-                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                ? "bg-amber-100 border-amber-500 text-amber-950 ring-1 ring-amber-500"
                                 : "bg-surface-card border-border hover:border-yellow-400"
                             )}
                           >
@@ -1639,7 +1641,7 @@ function LiveScorerPanel({
                             className={clsx(
                               "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
                               isSelected
-                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                ? "bg-amber-100 border-amber-500 text-amber-950 ring-1 ring-amber-500"
                                 : "bg-surface-card border-border hover:border-yellow-400"
                             )}
                           >
@@ -1674,7 +1676,7 @@ function LiveScorerPanel({
                             className={clsx(
                               "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
                               isSelected
-                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                ? "bg-amber-100 border-amber-500 text-amber-950 ring-1 ring-amber-500"
                                 : "bg-surface-card border-border hover:border-yellow-400"
                             )}
                           >
@@ -1703,7 +1705,7 @@ function LiveScorerPanel({
                             className={clsx(
                               "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors",
                               isSelected
-                                ? "bg-yellow-500/25 border-yellow-400 text-yellow-200 ring-1 ring-yellow-400"
+                                ? "bg-amber-100 border-amber-500 text-amber-950 ring-1 ring-amber-500"
                                 : "bg-surface-card border-border hover:border-yellow-400"
                             )}
                           >
@@ -1777,7 +1779,7 @@ function LiveScorerPanel({
                               <span>{preview.isLegalDelivery ? "Legal Ball" : "Extra Ball (Not Legal)"}</span>
                               <span>• {preview.strikeRotates ? "Ends Change" : "Strike Stays"}</span>
                               {preview.nextIsFreeHit && (
-                                <span className="text-amber-300 font-bold">• Next Ball FREE HIT</span>
+                                <span className="text-amber-700 font-bold">• Next Ball FREE HIT</span>
                               )}
                             </p>
                           );
@@ -1990,7 +1992,7 @@ function LiveScorerPanel({
                       Dismissal Type (LBW Disabled in TCL)
                     </label>
                     {perm.blockedReason && (
-                      <p className="text-[11px] text-amber-300 mb-1.5 font-mono">
+                      <p className="text-[11px] text-amber-800 mb-1.5 font-mono font-semibold">
                         {perm.blockedReason}
                       </p>
                     )}

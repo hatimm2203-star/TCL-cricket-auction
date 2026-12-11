@@ -98,14 +98,14 @@ export default function TclRulesSettingsCard({
             className="rounded-xl bg-surface-secondary/70 border border-border px-3 py-2.5"
           >
             <p className="text-[10px] uppercase text-txt-secondary">{k}</p>
-            <p className="font-semibold text-white mt-0.5">{v}</p>
+            <p className="font-semibold text-txt-primary mt-0.5">{v}</p>
           </div>
         ))}
       </div>
 
       {/* Section 23: Rules Requiring Administrator Confirmation */}
-      <div className="rounded-xl border border-yellow-500/40 bg-yellow-500/5 p-4 space-y-4">
-        <div className="flex items-center gap-2 text-yellow-300">
+      <div className="rounded-xl border border-amber-400 bg-amber-50 p-4 space-y-4">
+        <div className="flex items-center gap-2 text-amber-800">
           <ShieldAlert size={16} />
           <h3 className="font-display text-lg tracking-wider">
             ADMIN-CONFIRMED PLAYING CONDITIONS (SECTION 23)
@@ -128,7 +128,7 @@ export default function TclRulesSettingsCard({
                     "px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors inline-flex items-center gap-1.5",
                     checked
                       ? "bg-gold/20 border-gold text-gold"
-                      : "bg-surface-secondary border-border text-txt-secondary hover:text-white"
+                      : "bg-surface-secondary border-border text-txt-secondary hover:text-txt-primary"
                   )}
                 >
                   <CheckCircle2 size={12} className={checked ? "opacity-100" : "opacity-30"} />
@@ -154,7 +154,7 @@ export default function TclRulesSettingsCard({
                 })
               }
               placeholder="Pending confirmation (e.g. Super Over)"
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary"
             />
           </div>
 
@@ -177,7 +177,7 @@ export default function TclRulesSettingsCard({
                 })
               }
               placeholder="Pending confirmation"
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white font-mono"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary font-mono"
             />
           </div>
 
@@ -201,7 +201,7 @@ export default function TclRulesSettingsCard({
                   },
                 })
               }
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary"
             >
               <option value="">Pending Admin Confirmation</option>
               <option value="no">No Powerplay Restrictions</option>
@@ -231,7 +231,7 @@ export default function TclRulesSettingsCard({
                   },
                 })
               }
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary"
             >
               <option value="">Pending Confirmation</option>
               <option value="yes">Yes — Applies Unchanged</option>
@@ -255,7 +255,7 @@ export default function TclRulesSettingsCard({
                 })
               }
               placeholder="Pending confirmation"
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary"
             />
           </div>
 
@@ -275,7 +275,7 @@ export default function TclRulesSettingsCard({
                 })
               }
               placeholder="Pending confirmation (default: completed runs)"
-              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-white"
+              className="w-full px-3 py-2 rounded-lg bg-surface-secondary border border-border text-txt-primary"
             />
           </div>
         </div>

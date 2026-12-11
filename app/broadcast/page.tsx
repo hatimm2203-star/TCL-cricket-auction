@@ -470,74 +470,76 @@ export default function LiveBroadcastControlPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
-      {/* Control Room Header */}
-      <header className="sticky top-0 z-40 bg-surface-primary/90 backdrop-blur-md border-b border-border">
-        <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-display text-2xl sm:text-3xl text-gold tracking-wider flex items-center gap-2">
-              <Radio size={22} className="text-accent-blue" /> LIVE BROADCAST CONTROL ROOM
-            </h1>
-            <span
-              className={clsx(
-                "px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1",
-                protectionEnabled
-                  ? "bg-accent-green/15 text-accent-green border border-accent-green/30"
-                  : "bg-yellow-500/15 text-yellow-300 border border-yellow-500/30"
-              )}
-            >
-              <ShieldCheck size={13} />
-              {protectionEnabled ? "Password Protected" : "Protection OFF"}
-            </span>
-            <span
-              className={clsx(
-                "px-2.5 py-0.5 rounded-full text-xs font-semibold",
-                obsStatus.enabled && obsStatus.hasToken
-                  ? "bg-accent-blue/15 text-accent-blue border border-accent-blue/30"
-                  : "bg-accent-red/15 text-accent-red border border-accent-red/30"
-              )}
-            >
-              OBS Overlay:{" "}
-              {obsStatus.enabled && obsStatus.hasToken
-                ? `Enabled (...${obsStatus.hint ?? ""})`
-                : "Disabled / No Token"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/ground"
-              target="_blank"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/50 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
-            >
-              Ground Display ({draft?.ground_width ?? 800}×{draft?.ground_height ?? 600})
-            </Link>
-            <Link
-              href="/scoring"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gold/40 text-gold hover:bg-gold/10 text-xs font-medium transition-colors"
-            >
-              Scoring Admin
-            </Link>
-            <Link
-              href="/camera-studio"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/40 text-accent-green hover:bg-accent-green/10 text-xs font-medium transition-colors"
-            >
-              Camera Studio
-            </Link>
-            {protectionEnabled && (
-              <button
-                type="button"
-                onClick={() => lockControlRoom()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-accent-red hover:text-accent-red transition-colors"
+      {/* Control Room Header — Cricbuzz Emerald */}
+      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
+        <div className="bg-[#009270] text-white">
+          <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="font-display text-2xl sm:text-3xl text-white tracking-wider flex items-center gap-2">
+                <Radio size={22} className="text-white" /> LIVE BROADCAST CONTROL ROOM
+              </h1>
+              <span
+                className={clsx(
+                  "px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1",
+                  protectionEnabled
+                    ? "bg-white/20 text-white border border-white/30"
+                    : "bg-amber-400 text-slate-950 font-bold"
+                )}
               >
-                <Lock size={14} /> Lock Studio
-              </button>
-            )}
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm text-txt-secondary hover:text-txt-primary transition-colors"
-            >
-              <LogOut size={15} /> Home
-            </Link>
+                <ShieldCheck size={13} />
+                {protectionEnabled ? "Password Protected" : "Protection OFF"}
+              </span>
+              <span
+                className={clsx(
+                  "px-2.5 py-0.5 rounded-full text-xs font-semibold",
+                  obsStatus.enabled && obsStatus.hasToken
+                    ? "bg-white text-[#007e60] font-bold"
+                    : "bg-rose-600 text-white"
+                )}
+              >
+                OBS Overlay:{" "}
+                {obsStatus.enabled && obsStatus.hasToken
+                  ? `Enabled (...${obsStatus.hint ?? ""})`
+                  : "Disabled / No Token"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Link
+                href="/ground"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#007e60] hover:bg-emerald-50 text-xs font-bold transition-colors"
+              >
+                Ground Display ({draft?.ground_width ?? 800}×{draft?.ground_height ?? 600})
+              </Link>
+              <Link
+                href="/scoring"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+              >
+                Scoring Admin
+              </Link>
+              <Link
+                href="/camera-studio"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+              >
+                Camera Studio
+              </Link>
+              {protectionEnabled && (
+                <button
+                  type="button"
+                  onClick={() => lockControlRoom()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-rose-600 text-xs text-white transition-colors"
+                >
+                  <Lock size={14} /> Lock Studio
+                </button>
+              )}
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm text-emerald-50 hover:text-white transition-colors"
+              >
+                <LogOut size={15} /> Home
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -622,7 +624,7 @@ export default function LiveBroadcastControlPage() {
                         "px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors disabled:opacity-50",
                         active
                           ? "border-accent-blue bg-accent-blue/20 text-accent-blue"
-                          : "border-border bg-surface-card text-txt-secondary hover:text-white"
+                          : "border-border bg-surface-card text-txt-secondary hover:text-txt-primary"
                       )}
                     >
                       {label}
@@ -734,7 +736,7 @@ export default function LiveBroadcastControlPage() {
                 <select
                   value={spotlightPlayerId || draft.featured_player_id || ""}
                   onChange={(e) => setSpotlightPlayerId(e.target.value)}
-                  className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-white focus:outline-none focus:border-gold"
+                  className="flex-1 min-w-[200px] px-3 py-2 bg-surface-secondary border border-border rounded-lg text-xs text-txt-primary focus:outline-none focus:border-gold"
                 >
                   <option value="">Select any player to spotlight...</option>
                   {allPlayers.map((p) => (
@@ -1063,7 +1065,7 @@ export default function LiveBroadcastControlPage() {
             ) : (
               <div
                 className={clsx(
-                  "w-full aspect-video rounded-xl overflow-hidden border border-gold/40 shadow-2xl",
+                  "broadcast-dark-stage w-full aspect-video rounded-xl overflow-hidden border border-gold/40 shadow-2xl",
                   previewBg === "checkerboard" ? "bg-checkerboard" : "bg-[#050811]"
                 )}
               >
