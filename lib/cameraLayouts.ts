@@ -6,6 +6,7 @@ import type {
 } from "@/types";
 
 export const CAMERA_SLOTS: CameraSlotNumber[] = [1, 2, 3, 4, 5];
+export const MIC_SLOT_NUMBER: CameraSlotNumber = 6;
 
 export interface CameraLayoutMeta {
   id: CameraLayoutId;
@@ -151,7 +152,11 @@ export function getResolutionConstraints(
       ? { width: { ideal: 3840 }, height: { ideal: 2160 } }
       : resolution === "1080p"
         ? { width: { ideal: 1920 }, height: { ideal: 1080 } }
-        : { width: { ideal: 1280 }, height: { ideal: 720 } };
+        : resolution === "480p"
+          ? { width: { ideal: 854 }, height: { ideal: 480 } }
+          : resolution === "360p"
+            ? { width: { ideal: 640 }, height: { ideal: 360 } }
+            : { width: { ideal: 1280 }, height: { ideal: 720 } };
 
   return {
     audio: {
@@ -163,6 +168,22 @@ export function getResolutionConstraints(
       facingMode: { ideal: facingMode },
       ...dims,
       frameRate: { ideal: fps },
+    },
+  };
+}
+
+export function getAudioOnlyConstraints(opts?: {
+  deviceId?: string;
+  rawAudio?: boolean;
+}): MediaStreamConstraints {
+  const raw = Boolean(opts?.rawAudio);
+  return {
+    video: false,
+    audio: {
+      ...(opts?.deviceId ? { deviceId: { exact: opts.deviceId } } : {}),
+      echoCancellation: !raw,
+      noiseSuppression: !raw,
+      autoGainControl: !raw,
     },
   };
 }

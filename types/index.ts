@@ -418,8 +418,8 @@ export interface BroadcastSecurityStatus {
   obs_token_updated_at: string | null;
 }
 
-export type CameraSlotNumber = 1 | 2 | 3 | 4 | 5;
-export type CameraResolution = "720p" | "1080p" | "max";
+export type CameraSlotNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type CameraResolution = "360p" | "480p" | "720p" | "1080p" | "max";
 export type CameraFps = 24 | 30 | 60;
 export type CameraFacingMode = "user" | "environment";
 export type CameraNetworkQuality = "excellent" | "good" | "fair" | "poor" | "offline";
@@ -444,6 +444,7 @@ export type CameraLayoutId =
 export interface CameraSlotState {
   slot_number: CameraSlotNumber;
   camera_name: string;
+  device_kind?: "camera" | "audio_only";
   enabled: boolean;
   is_connected: boolean;
   device_label: string | null;

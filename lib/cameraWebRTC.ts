@@ -115,10 +115,14 @@ function classifyQuality(
 function applyBitrateCap(pc: RTCPeerConnection, resolution: CameraResolution) {
   const maxBitrate =
     resolution === "max"
-      ? 6_500_000
+      ? 5_500_000
       : resolution === "1080p"
-        ? 4_200_000
-        : 2_000_000;
+        ? 3_400_000
+        : resolution === "720p"
+          ? 1_800_000
+          : resolution === "480p"
+            ? 1_100_000
+            : 650_000;
   for (const sender of pc.getSenders()) {
     if (sender.track?.kind !== "video") continue;
     try {
@@ -466,6 +470,7 @@ export function useCameraViewer({
     3: 0,
     4: 0,
     5: 0,
+    6: 0,
   });
 
   const iceServersRef = useRef<RTCIceServer[]>(iceServers);
@@ -484,6 +489,7 @@ export function useCameraViewer({
   const slot3 = slots.find((s) => s.slot_number === 3);
   const slot4 = slots.find((s) => s.slot_number === 4);
   const slot5 = slots.find((s) => s.slot_number === 5);
+  const slot6 = slots.find((s) => s.slot_number === 6);
 
   const slotConfigs = useMemo(
     () => [
@@ -532,6 +538,15 @@ export function useCameraViewer({
         sessionId: slot5?.active_session_id ?? null,
         tick: reconnectTicks[5],
       },
+      {
+        slotNumber: 6 as CameraSlotNumber,
+        active: Boolean(
+          enabled && slot6?.is_connected && slot6?.enabled && slot6?.signal_key && slot6?.active_session_id
+        ),
+        signalKey: slot6?.signal_key ?? null,
+        sessionId: slot6?.active_session_id ?? null,
+        tick: reconnectTicks[6],
+      },
     ],
     [
       enabled,
@@ -555,11 +570,15 @@ export function useCameraViewer({
       slot5?.enabled,
       slot5?.signal_key,
       slot5?.active_session_id,
+      slot6?.is_connected,
+      slot6?.enabled,
+      slot6?.signal_key,
+      slot6?.active_session_id,
       reconnectTicks,
     ]
   );
 
-  // Manage 5 completely independent peer effects (one per slot)
+  // Manage 6 completely independent peer effects (5 video cameras + 1 dedicated audio mic)
   useSlotPeer({
     ...slotConfigs[0],
     viewerId: viewerIdRef.current,
@@ -594,6 +613,13 @@ export function useCameraViewer({
     iceServersRef,
     onStream: (s) => setStreams((prev) => ({ ...prev, 5: s ?? undefined })),
     onState: (st) => setConnectionStates((prev) => ({ ...prev, 5: st })),
+  });
+  useSlotPeer({
+    ...slotConfigs[5],
+    viewerId: viewerIdRef.current,
+    iceServersRef,
+    onStream: (s) => setStreams((prev) => ({ ...prev, 6: s ?? undefined })),
+    onState: (st) => setConnectionStates((prev) => ({ ...prev, 6: st })),
   });
 
   return {

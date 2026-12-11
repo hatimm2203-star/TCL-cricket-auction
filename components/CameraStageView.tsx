@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MIC_SLOT_NUMBER } from "@/lib/cameraLayouts";
 import CameraVideoFeed from "@/components/CameraVideoFeed";
 import type {
   CameraBroadcastConfig,
@@ -57,6 +58,30 @@ export default function CameraStageView({
   }, []);
 
   const getSlot = (num: CameraSlotNumber) => slots.find((s) => s.slot_number === num);
+  const micSlot = getSlot(MIC_SLOT_NUMBER);
+  const micStream = streams[MIC_SLOT_NUMBER] ?? null;
+  const playDedicatedMic = Boolean(
+    !forceMuteAll &&
+      micStream &&
+      micSlot?.is_connected &&
+      micSlot?.enabled &&
+      !micSlot?.audio_muted &&
+      config.primary_mic_slot === MIC_SLOT_NUMBER
+  );
+  const micAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = micAudioRef.current;
+    if (!el) return;
+    if (playDedicatedMic && micStream) {
+      if (el.srcObject !== micStream) el.srcObject = micStream;
+      el.muted = false;
+      el.play().catch(() => {});
+    } else {
+      el.srcObject = null;
+      el.muted = true;
+    }
+  }, [playDedicatedMic, micStream]);
 
   // Enforce single primary mic audio rule: only primary_mic_slot plays unmuted (if not muted/disabled)
   const isSlotMuted = (num: CameraSlotNumber): boolean => {
@@ -263,6 +288,9 @@ export default function CameraStageView({
             </div>
           </div>
         )}
+
+        {/* Dedicated Audio-Only Microphone Output Stream (MIC 01 / Slot 6) */}
+        <audio ref={micAudioRef} autoPlay playsInline muted={!playDedicatedMic} className="hidden" />
 
         {/* 10. TCL Auction Overlay + Main Camera (Framed in open camera window cleanly above lower-third HUD) */}
         {layout === "auction_plus_main" && (

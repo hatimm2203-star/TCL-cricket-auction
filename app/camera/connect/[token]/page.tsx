@@ -6,6 +6,8 @@ import clsx from "clsx";
 import {
   Camera,
   Flashlight,
+  Mic,
+  MicOff,
   Moon,
   RefreshCw,
   ShieldAlert,
@@ -20,9 +22,11 @@ import {
 import { supabase } from "@/lib/supabase";
 import {
   applyTrackCameraControls,
+  getAudioOnlyConstraints,
   getEffectiveIceServers,
   getResolutionConstraints,
   inspectCameraCapabilities,
+  MIC_SLOT_NUMBER,
 } from "@/lib/cameraLayouts";
 import {
   useCameraPublisher,
@@ -75,6 +79,13 @@ export default function MobileCameraConnectPage() {
   const [torchEnabled, setTorchEnabled] = useState<boolean>(false);
   const [supportsTorch, setSupportsTorch] = useState<boolean>(false);
 
+  // Dedicated Microphone mode (Slot 6) state
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>("");
+  const [rawAudioMode, setRawAudioMode] = useState<boolean>(false);
+  const [localMicMuted, setLocalMicMuted] = useState<boolean>(false);
+  const [audioLevel, setAudioLevel] = useState<number>(0);
+
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -120,6 +131,29 @@ export default function MobileCameraConnectPage() {
     night?: boolean;
     torch?: boolean;
   }>({});
+  const isDedicatedMic = slotNumber === MIC_SLOT_NUMBER;
+  const isDedicatedMicRef = useRef<boolean>(false);
+  isDedicatedMicRef.current = isDedicatedMic;
+  const selectedAudioDeviceIdRef = useRef<string>("");
+  selectedAudioDeviceIdRef.current = selectedAudioDeviceId;
+  const rawAudioModeRef = useRef<boolean>(false);
+  rawAudioModeRef.current = rawAudioMode;
+  const localMicMutedRef = useRef<boolean>(false);
+  localMicMutedRef.current = localMicMuted;
+
+  const refreshAudioDevices = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const inputs = list.filter((d) => d.kind === "audioinput");
+      setAudioDevices(inputs);
+      if (!selectedAudioDeviceIdRef.current && inputs[0]?.deviceId) {
+        setSelectedAudioDeviceId(inputs[0].deviceId);
+      }
+    } catch {
+      // Ignore device enumeration errors prior to mic permission
+    }
+  }, []);
 
   const iceServers = useMemo(() => getEffectiveIceServers(customIce), [customIce]);
 
@@ -148,11 +182,16 @@ export default function MobileCameraConnectPage() {
     setSignalKey(data.signal_key);
     setSlotEnabled(Boolean(data.enabled));
     if (
+      data.resolution === "360p" ||
+      data.resolution === "480p" ||
       data.resolution === "720p" ||
       data.resolution === "1080p" ||
       data.resolution === "max"
     ) {
       setResolution(data.resolution);
+    }
+    if (data.slot_number === MIC_SLOT_NUMBER) {
+      refreshAudioDevices();
     }
     if (data.fps === 24 || data.fps === 30 || data.fps === 60) {
       setFps(data.fps);
@@ -173,7 +212,7 @@ export default function MobileCameraConnectPage() {
       setCustomIce(data.ice_servers_json);
     }
     setLoading(false);
-  }, [token, deviceId]);
+  }, [token, deviceId, refreshAudioDevices]);
 
   useEffect(() => {
     validateToken();
@@ -297,13 +336,54 @@ export default function MobileCameraConnectPage() {
     async (
       nextRes: CameraResolution,
       nextFps: CameraFps,
-      nextFacing: CameraFacingMode
+      nextFacing: CameraFacingMode,
+      micDeviceOverride?: string,
+      rawOverride?: boolean
     ): Promise<MediaStream | null> => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError(
-          "Camera API unavailable. Open this URL over HTTPS in Safari (iOS) or Chrome (Android)."
+          "Media API unavailable. Open this URL over HTTPS in Safari (iOS) or Chrome (Android)."
         );
         return null;
+      }
+
+      if (isDedicatedMicRef.current) {
+        try {
+          const targetDeviceId =
+            micDeviceOverride !== undefined
+              ? micDeviceOverride
+              : selectedAudioDeviceIdRef.current;
+          const targetRaw =
+            rawOverride !== undefined ? rawOverride : rawAudioModeRef.current;
+          const s = await navigator.mediaDevices.getUserMedia(
+            getAudioOnlyConstraints({
+              deviceId: targetDeviceId || undefined,
+              rawAudio: targetRaw,
+            })
+          );
+          const track = s.getAudioTracks()[0];
+          if (track) track.enabled = !localMicMutedRef.current;
+          refreshAudioDevices();
+          return s;
+        } catch {
+          try {
+            const fallback = await navigator.mediaDevices.getUserMedia({
+              video: false,
+              audio: true,
+            });
+            const track = fallback.getAudioTracks()[0];
+            if (track) track.enabled = !localMicMutedRef.current;
+            refreshAudioDevices();
+            return fallback;
+          } catch (errMic) {
+            const msg =
+              errMic instanceof Error
+                ? errMic.message
+                : "Microphone permission denied or microphone busy";
+            setCameraError(msg);
+            return null;
+          }
+        }
       }
 
       try {
@@ -327,7 +407,7 @@ export default function MobileCameraConnectPage() {
         }
       }
     },
-    []
+    [refreshAudioDevices]
   );
 
   const syncTrackControls = useCallback(
@@ -404,27 +484,45 @@ export default function MobileCameraConnectPage() {
       const nextStream = await acquireCameraStream(resolution, fps, facingMode);
       if (!nextStream) return;
 
+      const audioTrack = nextStream.getAudioTracks()[0];
       const videoTrack = nextStream.getVideoTracks()[0];
-      const deviceLabel = videoTrack?.label || "Mobile Camera";
-      const { clampedZoom, caps } = await syncTrackControls(
-        nextStream,
-        zoomLevel,
-        nightBoost,
-        torchEnabled
-      );
+      const deviceLabel = isDedicatedMicRef.current
+        ? audioTrack?.label || "Dedicated Microphone"
+        : videoTrack?.label || "Mobile Camera";
+
+      let clampedZoom = 1;
+      let effectiveMax = 1;
+      let hwMax = 1;
+      if (!isDedicatedMicRef.current) {
+        const synced = await syncTrackControls(
+          nextStream,
+          zoomLevel,
+          nightBoost,
+          torchEnabled
+        );
+        clampedZoom = synced.clampedZoom;
+        effectiveMax = synced.caps.effectiveMaxZoom;
+        hwMax = synced.caps.hardwareMaxZoom;
+      }
 
       const { data, error } = await supabase.rpc("claim_camera_slot", {
         p_token: token,
         p_device_id: deviceId,
         p_device_label: deviceLabel,
         p_facing_mode: facingMode,
-        p_resolution: resolution,
-        p_fps: fps,
+        p_resolution: isDedicatedMicRef.current ? "360p" : resolution,
+        p_fps: isDedicatedMicRef.current ? 24 : fps,
       });
 
       if (error || !data?.success) {
         nextStream.getTracks().forEach((t) => t.stop());
-        setCameraError(data?.error || error?.message || "Could not claim camera slot");
+        setCameraError(
+          data?.error ||
+            error?.message ||
+            (isDedicatedMicRef.current
+              ? "Could not claim microphone slot"
+              : "Could not claim camera slot")
+        );
         return;
       }
 
@@ -444,13 +542,13 @@ export default function MobileCameraConnectPage() {
         p_device_id: deviceId,
         p_stats: {
           facing_mode: facingMode,
-          resolution,
-          fps,
+          resolution: isDedicatedMicRef.current ? "360p" : resolution,
+          fps: isDedicatedMicRef.current ? 24 : fps,
           zoom_level: clampedZoom,
-          max_zoom: caps.effectiveMaxZoom,
-          hardware_max_zoom: caps.hardwareMaxZoom,
-          night_boost: nightBoost,
-          torch_enabled: torchEnabled,
+          max_zoom: effectiveMax,
+          hardware_max_zoom: hwMax,
+          night_boost: isDedicatedMicRef.current ? false : nightBoost,
+          torch_enabled: isDedicatedMicRef.current ? false : torchEnabled,
           user_zoom_changed: true,
           user_night_changed: true,
         },
@@ -486,6 +584,21 @@ export default function MobileCameraConnectPage() {
     const onVisibility = async () => {
       if (document.visibilityState !== "visible") return;
       requestWakeLock();
+
+      if (isDedicatedMicRef.current) {
+        const curAudio = stream?.getAudioTracks()[0];
+        if (!curAudio || curAudio.readyState === "ended") {
+          const recovered = await acquireCameraStream(resolution, fps, facingMode);
+          if (recovered) {
+            setStream((prev) => {
+              prev?.getTracks().forEach((t) => t.stop());
+              return recovered;
+            });
+            setOsPausedNotice(false);
+          }
+        }
+        return;
+      }
 
       const curVideo = stream?.getVideoTracks()[0];
       if (!curVideo || curVideo.readyState === "ended") {
@@ -558,6 +671,74 @@ export default function MobileCameraConnectPage() {
     },
     [acquireCameraStream, syncTrackControls, stopCamera]
   );
+
+  const swapMicLive = useCallback(
+    async (nextDeviceId: string, nextRawAudio: boolean) => {
+      setSelectedAudioDeviceId(nextDeviceId);
+      setRawAudioMode(nextRawAudio);
+      if (!streamingRef.current) return;
+
+      const prevStream = streamRef.current;
+      prevStream?.getTracks().forEach((t) => t.stop());
+      const nextStream = await acquireCameraStream(
+        resolutionRef.current,
+        fpsRef.current,
+        facingModeRef.current,
+        nextDeviceId,
+        nextRawAudio
+      );
+      if (nextStream) {
+        setStream(nextStream);
+      } else {
+        await stopCamera();
+      }
+    },
+    [acquireCameraStream, stopCamera]
+  );
+
+  // Live audio VU level meter for Dedicated Mic slot (no speaker output = zero feedback)
+  useEffect(() => {
+    if (!streaming || !isDedicatedMic || !stream) {
+      setAudioLevel(0);
+      return;
+    }
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+
+    let ctx: AudioContext | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    try {
+      ctx = new Ctx();
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      timer = setInterval(() => {
+        if (localMicMutedRef.current) {
+          setAudioLevel(0);
+          return;
+        }
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / buf.length);
+        setAudioLevel(Math.min(100, Math.round(rms * 280)));
+      }, 65);
+    } catch {
+      // Ignore if AudioContext fails
+    }
+
+    return () => {
+      if (timer) clearInterval(timer);
+      if (ctx) ctx.close().catch(() => {});
+    };
+  }, [streaming, isDedicatedMic, stream]);
 
   const handleLocalZoomChange = useCallback(
     (nextZoom: number) => {
@@ -795,7 +976,9 @@ export default function MobileCameraConnectPage() {
     );
   }
 
-  const slotLabel = `CAMERA ${String(slotNumber).padStart(2, "0")}`;
+  const slotLabel = isDedicatedMic
+    ? "DEDICATED MIC 01"
+    : `CAMERA ${String(slotNumber).padStart(2, "0")}`;
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary flex flex-col justify-between p-4 pb-8 max-w-md mx-auto">
@@ -804,7 +987,7 @@ export default function MobileCameraConnectPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-gold">
-              TCL LIVE BROADCAST
+              {isDedicatedMic ? "TCL AUDIO BROADCAST" : "TCL LIVE BROADCAST"}
             </p>
             <h1 className="font-display text-3xl tracking-wider text-white leading-none">
               {slotLabel}
@@ -843,7 +1026,11 @@ export default function MobileCameraConnectPage() {
             </span>
           </span>
           <span className="text-txt-secondary">
-            {stats.bitrateKbps ? `${stats.bitrateKbps} kbps` : `${resolution} • ${fps}fps`}
+            {stats.bitrateKbps
+              ? `${stats.bitrateKbps} kbps`
+              : isDedicatedMic
+                ? "Audio Only • ~48k"
+                : `${resolution} • ${fps}fps`}
           </span>
           <span className="text-gold">
             {streaming ? `${stats.viewerCount} viewers` : "0 viewers"}
@@ -851,66 +1038,129 @@ export default function MobileCameraConnectPage() {
         </div>
       </header>
 
-      {/* Local Camera Preview */}
+      {/* Main Live Monitor (Audio Meter for Dedicated Mic OR Video Preview for Camera) */}
       <div className="my-4 flex-1 flex flex-col justify-center">
-        <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-gold/40 bg-[#050811] flex items-center justify-center shadow-2xl">
-          {stream ? (
-            <>
-              <video
-                ref={previewRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover transition-transform duration-150"
-                style={{
-                  transform:
-                    [
-                      facingMode === "user" ? "scaleX(-1)" : "",
-                      digitalZoomFactor > 1.01 ? `scale(${digitalZoomFactor})` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined,
-                  filter: nightBoost
-                    ? "brightness(1.12) contrast(1.08) saturate(1.05)"
-                    : undefined,
-                }}
-              />
-              <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                {zoomLevel > 1.05 && (
-                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-gold/60 text-[11px] font-mono font-bold text-gold">
-                    {zoomLevel.toFixed(1)}×
-                  </span>
-                )}
-                {nightBoost && (
-                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-sky-400/50 text-[10px] font-mono font-semibold text-sky-300 flex items-center gap-1">
-                    <Sparkles size={10} /> NIGHT
-                  </span>
-                )}
-                {torchEnabled && (
-                  <span className="px-2 py-0.5 rounded-full bg-black/75 border border-yellow-400/60 text-[10px] font-mono font-semibold text-yellow-300 flex items-center gap-1">
-                    <Flashlight size={10} /> TORCH
-                  </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="text-center p-6 space-y-2 text-txt-secondary">
-              <Camera size={40} className="mx-auto text-gold opacity-50" />
-              <p className="text-sm font-medium text-white">
-                Tap &ldquo;Start Camera&rdquo; below to preview &amp; go live
-              </p>
-              <p className="text-xs">Works in Safari (iOS) &amp; Chrome (Android)</p>
+        {isDedicatedMic ? (
+          <div className="relative w-full rounded-2xl border-2 border-emerald-400/50 bg-[#071124] p-6 flex flex-col items-center justify-center gap-4 shadow-2xl">
+            <div
+              className={clsx(
+                "w-20 h-20 rounded-full flex items-center justify-center border-2 transition-all",
+                streaming && !localMicMuted
+                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-[0_0_25px_rgba(16,185,129,0.4)]"
+                  : streaming && localMicMuted
+                    ? "bg-rose-500/20 border-rose-400 text-rose-300"
+                    : "bg-surface-card border-border text-gold"
+              )}
+            >
+              {localMicMuted ? <MicOff size={34} /> : <Mic size={34} />}
             </div>
-          )}
 
-          {streaming && !slotEnabled && (
-            <div className="absolute inset-0 bg-black/70 flex items-center justify-center p-4 text-center">
-              <p className="text-xs font-mono text-accent-red uppercase">
-                Slot temporarily disabled by Admin
+            <div className="text-center space-y-1">
+              <p className="font-display text-2xl tracking-wider text-white">
+                {streaming
+                  ? localMicMuted
+                    ? "MICROPHONE MUTED"
+                    : "AUDIO TRANSMITTING LIVE"
+                  : "DEDICATED AUDIO SOURCE"}
+              </p>
+              <p className="text-xs font-mono text-txt-secondary truncate max-w-[280px]">
+                {audioDevices.find((d) => d.deviceId === selectedAudioDeviceId)?.label ||
+                  stream?.getAudioTracks()[0]?.label ||
+                  "Default / External USB / Wireless Mic"}
               </p>
             </div>
-          )}
-        </div>
+
+            {/* Live VU Audio Level Meter */}
+            <div className="w-full space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-txt-secondary">
+                <span>MIC LEVEL</span>
+                <span className={audioLevel > 85 ? "text-rose-400 font-bold" : "text-emerald-300"}>
+                  {streaming ? (localMicMuted ? "MUTED" : `${audioLevel}%`) : "STANDBY"}
+                </span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-surface-primary border border-border overflow-hidden p-0.5">
+                <div
+                  className={clsx(
+                    "h-full rounded-full transition-all duration-75",
+                    audioLevel > 85
+                      ? "bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500"
+                      : audioLevel > 50
+                        ? "bg-gradient-to-r from-emerald-400 to-amber-400"
+                        : "bg-emerald-400"
+                  )}
+                  style={{ width: `${streaming && !localMicMuted ? Math.max(4, audioLevel) : 0}%` }}
+                />
+              </div>
+            </div>
+
+            {streaming && !slotEnabled && (
+              <div className="absolute inset-0 rounded-2xl bg-black/75 flex items-center justify-center p-4 text-center">
+                <p className="text-xs font-mono text-accent-red uppercase">
+                  Mic slot temporarily disabled by Admin
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-gold/40 bg-[#050811] flex items-center justify-center shadow-2xl">
+            {stream ? (
+              <>
+                <video
+                  ref={previewRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-cover transition-transform duration-150"
+                  style={{
+                    transform:
+                      [
+                        facingMode === "user" ? "scaleX(-1)" : "",
+                        digitalZoomFactor > 1.01 ? `scale(${digitalZoomFactor})` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || undefined,
+                    filter: nightBoost
+                      ? "brightness(1.12) contrast(1.08) saturate(1.05)"
+                      : undefined,
+                  }}
+                />
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  {zoomLevel > 1.05 && (
+                    <span className="px-2 py-0.5 rounded-full bg-black/75 border border-gold/60 text-[11px] font-mono font-bold text-gold">
+                      {zoomLevel.toFixed(1)}×
+                    </span>
+                  )}
+                  {nightBoost && (
+                    <span className="px-2 py-0.5 rounded-full bg-black/75 border border-sky-400/50 text-[10px] font-mono font-semibold text-sky-300 flex items-center gap-1">
+                      <Sparkles size={10} /> NIGHT
+                    </span>
+                  )}
+                  {torchEnabled && (
+                    <span className="px-2 py-0.5 rounded-full bg-black/75 border border-yellow-400/60 text-[10px] font-mono font-semibold text-yellow-300 flex items-center gap-1">
+                      <Flashlight size={10} /> TORCH
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="text-center p-6 space-y-2 text-txt-secondary">
+                <Camera size={40} className="mx-auto text-gold opacity-50" />
+                <p className="text-sm font-medium text-white">
+                  Tap &ldquo;Start Camera&rdquo; below to preview &amp; go live
+                </p>
+                <p className="text-xs">Works in Safari (iOS) &amp; Chrome (Android)</p>
+              </div>
+            )}
+
+            {streaming && !slotEnabled && (
+              <div className="absolute inset-0 bg-black/70 flex items-center justify-center p-4 text-center">
+                <p className="text-xs font-mono text-accent-red uppercase">
+                  Slot temporarily disabled by Admin
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {cameraError && (
           <div className="mt-3 rounded-xl bg-accent-red/15 border border-accent-red/40 p-3 text-xs text-red-200">
@@ -919,8 +1169,83 @@ export default function MobileCameraConnectPage() {
         )}
       </div>
 
-      {/* Mobile Controls */}
+      {/* Mobile / Dedicated Mic Controls */}
       <div className="space-y-3">
+        {isDedicatedMic ? (
+          <>
+            <div className="rounded-xl bg-surface-card border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] text-txt-secondary uppercase font-semibold">
+                  Select Microphone Input
+                </label>
+                <button
+                  type="button"
+                  onClick={refreshAudioDevices}
+                  className="text-[11px] text-gold hover:underline font-mono inline-flex items-center gap-1"
+                >
+                  <RefreshCw size={11} /> Refresh
+                </button>
+              </div>
+              <select
+                value={selectedAudioDeviceId}
+                onChange={(e) => swapMicLive(e.target.value, rawAudioMode)}
+                className="w-full px-3 py-2.5 bg-surface-secondary border border-border rounded-xl text-sm text-white focus:outline-none focus:border-gold"
+              >
+                {audioDevices.length === 0 ? (
+                  <option value="">Default System / External Mic</option>
+                ) : (
+                  audioDevices.map((d, i) => (
+                    <option key={d.deviceId || i} value={d.deviceId}>
+                      {d.label || `Microphone ${i + 1}`}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMuted = !localMicMuted;
+                  setLocalMicMuted(nextMuted);
+                  const track = stream?.getAudioTracks()[0];
+                  if (track) track.enabled = !nextMuted;
+                }}
+                className={clsx(
+                  "flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-medium transition-colors",
+                  localMicMuted
+                    ? "bg-rose-500/20 border-rose-400 text-rose-200"
+                    : "bg-surface-card border-border text-white hover:border-emerald-400"
+                )}
+              >
+                {localMicMuted ? <MicOff size={16} /> : <Mic size={16} className="text-emerald-400" />}
+                {localMicMuted ? "Unmute Mic" : "Mute Mic"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => swapMicLive(selectedAudioDeviceId, !rawAudioMode)}
+                className={clsx(
+                  "flex items-center justify-center gap-1.5 py-3 rounded-xl border text-xs font-semibold transition-colors",
+                  rawAudioMode
+                    ? "bg-amber-400/20 border-amber-400 text-amber-200"
+                    : "bg-surface-card border-border text-txt-secondary hover:text-white"
+                )}
+                title="Disable voice echo/noise filter when using an external DJ mixer or audio interface"
+              >
+                <Sparkles size={14} />
+                {rawAudioMode ? "Mixer Raw: ON" : "Noise Filter: ON"}
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 text-[11px] text-emerald-200 font-mono">
+              Audio-only mode uses ~48 kbps (zero video upload). Make sure{" "}
+              <strong>Primary Audio</strong> in Broadcast Control Room is set to Dedicated Mic 01.
+            </div>
+          </>
+        ) : (
+          <>
         {/* Night Tournament Zoom & Low-Light Deck */}
         <div className="rounded-xl bg-surface-card border border-gold/40 p-3 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
@@ -1035,6 +1360,8 @@ export default function MobileCameraConnectPage() {
               <option value="max">MAX Quality (Up to 4K)</option>
               <option value="1080p">1080p Full HD</option>
               <option value="720p">720p Balanced</option>
+              <option value="480p">480p Eco (~1.1 Mbps)</option>
+              <option value="360p">360p Low Data (~650 kbps)</option>
             </select>
           </div>
           <div>
@@ -1086,10 +1413,13 @@ export default function MobileCameraConnectPage() {
             Reconnect
           </button>
         </div>
+          </>
+        )}
 
         {osPausedNotice && (
           <div className="mt-3 rounded-xl bg-yellow-500/15 border border-yellow-500/40 p-3 text-xs text-yellow-200">
-            Phone OS paused camera while locked. Use <strong>Screen Off Saver Mode</strong> below instead of the power button to keep camera live continuously.
+            Phone OS paused {isDedicatedMic ? "microphone" : "camera"} while locked. Use{" "}
+            <strong>Screen Off Saver Mode</strong> below instead of the power button to keep it live continuously.
           </div>
         )}
 
@@ -1100,8 +1430,12 @@ export default function MobileCameraConnectPage() {
             onClick={handleStartCamera}
             className="w-full py-4 rounded-xl bg-accent-green hover:bg-accent-green/90 text-white font-display text-2xl tracking-wider flex items-center justify-center gap-2.5 shadow-lg transition-colors disabled:opacity-50"
           >
-            <Video size={22} />
-            {starting ? "CONNECTING..." : "START CAMERA"}
+            {isDedicatedMic ? <Mic size={22} /> : <Video size={22} />}
+            {starting
+              ? "CONNECTING..."
+              : isDedicatedMic
+                ? "START MICROPHONE"
+                : "START CAMERA"}
           </button>
         ) : (
           <div className="space-y-2.5">
@@ -1115,7 +1449,9 @@ export default function MobileCameraConnectPage() {
               className="w-full py-3.5 rounded-xl bg-surface-card border border-gold/50 hover:border-gold text-gold font-display text-xl tracking-wider flex items-center justify-center gap-2 shadow transition-colors"
             >
               <Moon size={18} />
-              SCREEN OFF MODE (KEEP CAM LIVE)
+              {isDedicatedMic
+                ? "SCREEN OFF MODE (KEEP MIC LIVE)"
+                : "SCREEN OFF MODE (KEEP CAM LIVE)"}
             </button>
 
             <button
@@ -1124,7 +1460,7 @@ export default function MobileCameraConnectPage() {
               className="w-full py-4 rounded-xl bg-accent-red hover:bg-accent-red/90 text-white font-display text-2xl tracking-wider flex items-center justify-center gap-2.5 shadow-lg transition-colors"
             >
               <Square size={20} />
-              STOP CAMERA
+              {isDedicatedMic ? "STOP MICROPHONE" : "STOP CAMERA"}
             </button>
           </div>
         )}

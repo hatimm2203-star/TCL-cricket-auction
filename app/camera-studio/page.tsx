@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { clearSession, getSession } from "@/lib/session";
-import { CAMERA_SLOTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
+import { CAMERA_SLOTS, getEffectiveIceServers, MIC_SLOT_NUMBER } from "@/lib/cameraLayouts";
 import { sendCameraRemoteControl, useCameraViewer } from "@/lib/cameraWebRTC";
 import CameraVideoFeed from "@/components/CameraVideoFeed";
 import type {
@@ -79,6 +79,7 @@ export default function CameraStudioPage() {
   const [turnUser, setTurnUser] = useState("");
   const [turnCredential, setTurnCredential] = useState("");
   const [savingTurn, setSavingTurn] = useState(false);
+  const [bandwidthSaver, setBandwidthSaver] = useState(false);
 
   useEffect(() => {
     const session = getSession();
@@ -122,7 +123,7 @@ export default function CameraStudioPage() {
 
   const { streams, connectionStates, reconnectSlot } = useCameraViewer({
     slots,
-    enabled: Boolean(adminToken && !loading),
+    enabled: Boolean(adminToken && !loading && !bandwidthSaver),
     iceServers,
     viewerPrefix: "studio",
   });
@@ -159,9 +160,10 @@ export default function CameraStudioPage() {
 
   const handleDisconnectSlot = async (slotNumber: CameraSlotNumber) => {
     if (!adminToken) return;
+    const label = slotNumber === MIC_SLOT_NUMBER ? "Dedicated Mic 01" : `Camera 0${slotNumber}`;
     if (
       !confirm(
-        `Disconnect Camera 0${slotNumber} and revoke its QR session token? Other cameras will keep running.`
+        `Disconnect ${label} and revoke its QR session token? Other devices will keep running.`
       )
     ) {
       return;
@@ -173,12 +175,12 @@ export default function CameraStudioPage() {
     });
 
     if (error || !data?.success) {
-      toast.error(data?.error || error?.message || "Failed to disconnect camera");
+      toast.error(data?.error || error?.message || "Failed to disconnect device");
       return;
     }
 
     if (qrModal?.slotNumber === slotNumber) setQrModal(null);
-    toast.success(`Camera 0${slotNumber} disconnected and token revoked`);
+    toast.success(`${label} disconnected and token revoked`);
     await fetchStudioState();
   };
 
@@ -282,7 +284,9 @@ export default function CameraStudioPage() {
     }
     toast.success(
       slotNumber
-        ? `Primary Mic set to Camera 0${slotNumber} (others muted to prevent echo)`
+        ? slotNumber === MIC_SLOT_NUMBER
+          ? "Primary Mic set to Dedicated Mic 01 (all camera mics muted to prevent echo)"
+          : `Primary Mic set to Camera 0${slotNumber} (others muted to prevent echo)`
         : "All camera microphones muted"
     );
     await fetchStudioState();
@@ -385,11 +389,35 @@ export default function CameraStudioPage() {
               <Video size={24} className="text-accent-green" /> TCL CAMERA STUDIO
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-surface-card border border-border text-txt-secondary">
-              {slots.filter((s) => s.is_connected).length} / 5 Online
+              {slots.filter((s) => s.slot_number <= 5 && s.is_connected).length} / 5 Cams •{" "}
+              {slots.find((s) => s.slot_number === MIC_SLOT_NUMBER)?.is_connected ? "Mic ON" : "Mic Off"}
             </span>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setBandwidthSaver((prev) => {
+                  const next = !prev;
+                  toast.info(
+                    next
+                      ? "Bandwidth Saver ON: Studio video previews paused to save phone hotspot upload. OBS stays 100% live."
+                      : "Studio live video previews resumed."
+                  );
+                  return next;
+                });
+              }}
+              className={clsx(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
+                bandwidthSaver
+                  ? "bg-accent-green/20 border-accent-green text-accent-green"
+                  : "border-border text-txt-secondary hover:border-gold hover:text-gold"
+              )}
+              title="Pause heavy video previews in this admin tab so phones only upload to OBS"
+            >
+              <Wifi size={14} /> {bandwidthSaver ? "Eco Mode: Previews Paused" : "Save Bandwidth"}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -766,6 +794,8 @@ export default function CameraStudioPage() {
                             <option value="max">MAX (Up to 4K)</option>
                             <option value="1080p">1080p Full HD</option>
                             <option value="720p">720p Balanced</option>
+                            <option value="480p">480p Eco (~1.1 Mbps)</option>
+                            <option value="360p">360p Low Data (~650 kbps)</option>
                           </select>
                         </div>
                         <div>
@@ -912,6 +942,175 @@ export default function CameraStudioPage() {
           })}
         </section>
 
+        {/* DEDICATED AUDIO-ONLY MICROPHONE DEVICE (SLOT 6) */}
+        {(() => {
+          const micSlot = slots.find((s) => s.slot_number === MIC_SLOT_NUMBER) ?? {
+            slot_number: MIC_SLOT_NUMBER,
+            camera_name: "Dedicated Mic 01",
+            device_kind: "audio_only" as const,
+            enabled: true,
+            is_connected: false,
+            device_label: null,
+            facing_mode: "environment" as const,
+            resolution: "360p" as const,
+            fps: 24 as const,
+            zoom_level: 1,
+            max_zoom: 1,
+            hardware_max_zoom: 1,
+            night_boost: false,
+            torch_enabled: false,
+            network_quality: "offline" as const,
+            bitrate_kbps: null,
+            packet_loss: null,
+            rtt_ms: null,
+            audio_muted: false,
+            active_session_id: null,
+            signal_key: null,
+          };
+          const micPeerState = connectionStates[MIC_SLOT_NUMBER] ?? "closed";
+          const isMicPrimary = config.primary_mic_slot === MIC_SLOT_NUMBER;
+
+          return (
+            <section
+              className={clsx(
+                "bg-surface-card border rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5",
+                isMicPrimary
+                  ? "border-accent-green/70 shadow-lg"
+                  : micSlot.is_connected
+                    ? "border-gold/40"
+                    : "border-border"
+              )}
+            >
+              <div className="space-y-2 min-w-0 flex-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    <Mic size={13} /> DEDICATED MIC 01 (AUDIO ONLY)
+                  </span>
+                  <span
+                    className={clsx(
+                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold",
+                      micSlot.is_connected
+                        ? "bg-accent-green/20 text-accent-green"
+                        : "bg-border text-txt-secondary"
+                    )}
+                  >
+                    <span
+                      className={clsx(
+                        "w-1.5 h-1.5 rounded-full",
+                        micSlot.is_connected ? "bg-accent-green animate-pulse" : "bg-slate-400"
+                      )}
+                    />
+                    {micSlot.is_connected ? "ONLINE" : "OFFLINE"}
+                  </span>
+                  {isMicPrimary && (
+                    <span className="px-2.5 py-0.5 rounded bg-accent-green text-surface-primary text-[11px] font-bold tracking-wider">
+                      PRIMARY AUDIO ON AIR
+                    </span>
+                  )}
+                  <span className="text-xs font-mono text-txt-secondary">
+                    ~48 kbps Opus • Zero video load
+                  </span>
+                </div>
+
+                {editingNameSlot === MIC_SLOT_NUMBER ? (
+                  <div className="flex items-center gap-2 max-w-sm">
+                    <input
+                      value={nameDraft}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      className="flex-1 px-2.5 py-1 bg-surface-primary border border-gold rounded text-xs text-white focus:outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleUpdateSlot(MIC_SLOT_NUMBER, { camera_name: nameDraft });
+                        setEditingNameSlot(null);
+                      }}
+                      className="px-2.5 py-1 bg-gold text-surface-primary rounded text-xs font-semibold"
+                    >
+                      Save
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-display text-2xl tracking-wider text-white">
+                      {micSlot.camera_name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingNameSlot(MIC_SLOT_NUMBER);
+                        setNameDraft(micSlot.camera_name);
+                      }}
+                      className="text-xs text-txt-secondary hover:text-gold underline"
+                    >
+                      Rename
+                    </button>
+                  </div>
+                )}
+
+                <p className="text-xs text-txt-secondary font-mono">
+                  Input: {micSlot.is_connected ? micSlot.device_label || "Dedicated Mic" : "Scan QR on a spare phone or laptop plugged into commentary/USB/wireless mic"} •{" "}
+                  WebRTC: {micSlot.is_connected ? micPeerState : "standby"}
+                  {micSlot.bitrate_kbps ? ` • ${micSlot.bitrate_kbps} kbps` : ""}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleConnectSlot(MIC_SLOT_NUMBER)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gold hover:bg-gold-dim text-surface-primary font-semibold text-xs transition-colors"
+                >
+                  <QrCode size={14} /> Connect Mic QR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetPrimaryMic(isMicPrimary ? null : MIC_SLOT_NUMBER)}
+                  className={clsx(
+                    "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors",
+                    isMicPrimary
+                      ? "bg-accent-green/20 border-accent-green text-accent-green"
+                      : "bg-surface-secondary border-border text-txt-primary hover:border-gold hover:text-gold"
+                  )}
+                >
+                  {isMicPrimary ? <Mic size={14} /> : <Star size={14} />}
+                  {isMicPrimary ? "Primary Mic Active" : "Set as Primary Mic"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUpdateSlot(MIC_SLOT_NUMBER, { audio_muted: !micSlot.audio_muted })
+                  }
+                  className={clsx(
+                    "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs transition-colors",
+                    micSlot.audio_muted
+                      ? "border-accent-red/40 text-accent-red"
+                      : "border-accent-green/40 text-accent-green"
+                  )}
+                >
+                  {micSlot.audio_muted ? <MicOff size={13} /> : <Mic size={13} />}
+                  {micSlot.audio_muted ? "Muted" : "Unmuted"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => reconnectSlot(MIC_SLOT_NUMBER)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs text-txt-secondary hover:text-accent-blue hover:border-accent-blue/50 transition-colors"
+                >
+                  <RefreshCw size={13} /> Reconnect
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDisconnectSlot(MIC_SLOT_NUMBER)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs text-txt-secondary hover:text-accent-red hover:border-accent-red/50 transition-colors"
+                >
+                  <Ban size={13} /> Disconnect
+                </button>
+              </div>
+            </section>
+          );
+        })()}
+
         {/* BROADCAST CAMERA ASSIGNMENT + OBS OUTPUT TOKEN */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Broadcast Camera Assignment */}
@@ -948,11 +1147,13 @@ export default function CameraStudioPage() {
                         }
                         className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
                       >
-                        {slots.map((s) => (
-                          <option key={s.slot_number} value={s.slot_number}>
-                            Camera 0{s.slot_number} — {s.camera_name}
-                          </option>
-                        ))}
+                        {slots
+                          .filter((s) => s.slot_number <= 5)
+                          .map((s) => (
+                            <option key={s.slot_number} value={s.slot_number}>
+                              Camera 0{s.slot_number} — {s.camera_name}
+                            </option>
+                          ))}
                       </select>
                     </td>
                   </tr>
@@ -972,11 +1173,13 @@ export default function CameraStudioPage() {
                         }
                         className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
                       >
-                        {slots.map((s) => (
-                          <option key={s.slot_number} value={s.slot_number}>
-                            Camera 0{s.slot_number} — {s.camera_name}
-                          </option>
-                        ))}
+                        {slots
+                          .filter((s) => s.slot_number <= 5)
+                          .map((s) => (
+                            <option key={s.slot_number} value={s.slot_number}>
+                              Camera 0{s.slot_number} — {s.camera_name}
+                            </option>
+                          ))}
                       </select>
                     </td>
                   </tr>
@@ -994,11 +1197,13 @@ export default function CameraStudioPage() {
                         }
                         className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
                       >
-                        {slots.map((s) => (
-                          <option key={s.slot_number} value={s.slot_number}>
-                            Camera 0{s.slot_number} — {s.camera_name}
-                          </option>
-                        ))}
+                        {slots
+                          .filter((s) => s.slot_number <= 5)
+                          .map((s) => (
+                            <option key={s.slot_number} value={s.slot_number}>
+                              Camera 0{s.slot_number} — {s.camera_name}
+                            </option>
+                          ))}
                       </select>
                     </td>
                   </tr>
@@ -1018,11 +1223,13 @@ export default function CameraStudioPage() {
                         }
                         className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
                       >
-                        {slots.map((s) => (
-                          <option key={s.slot_number} value={s.slot_number}>
-                            Camera 0{s.slot_number} — {s.camera_name}
-                          </option>
-                        ))}
+                        {slots
+                          .filter((s) => s.slot_number <= 5)
+                          .map((s) => (
+                            <option key={s.slot_number} value={s.slot_number}>
+                              Camera 0{s.slot_number} — {s.camera_name}
+                            </option>
+                          ))}
                       </select>
                     </td>
                   </tr>
@@ -1042,11 +1249,13 @@ export default function CameraStudioPage() {
                         }
                         className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-white focus:outline-none focus:border-gold"
                       >
-                        {slots.map((s) => (
-                          <option key={s.slot_number} value={s.slot_number}>
-                            Camera 0{s.slot_number} — {s.camera_name}
-                          </option>
-                        ))}
+                        {slots
+                          .filter((s) => s.slot_number <= 5)
+                          .map((s) => (
+                            <option key={s.slot_number} value={s.slot_number}>
+                              Camera 0{s.slot_number} — {s.camera_name}
+                            </option>
+                          ))}
                       </select>
                     </td>
                   </tr>
@@ -1157,7 +1366,9 @@ export default function CameraStudioPage() {
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-2xl tracking-wider text-gold">
-                CONNECT CAMERA 0{qrModal.slotNumber}
+                {qrModal.slotNumber === MIC_SLOT_NUMBER
+                  ? "CONNECT DEDICATED MIC 01"
+                  : `CONNECT CAMERA 0${qrModal.slotNumber}`}
               </h3>
               <button
                 type="button"

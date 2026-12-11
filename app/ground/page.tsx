@@ -104,7 +104,7 @@ function GroundScorecardInner() {
 
   return (
     <div
-      className="relative w-screen h-screen bg-white overflow-hidden"
+      className="relative w-screen h-screen bg-[#050B18] overflow-hidden"
       onMouseMove={revealHoverControls}
       onMouseLeave={() => setShowHoverControls(false)}
     >
@@ -125,9 +125,9 @@ function GroundScorecardInner() {
         tickerText={groundCfg.ticker_text}
       />
 
-      {/* Discreet Top-Right Floating Ratio & Fullscreen Bar on Hover */}
+      {/* Discreet Bottom-Right Floating Ratio & Fullscreen Bar on Hover */}
       <div
-        className={`fixed top-3 right-3 z-50 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-gold/40 text-xs transition-opacity duration-200 ${
+        className={`fixed bottom-2.5 right-2.5 z-50 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-gold/40 text-xs transition-opacity duration-200 ${
           showHoverControls ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
@@ -184,7 +184,7 @@ export default function GroundScorecardPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-screen h-screen bg-white flex items-center justify-center text-slate-900 font-mono font-bold text-sm">
+        <div className="w-screen h-screen bg-[#050B18] flex items-center justify-center text-amber-300 font-mono font-bold text-sm">
           Loading Live Ground Scorecard (800×600)...
         </div>
       }

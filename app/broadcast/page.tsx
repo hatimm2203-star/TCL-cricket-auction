@@ -104,6 +104,7 @@ export default function LiveBroadcastControlPage() {
   const [previewBg, setPreviewBg] = useState<"checkerboard" | "dark">("checkerboard");
   const [previewMode, setPreviewMode] = useState<"combined" | "overlay_only" | "ground_led">("combined");
   const [spotlightPlayerId, setSpotlightPlayerId] = useState<string>("");
+  const [bandwidthSaver, setBandwidthSaver] = useState<boolean>(false);
 
   const iceServers = useMemo(
     () => getEffectiveIceServers(cameraConfig?.ice_servers_json ?? null),
@@ -112,7 +113,7 @@ export default function LiveBroadcastControlPage() {
 
   const { streams: cameraStreams } = useCameraViewer({
     slots: cameraSlots,
-    enabled: Boolean(authorized && sessionToken && cameraConfig),
+    enabled: Boolean(authorized && sessionToken && cameraConfig && !bandwidthSaver),
     iceServers,
     viewerPrefix: "broadcast",
   });
@@ -1097,13 +1098,15 @@ export default function LiveBroadcastControlPage() {
             </div>
           </section>
 
-          {/* Live Camera Control (Integrated Multi-Camera Switcher & 10 Layouts) */}
+          {/* Live Camera Control (Integrated Multi-Camera Switcher & Layouts) */}
           <LiveCameraControlPanel
             sessionToken={sessionToken}
             slots={cameraSlots}
             config={cameraConfig}
             streams={cameraStreams}
             saving={savingCamera}
+            bandwidthSaver={bandwidthSaver}
+            onToggleBandwidthSaver={() => setBandwidthSaver((prev) => !prev)}
             onUpdateControl={handleCameraControlUpdate}
             onReturnToMainAuctionLayout={async () => {
               if (draft.broadcast_mode !== "live_scoring") {

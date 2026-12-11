@@ -11,10 +11,11 @@ import {
   Sparkles,
   Video,
   Volume2,
+  Wifi,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { CAMERA_LAYOUTS, CAMERA_SLOTS } from "@/lib/cameraLayouts";
+import { CAMERA_LAYOUTS, CAMERA_SLOTS, MIC_SLOT_NUMBER } from "@/lib/cameraLayouts";
 import { sendCameraRemoteControl } from "@/lib/cameraWebRTC";
 import CameraStageView from "@/components/CameraStageView";
 import type {
@@ -32,6 +33,8 @@ interface LiveCameraControlPanelProps {
   config: CameraBroadcastConfig | null;
   streams: Partial<Record<CameraSlotNumber, MediaStream>>;
   saving: boolean;
+  bandwidthSaver?: boolean;
+  onToggleBandwidthSaver?: () => void;
   onUpdateControl: (payload: Record<string, unknown>, message?: string) => Promise<void>;
   onReturnToMainAuctionLayout?: () => Promise<void> | void;
 }
@@ -41,6 +44,8 @@ export default function LiveCameraControlPanel({
   config,
   streams,
   saving,
+  bandwidthSaver = false,
+  onToggleBandwidthSaver,
   onUpdateControl,
   onReturnToMainAuctionLayout,
 }: LiveCameraControlPanelProps) {
@@ -99,32 +104,62 @@ export default function LiveCameraControlPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={saving}
-          onClick={async () => {
-            await updateControl(
-              { active_layout: "auction_plus_main" },
-              "Returned to Live Scorecard Layout"
-            );
-            await onReturnToMainAuctionLayout?.();
-          }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold hover:bg-gold-dim text-surface-primary font-display text-sm tracking-wider transition-colors disabled:opacity-50"
-        >
-          <RotateCcw size={14} /> RETURN TO LIVE SCORECARD LAYOUT
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {onToggleBandwidthSaver && (
+            <button
+              type="button"
+              onClick={onToggleBandwidthSaver}
+              className={clsx(
+                "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors",
+                bandwidthSaver
+                  ? "border-accent-green bg-accent-green/20 text-accent-green"
+                  : "border-border bg-surface-secondary text-txt-secondary hover:text-white"
+              )}
+              title="Pause browser video previews here so OBS gets 100% of phone upload bandwidth"
+            >
+              <Wifi size={14} />
+              {bandwidthSaver ? "Eco Mode: Previews Paused" : "Save Bandwidth"}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              await updateControl(
+                { active_layout: "auction_plus_main" },
+                "Returned to Live Scorecard Layout"
+              );
+              await onReturnToMainAuctionLayout?.();
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold hover:bg-gold-dim text-surface-primary font-display text-sm tracking-wider transition-colors disabled:opacity-50"
+          >
+            <RotateCcw size={14} /> RETURN TO LIVE SCORECARD LAYOUT
+          </button>
+        </div>
       </div>
 
       {/* Live Multi-Camera Preview */}
-      <div className="w-full aspect-video rounded-xl overflow-hidden border border-gold/40 bg-checkerboard shadow-xl">
-        <CameraStageView
-          slots={slots}
-          config={config}
-          streams={streams}
-          forceMuteAll={true}
-          showLabels={true}
-        />
-      </div>
+      {bandwidthSaver ? (
+        <div className="w-full py-10 rounded-xl border border-accent-green/40 bg-surface-secondary/60 flex flex-col items-center justify-center text-center px-4 gap-2">
+          <Wifi size={26} className="text-accent-green" />
+          <p className="font-display text-xl tracking-wider text-white">
+            BANDWIDTH SAVER ACTIVE — PREVIEWS PAUSED HERE
+          </p>
+          <p className="text-xs text-txt-secondary max-w-md">
+            OBS Final Output still receives full camera video &amp; mic feeds while saving ~66% upload bandwidth on your phone hotspot. Click switches below anytime.
+          </p>
+        </div>
+      ) : (
+        <div className="w-full aspect-video rounded-xl overflow-hidden border border-gold/40 bg-checkerboard shadow-xl">
+          <CameraStageView
+            slots={slots}
+            config={config}
+            streams={streams}
+            forceMuteAll={true}
+            showLabels={true}
+          />
+        </div>
+      )}
 
       {/* Quick Direct Camera Switch */}
       <div className="space-y-2">
@@ -351,6 +386,8 @@ export default function LiveCameraControlPanel({
             <option value="max">MAX (Up to 4K)</option>
             <option value="1080p">1080p Full HD</option>
             <option value="720p">720p Balanced</option>
+            <option value="480p">480p Eco (Low WiFi)</option>
+            <option value="360p">360p Ultra-Light</option>
           </select>
 
           <select
@@ -376,6 +413,49 @@ export default function LiveCameraControlPanel({
         <p className="text-xs uppercase tracking-wider text-txt-secondary font-semibold flex items-center gap-1.5">
           <LayoutGrid size={13} className="text-gold" /> Camera Layouts ({CAMERA_LAYOUTS.length} Presets)
         </p>
+        {/* Dedicated Audio-Only Microphone Slot (MIC 01) */}
+        {(() => {
+          const micSlot = slots.find((s) => s.slot_number === MIC_SLOT_NUMBER);
+          const isActiveDedicated =
+            config.primary_mic_slot === MIC_SLOT_NUMBER && !micSlot?.audio_muted;
+          return (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                updateControl(
+                  { primary_mic_slot: isActiveDedicated ? null : MIC_SLOT_NUMBER },
+                  isActiveDedicated
+                    ? "Muted Dedicated Mic"
+                    : `Primary Audio: ${micSlot?.camera_name ?? "Dedicated Mic 01"} (cameras muted)`
+                )
+              }
+              className={clsx(
+                "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs transition-colors",
+                isActiveDedicated
+                  ? "border-accent-green bg-accent-green/20 text-accent-green font-bold shadow"
+                  : "border-gold/45 bg-surface-card text-txt-primary hover:border-gold"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  className={clsx(
+                    "w-2 h-2 rounded-full",
+                    micSlot?.is_connected ? "bg-accent-green animate-pulse" : "bg-slate-500"
+                  )}
+                />
+                <span>
+                  DEDICATED MIC ({micSlot?.camera_name ?? "Dedicated Mic 01"} • Audio Only)
+                </span>
+                <span className="font-mono text-[10px] text-txt-secondary">
+                  {micSlot?.is_connected ? "• Online" : "• Offline"}
+                </span>
+              </span>
+              {isActiveDedicated ? <Mic size={15} /> : <MicOff size={15} />}
+            </button>
+          );
+        })()}
+
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {CAMERA_LAYOUTS.map((layout) => {
             const active = config.active_layout === layout.id;
@@ -427,6 +507,49 @@ export default function LiveCameraControlPanel({
             Mute All Mics
           </button>
         </div>
+
+        {/* Dedicated Audio-Only Microphone Slot (MIC 01) */}
+        {(() => {
+          const micSlot = slots.find((s) => s.slot_number === MIC_SLOT_NUMBER);
+          const isActiveDedicated =
+            config.primary_mic_slot === MIC_SLOT_NUMBER && !micSlot?.audio_muted;
+          return (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                updateControl(
+                  { primary_mic_slot: isActiveDedicated ? null : MIC_SLOT_NUMBER },
+                  isActiveDedicated
+                    ? "Muted Dedicated Mic"
+                    : `Primary Audio: ${micSlot?.camera_name ?? "Dedicated Mic 01"} (cameras muted)`
+                )
+              }
+              className={clsx(
+                "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs transition-colors",
+                isActiveDedicated
+                  ? "border-accent-green bg-accent-green/20 text-accent-green font-bold shadow"
+                  : "border-gold/45 bg-surface-card text-txt-primary hover:border-gold"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  className={clsx(
+                    "w-2 h-2 rounded-full",
+                    micSlot?.is_connected ? "bg-accent-green animate-pulse" : "bg-slate-500"
+                  )}
+                />
+                <span>
+                  DEDICATED MIC ({micSlot?.camera_name ?? "Dedicated Mic 01"} • Audio Only)
+                </span>
+                <span className="font-mono text-[10px] text-txt-secondary">
+                  {micSlot?.is_connected ? "• Online" : "• Offline"}
+                </span>
+              </span>
+              {isActiveDedicated ? <Mic size={15} /> : <MicOff size={15} />}
+            </button>
+          );
+        })()}
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {CAMERA_SLOTS.map((num) => {
