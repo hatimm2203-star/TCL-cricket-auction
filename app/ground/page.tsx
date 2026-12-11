@@ -104,7 +104,7 @@ function GroundScorecardInner() {
 
   return (
     <div
-      className="relative w-screen h-screen bg-[#050B18] overflow-hidden"
+      className="relative w-screen h-screen bg-white overflow-hidden"
       onMouseMove={revealHoverControls}
       onMouseLeave={() => setShowHoverControls(false)}
     >
@@ -184,7 +184,7 @@ export default function GroundScorecardPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-screen h-screen bg-[#050B18] flex items-center justify-center text-amber-300 font-mono font-bold text-sm">
+        <div className="w-screen h-screen bg-white flex items-center justify-center text-slate-900 font-mono font-bold text-sm">
           Loading Live Ground Scorecard (800×600)...
         </div>
       }
