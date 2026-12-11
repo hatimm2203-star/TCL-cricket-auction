@@ -13,7 +13,7 @@ import {
   Plus, Pencil, Trash2, Shuffle, Upload, X, LogOut,
   Users, UserCircle, Settings, LayoutDashboard, Wallet, Gavel, ListOrdered,
   ArrowUp, ArrowDown, ArrowUpToLine, ArrowLeftRight, Pause, Play, RotateCcw,
-  Download, CheckCircle2, Save, Sparkles,
+  Download, CheckCircle2, Save, Sparkles, Activity,
 } from "lucide-react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -23,6 +23,7 @@ import { PlayerPhoto, TeamLogo } from "@/components/AvatarMedia";
 import RoundRoadmapBanner from "@/components/RoundRoadmapBanner";
 import LiveBroadcastSecurityPanel from "@/components/LiveBroadcastSecurityPanel";
 import CricHeroesImportModal from "@/components/CricHeroesImportModal";
+import TeamActivityMonitorPanel from "@/components/TeamActivityMonitorPanel";
 import {
   buildTeamSheetData,
   fetchSavedAuctionSnapshot,
@@ -39,7 +40,7 @@ import {
   checkAuctionCompletionReady,
 } from "@/lib/auctionRules";
 
-type Tab = "players" | "teams" | "management" | "settings" | "overview";
+type Tab = "players" | "teams" | "management" | "team_activity" | "settings" | "overview";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -234,6 +235,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "players", label: "Players", icon: UserCircle },
   { id: "teams", label: "Teams", icon: Users },
   { id: "management", label: "Team Management", icon: Wallet },
+  { id: "team_activity", label: "Team Portal & Live Activity", icon: Activity },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "overview", label: "Overview", icon: LayoutDashboard },
 ];
@@ -373,6 +375,10 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
               fetchAuctionState();
             }}
           />
+        )}
+
+        {tab === "team_activity" && (
+          <TeamActivityMonitorPanel teams={teams} />
         )}
 
         {tab === "settings" && (

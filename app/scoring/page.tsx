@@ -24,6 +24,7 @@ import {
   Trash2,
   Trophy,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -47,6 +48,7 @@ import WagonWheelGround from "@/components/WagonWheelGround";
 import CricHeroesImportModal from "@/components/CricHeroesImportModal";
 import BallAuditModal from "@/components/scoring/BallAuditModal";
 import TclRulesSettingsCard from "@/components/scoring/TclRulesSettingsCard";
+import TeamActivityMonitorPanel from "@/components/TeamActivityMonitorPanel";
 import { TeamLogo } from "@/components/AvatarMedia";
 import {
   DEFAULT_TCL_RULE_CONFIG,
@@ -69,7 +71,7 @@ import type {
   WicketType,
 } from "@/types";
 
-type ScoringTab = "scorer" | "fixtures" | "settings";
+type ScoringTab = "scorer" | "fixtures" | "teams" | "settings";
 
 const STAGES = [
   "Group Stage",
@@ -240,6 +242,9 @@ export default function ScoringAdminPage() {
           {[
             { id: "scorer" as const, label: "Live Ball-by-Ball Scorer", icon: Play },
             { id: "fixtures" as const, label: `Fixtures & Schedule (${matches.length})`, icon: CalendarDays },
+            ...(scoringRole === "admin"
+              ? [{ id: "teams" as const, label: "Team Portal & Live Activity", icon: Users }]
+              : []),
             { id: "settings" as const, label: "Scorer Passcode & Settings", icon: Settings },
           ].map((item) => (
             <button
@@ -291,6 +296,10 @@ export default function ScoringAdminPage() {
             }}
             onRefresh={refetchMatches}
           />
+        )}
+
+        {tab === "teams" && scoringRole === "admin" && (
+          <TeamActivityMonitorPanel teams={teams} />
         )}
 
         {tab === "settings" && (
