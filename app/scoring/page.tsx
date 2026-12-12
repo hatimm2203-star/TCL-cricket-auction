@@ -418,6 +418,8 @@ function LiveScorerPanel({
   const [fielderId, setFielderId] = useState("");
   const [nextBatsmanId, setNextBatsmanId] = useState("");
   const [wicketRunsBat, setWicketRunsBat] = useState(0);
+  const [wicketExtraType, setWicketExtraType] = useState<ExtraType | null>(null);
+  const [wicketExtraRuns, setWicketExtraRuns] = useState(0);
 
   // Finish match modal
   const [finishModalOpen, setFinishModalOpen] = useState(false);
@@ -619,6 +621,45 @@ function LiveScorerPanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  const openWicketModalForDelivery = (preExtra: ExtraType | null) => {
+    const permitted = getPermittedDismissals({
+      extraType: preExtra,
+      isFreeHit: Boolean(activeInnings?.is_free_hit),
+    });
+    const defaultWicket: WicketType = preExtra
+      ? permitted.allowed.includes("run_out")
+        ? "run_out"
+        : permitted.allowed[0] ?? "run_out"
+      : permitted.allowed[0] ?? "run_out";
+    const initialExtraRuns =
+      preExtra === "wide"
+        ? Math.max(
+            0,
+            pendingBall?.extraType === "wide" ? (pendingBall.runsExtras ?? 1) - 1 : 0
+          )
+        : preExtra === "bye" || preExtra === "legbye"
+          ? Math.max(
+              1,
+              pendingBall?.extraType === preExtra ? pendingBall.runsExtras ?? 1 : 1
+            )
+          : 0;
+    const initialBatRuns =
+      preExtra === "noball" && pendingBall?.extraType === "noball"
+        ? Math.max(0, pendingBall.runsBat ?? 0)
+        : 0;
+
+    setPendingBall(null);
+    setExtraMenu(null);
+    setWicketExtraType(preExtra);
+    setWicketExtraRuns(initialExtraRuns);
+    setDismissedId(activeInnings?.striker_player_id || "");
+    setWicketType(defaultWicket);
+    setFielderId("");
+    setNextBatsmanId(availableNextBatters[0]?.id ?? "");
+    setWicketRunsBat(initialBatRuns);
+    setWicketModalOpen(true);
   };
 
   const handleRecordBall = async (payload: {
@@ -1390,17 +1431,21 @@ function LiveScorerPanel({
                   type="button"
                   disabled={busy || !activeInnings.current_bowler_id || !activeInnings.striker_player_id}
                   onClick={() => {
-                    const permitted = getPermittedDismissals({
-                      isFreeHit: Boolean(activeInnings.is_free_hit),
-                    });
-                    setPendingBall(null);
-                    setExtraMenu(null);
-                    setDismissedId(activeInnings.striker_player_id || "");
-                    setWicketType(permitted.allowed[0] ?? "run_out");
-                    setFielderId("");
-                    setNextBatsmanId(availableNextBatters[0]?.id ?? "");
-                    setWicketRunsBat(0);
-                    setWicketModalOpen(true);
+                    const preExtra: ExtraType | null =
+                      pendingBall?.extraType ??
+                      (extraMenu === "wide" ||
+                      extraMenu === "noball" ||
+                      extraMenu === "bye" ||
+                      extraMenu === "legbye"
+                        ? extraMenu
+                        : extraMenu === "no_ball_running_line" ||
+                            extraMenu === "no_ball_third_bounce" ||
+                            extraMenu === "no_ball_outside_pitch"
+                          ? "noball"
+                          : extraMenu === "curtain_bye"
+                            ? "bye"
+                            : null);
+                    openWicketModalForDelivery(preExtra);
                   }}
                   className="py-2.5 rounded-xl bg-accent-red hover:bg-accent-red/85 text-white font-display text-lg tracking-wider transition-colors disabled:opacity-40"
                 >
@@ -1615,6 +1660,15 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
+                    {extraMenu === "wide" && (
+                      <button
+                        type="button"
+                        onClick={() => openWicketModalForDelivery("wide")}
+                        className="px-3 py-1.5 rounded-lg bg-accent-red hover:bg-accent-red/85 text-white text-xs font-bold tracking-wide transition-colors"
+                      >
+                        Wd + Wicket (Run Out / Stumped)
+                      </button>
+                    )}
                     {(extraMenu === "noball" ||
                       extraMenu === "no_ball_running_line" ||
                       extraMenu === "no_ball_third_bounce" ||
@@ -1658,6 +1712,18 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
+                    {(extraMenu === "noball" ||
+                      extraMenu === "no_ball_running_line" ||
+                      extraMenu === "no_ball_third_bounce" ||
+                      extraMenu === "no_ball_outside_pitch") && (
+                      <button
+                        type="button"
+                        onClick={() => openWicketModalForDelivery("noball")}
+                        className="px-3 py-1.5 rounded-lg bg-accent-red hover:bg-accent-red/85 text-white text-xs font-bold tracking-wide transition-colors"
+                      >
+                        Nb + Run Out
+                      </button>
+                    )}
                     {(extraMenu === "bye" ||
                       extraMenu === "legbye" ||
                       extraMenu === "curtain_bye") &&
@@ -1693,6 +1759,17 @@ function LiveScorerPanel({
                           </button>
                         );
                       })}
+                    {(extraMenu === "bye" || extraMenu === "legbye") && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openWicketModalForDelivery(extraMenu === "bye" ? "bye" : "legbye")
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-accent-red hover:bg-accent-red/85 text-white text-xs font-bold tracking-wide transition-colors"
+                      >
+                        {extraMenu === "bye" ? "Bye" : "Leg Bye"} + Run Out
+                      </button>
+                    )}
                     {extraMenu === "penalty" &&
                       [1, 2, 5].map((r) => {
                         const selKey = `penalty:${r}`;
@@ -1991,8 +2068,66 @@ function LiveScorerPanel({
             </div>
 
             <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-txt-secondary mb-1">
+                  Delivery Type (Supports Wide / No-Ball + Run Out / Stumped)
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {(
+                    [
+                      { id: null, label: "Normal" },
+                      { id: "wide" as const, label: "Wide (+1r)" },
+                      { id: "noball" as const, label: "No-Ball" },
+                      { id: "bye" as const, label: "Bye" },
+                      { id: "legbye" as const, label: "Leg Bye" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = wicketExtraType === opt.id;
+                    return (
+                      <button
+                        key={opt.id ?? "normal"}
+                        type="button"
+                        onClick={() => {
+                          const nextExtra = opt.id;
+                          setWicketExtraType(nextExtra);
+                          if (nextExtra === "wide") {
+                            setWicketExtraRuns(0);
+                          } else if (nextExtra === "bye" || nextExtra === "legbye") {
+                            setWicketExtraRuns(1);
+                          } else {
+                            setWicketExtraRuns(0);
+                          }
+                          const nextPerm = getPermittedDismissals({
+                            extraType: nextExtra,
+                            isFreeHit: Boolean(activeInnings.is_free_hit),
+                          });
+                          if (!nextPerm.allowed.includes(wicketType)) {
+                            setWicketType(
+                              nextPerm.allowed.includes("run_out")
+                                ? "run_out"
+                                : nextPerm.allowed[0] ?? "run_out"
+                            );
+                          } else if (nextExtra && wicketType === "bowled") {
+                            setWicketType("run_out");
+                          }
+                        }}
+                        className={clsx(
+                          "px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors",
+                          active
+                            ? "bg-amber-100 border-amber-500 text-amber-950 ring-1 ring-amber-500"
+                            : "bg-surface-secondary border-border text-txt-secondary hover:text-txt-primary"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {(() => {
                 const perm = getPermittedDismissals({
+                  extraType: wicketExtraType,
                   isFreeHit: Boolean(activeInnings.is_free_hit),
                 });
                 return (
@@ -2015,7 +2150,11 @@ function LiveScorerPanel({
                         return (
                           <option key={w.id} value={w.id} disabled={!allowed}>
                             {w.label}
-                            {!allowed ? " (Blocked on Free Hit)" : ""}
+                            {!allowed
+                              ? wicketExtraType
+                                ? ` (Not on ${wicketExtraType === "wide" ? "Wide" : "No-Ball"})`
+                                : " (Blocked on Free Hit)"
+                              : ""}
                           </option>
                         );
                       })}
@@ -2062,22 +2201,63 @@ function LiveScorerPanel({
                 </div>
               )}
 
-              {wicketType === "run_out" && (
+              {wicketExtraType === "wide" && (
                 <div>
-                  <label className="block text-xs text-txt-secondary mb-1">Completed Runs Before Run Out</label>
+                  <label className="block text-xs text-txt-secondary mb-1">
+                    Completed Runs Running on Wide (1 Wide Penalty + Runs)
+                  </label>
                   <select
-                    value={wicketRunsBat}
-                    onChange={(e) => setWicketRunsBat(Number(e.target.value))}
+                    value={wicketExtraRuns}
+                    onChange={(e) => setWicketExtraRuns(Number(e.target.value))}
                     className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm"
                   >
                     {[0, 1, 2, 3].map((r) => (
                       <option key={r} value={r}>
-                        {r} run{r === 1 ? "" : "s"}
+                        Wide + {r} completed run{r === 1 ? "" : "s"} ({1 + r} extra{1 + r === 1 ? "" : "s"} total)
                       </option>
                     ))}
                   </select>
                 </div>
               )}
+
+              {(wicketExtraType === "bye" || wicketExtraType === "legbye") && (
+                <div>
+                  <label className="block text-xs text-txt-secondary mb-1">
+                    Completed {wicketExtraType === "bye" ? "Bye" : "Leg Bye"} Runs Before Run Out
+                  </label>
+                  <select
+                    value={Math.max(1, wicketExtraRuns)}
+                    onChange={(e) => setWicketExtraRuns(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm"
+                  >
+                    {[1, 2, 3].map((r) => (
+                      <option key={r} value={r}>
+                        {r} {wicketExtraType === "bye" ? "bye" : "leg bye"} run{r === 1 ? "" : "s"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {wicketType === "run_out" &&
+                (wicketExtraType === null || wicketExtraType === "noball") && (
+                  <div>
+                    <label className="block text-xs text-txt-secondary mb-1">
+                      Completed Runs Before Run Out
+                    </label>
+                    <select
+                      value={wicketRunsBat}
+                      onChange={(e) => setWicketRunsBat(Number(e.target.value))}
+                      className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-lg text-sm"
+                    >
+                      {[0, 1, 2, 3].map((r) => (
+                        <option key={r} value={r}>
+                          {r} run{r === 1 ? "" : "s"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
               <div>
                 <label className="block text-xs text-txt-secondary mb-1">
@@ -2116,16 +2296,37 @@ function LiveScorerPanel({
                   const wicketBowler =
                     players.find((p) => p.id === activeInnings.current_bowler_id)?.name ??
                     "Bowler";
+                  const effRunsBat =
+                    wicketExtraType === "wide" ||
+                    wicketExtraType === "bye" ||
+                    wicketExtraType === "legbye"
+                      ? 0
+                      : wicketType === "run_out"
+                        ? wicketRunsBat
+                        : 0;
+                  const effRunsExtras =
+                    wicketExtraType === "wide"
+                      ? 1 + wicketExtraRuns
+                      : wicketExtraType === "noball"
+                        ? 1
+                        : wicketExtraType === "bye" || wicketExtraType === "legbye"
+                          ? Math.max(1, wicketExtraRuns)
+                          : 0;
                   const autoComm = buildAutoCommentary({
                     batterName: wicketBatter,
                     bowlerName: wicketBowler,
+                    runsBat: effRunsBat,
+                    runsExtras: effRunsExtras,
+                    extraType: wicketExtraType,
                     isWicket: true,
                     wicketType,
                     shotZone: selectedShot?.zone ?? null,
                   });
                   setWicketModalOpen(false);
                   await handleRecordBall({
-                    runsBat: wicketType === "run_out" ? wicketRunsBat : 0,
+                    runsBat: effRunsBat,
+                    runsExtras: effRunsExtras,
+                    extraType: wicketExtraType,
                     isWicket: true,
                     wicketType,
                     dismissedId: dismissedId || activeInnings.striker_player_id,

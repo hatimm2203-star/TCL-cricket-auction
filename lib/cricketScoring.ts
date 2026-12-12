@@ -1164,7 +1164,17 @@ export function buildAutoCommentary(params: {
 
   if (params.isWicket) {
     const wt = (params.wicketType || "out").replace(/_/g, " ");
-    return `${bowler} to ${batter}, OUT (${wt})${zone ? ` near ${zone}` : ""}!`;
+    const extraPrefix =
+      params.extraType === "wide"
+        ? `WIDE${runsExtras > 1 ? ` + ${runsExtras - 1}` : ""}, `
+        : params.extraType === "noball"
+          ? `NO BALL${runsBat > 0 ? ` + ${runsBat}` : ""}, `
+          : params.extraType === "bye"
+            ? `${runsExtras} bye${runsExtras > 1 ? "s" : ""}, `
+            : params.extraType === "legbye"
+              ? `${runsExtras} leg bye${runsExtras > 1 ? "s" : ""}, `
+              : "";
+    return `${bowler} to ${batter}, ${extraPrefix}OUT (${wt})${zone ? ` near ${zone}` : ""}!`;
   }
 
   if (params.specialRule === "behind_curtain_bat") {
