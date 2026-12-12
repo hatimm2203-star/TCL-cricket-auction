@@ -112,6 +112,24 @@ export default function CameraStageView({
   const fourthSlot = (config.fourth_slot ?? 4) as CameraSlotNumber;
   const fifthSlot = (config.fifth_slot ?? 5) as CameraSlotNumber;
 
+  // Smooth camera/layout switch animation without unmounting active WebRTC <video> feeds
+  const cameraSwitchKey = `${layout}:${config.main_slot}:${config.secondary_slot}:${config.third_slot}:${fourthSlot}:${fifthSlot}`;
+  const prevSwitchKeyRef = useRef<string | null>(null);
+  const [cutAnimating, setCutAnimating] = useState(false);
+
+  useEffect(() => {
+    if (prevSwitchKeyRef.current === null) {
+      prevSwitchKeyRef.current = cameraSwitchKey;
+      return;
+    }
+    if (prevSwitchKeyRef.current === cameraSwitchKey) return;
+    prevSwitchKeyRef.current = cameraSwitchKey;
+
+    setCutAnimating(true);
+    const timer = setTimeout(() => setCutAnimating(false), 750);
+    return () => clearTimeout(timer);
+  }, [cameraSwitchKey]);
+
   return (
     <div
       ref={containerRef}
@@ -119,7 +137,7 @@ export default function CameraStageView({
       style={{ backgroundColor: "rgba(0, 0, 0, 0)" }}
     >
       <div
-        className="absolute overflow-hidden"
+        className={`absolute overflow-hidden ${cutAnimating ? "animate-camera-cut-in" : ""}`}
         style={{
           width: CANVAS_WIDTH,
           height: CANVAS_HEIGHT,
@@ -130,6 +148,9 @@ export default function CameraStageView({
           backgroundColor: "rgba(0, 0, 0, 0)",
         }}
       >
+        {cutAnimating && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-2 bg-gradient-to-r from-transparent via-amber-400 to-transparent animate-camera-wipe" />
+        )}
         {/* 1. Camera 01 Full Screen */}
         {layout === "cam1_full" && renderFeed(1, "w-full h-full")}
 

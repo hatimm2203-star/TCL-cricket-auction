@@ -126,7 +126,9 @@ export default function GroundScorecardView({
 
   const lastBallIdRef = useRef<string | null>(null);
   const [celebration, setCelebration] = useState<{
+    id: string;
     kind: "SIX" | "FOUR" | "WICKET";
+    headline: string;
     detail: string;
   } | null>(null);
 
@@ -146,15 +148,15 @@ export default function GroundScorecardView({
         ?.name ?? "Batter";
 
     if (latestBall.is_wicket) {
-      setCelebration({ kind: "WICKET", detail: `${batterName} OUT!` });
+      setCelebration({ id: latestBall.id, kind: "WICKET", headline: "WICKET!", detail: `${batterName} OUT!` });
     } else if (latestBall.is_six) {
-      setCelebration({ kind: "SIX", detail: `${batterName} • 6 RUNS!` });
+      setCelebration({ id: latestBall.id, kind: "SIX", headline: "MAXIMUM!", detail: `${batterName} • 6 RUNS!` });
     } else if (latestBall.is_four) {
-      setCelebration({ kind: "FOUR", detail: `${batterName} • 4 RUNS!` });
+      setCelebration({ id: latestBall.id, kind: "FOUR", headline: "WHAT A BOUNDARY!", detail: `${batterName} • 4 RUNS!` });
     } else {
       return;
     }
-    const timer = setTimeout(() => setCelebration(null), 4000);
+    const timer = setTimeout(() => setCelebration(null), 2000);
     return () => clearTimeout(timer);
   }, [latestBall, allPlayers]);
 
@@ -261,17 +263,20 @@ export default function GroundScorecardView({
           </div>
         </header>
 
-        {/* Non-blocking Bottom Celebration Banner (keeps big runs/overs & target visible) */}
+        {/* Non-blocking 2-Second Animated Bottom Celebration Banner */}
         {celebration && (
-          <div className="absolute inset-x-4 bottom-2 z-30 flex justify-center pointer-events-none">
+          <div
+            key={celebration.id}
+            className="absolute inset-x-4 bottom-2 z-30 flex justify-center pointer-events-none animate-stinger-2s"
+          >
             <div
               className={clsx(
                 "w-full px-5 py-2.5 rounded-xl border-2 shadow-2xl flex items-center justify-center gap-3.5 text-white",
                 celebration.kind === "WICKET"
-                  ? "bg-red-700 border-red-900"
+                  ? "bg-gradient-to-r from-red-800 via-red-700 to-rose-800 border-red-950"
                   : celebration.kind === "SIX"
-                    ? "bg-purple-800 border-purple-950"
-                    : "bg-sky-700 border-sky-950"
+                    ? "bg-gradient-to-r from-purple-900 via-fuchsia-800 to-amber-700 border-purple-950"
+                    : "bg-gradient-to-r from-sky-800 via-sky-700 to-cyan-700 border-sky-950"
               )}
             >
               <span
@@ -284,7 +289,7 @@ export default function GroundScorecardView({
                       : "bg-white text-sky-900"
                 )}
               >
-                {celebration.kind}
+                {celebration.headline}
               </span>
               <span className="font-display text-2xl tracking-wider uppercase text-white truncate">
                 {celebration.detail}

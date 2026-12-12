@@ -134,6 +134,90 @@ body::before {
   100% { background-color: transparent; }
 }
 
+/* Broadcast window switch entrance */
+@keyframes broadcastSceneIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Camera switch cut transition (smooth scale + fade without unmounting streams) */
+@keyframes cameraCutIn {
+  0% {
+    opacity: 0.45;
+    transform: scale(1.03);
+    filter: brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* Camera switch light wipe across top broadcast frame */
+@keyframes cameraWipeSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/* Exact 2-second celebratory stinger (6 = MAXIMUM, 4 = WHAT A BOUNDARY, WICKET) */
+@keyframes stingerPop2s {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(22px);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92) translateY(-12px);
+  }
+}
+
+.animate-broadcast-scene-in {
+  animation: broadcastSceneIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-camera-cut-in {
+  animation: cameraCutIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-camera-wipe {
+  animation: cameraWipeSweep 0.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-stinger-2s {
+  animation: stingerPop2s 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .animate-slide-up {
   animation: slideUp 0.5s ease-out;
 }

@@ -279,7 +279,11 @@ export default function BroadcastOverlayView({
             )}
         </div>
 
-        {/* MODE-SPECIFIC FLOATING GRAPHICS */}
+        {/* MODE-SPECIFIC FLOATING GRAPHICS (animates cleanly when Broadcast Window switches) */}
+        <div
+          key={`${broadcastSettings.broadcast_mode}:${broadcastSettings.ai_window_spec?.id ?? ""}`}
+          className="absolute inset-0 pointer-events-none animate-broadcast-scene-in"
+        >
         {isScoringBroadcast ? (
           <CricketScoringBroadcastLayer
             mode={broadcastSettings.broadcast_mode as ScoringBroadcastMode}
@@ -685,6 +689,7 @@ export default function BroadcastOverlayView({
             ) : null}
           </>
         )}
+        </div>
 
         {/* BOTTOM TEAM PURSES STRIP */}
         {hasTeamStrip && (

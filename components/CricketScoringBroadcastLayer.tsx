@@ -113,10 +113,12 @@ export default function CricketScoringBroadcastLayer({
   const latestBall: BallEvent | null =
     innBalls.length > 0 ? innBalls[innBalls.length - 1] : null;
 
-  // Celebration banner for latest 4 / 6 / WICKET event
+  // Celebration banner for latest 4 / 6 / WICKET event (strictly 2 seconds on live stream)
   const lastBallIdRef = useRef<string | null>(null);
   const [celebration, setCelebration] = useState<{
+    id: string;
     kind: "SIX" | "FOUR" | "WICKET";
+    headline: string;
     detail: string;
   } | null>(null);
 
@@ -132,28 +134,34 @@ export default function CricketScoringBroadcastLayer({
     const batterName =
       allPlayers.find((p) => p.id === (latestBall.dismissed_player_id || latestBall.striker_id))
         ?.name ?? "Player";
-    const zoneTag = latestBall.shot_zone ? ` (${latestBall.shot_zone.toUpperCase()})` : "";
+    const zoneTag = latestBall.shot_zone ? ` • ${latestBall.shot_zone.toUpperCase()}` : "";
 
     if (latestBall.is_wicket) {
       setCelebration({
+        id: latestBall.id,
         kind: "WICKET",
+        headline: "WICKET!",
         detail: `${batterName} OUT!`,
       });
     } else if (latestBall.is_six) {
       setCelebration({
+        id: latestBall.id,
         kind: "SIX",
-        detail: `${batterName} SMASHES 6${zoneTag}!`,
+        headline: "MAXIMUM!",
+        detail: `${batterName} • 6 RUNS${zoneTag}`,
       });
     } else if (latestBall.is_four) {
       setCelebration({
+        id: latestBall.id,
         kind: "FOUR",
-        detail: `${batterName} HITS 4${zoneTag}!`,
+        headline: "WHAT A BOUNDARY!",
+        detail: `${batterName} • 4 RUNS${zoneTag}`,
       });
     } else {
       return;
     }
 
-    const timer = setTimeout(() => setCelebration(null), 4500);
+    const timer = setTimeout(() => setCelebration(null), 2000);
     return () => clearTimeout(timer);
   }, [latestBall, allPlayers]);
 
@@ -302,9 +310,48 @@ export default function CricketScoringBroadcastLayer({
   const bowlTeam = activeInnings ? teamMap.get(activeInnings.bowling_team_id) : undefined;
   const bottomPx = hasTicker ? 82 : 28;
 
+  const teamA = featuredMatch ? teamMap.get(featuredMatch.team_a_id) : undefined;
+  const teamB = featuredMatch ? teamMap.get(featuredMatch.team_b_id) : undefined;
+
+  const celebrationStinger = celebration ? (
+    <div
+      key={celebration.id}
+      className="absolute left-1/2 -translate-x-1/2 z-40 pointer-events-none animate-stinger-2s"
+      style={{ bottom: bottomPx + 132 }}
+    >
+      <div
+        className={clsx(
+          "px-9 py-4 rounded-2xl border-2 shadow-[0_12px_40px_rgba(0,0,0,0.75)] flex items-center gap-4",
+          celebration.kind === "WICKET"
+            ? "bg-gradient-to-r from-rose-950 via-red-800 to-rose-950 border-rose-300 text-white"
+            : celebration.kind === "SIX"
+              ? "bg-gradient-to-r from-purple-950 via-fuchsia-800 to-amber-700 border-amber-300 text-white"
+              : "bg-gradient-to-r from-slate-950 via-sky-800 to-cyan-700 border-cyan-300 text-white"
+        )}
+      >
+        <span
+          className={clsx(
+            "px-4 py-1 rounded-xl font-display text-4xl tracking-wider shrink-0 shadow",
+            celebration.kind === "WICKET"
+              ? "bg-red-600 text-white"
+              : celebration.kind === "SIX"
+                ? "bg-amber-400 text-slate-950"
+                : "bg-cyan-400 text-slate-950"
+          )}
+        >
+          {celebration.headline}
+        </span>
+        <span className="font-display text-4xl tracking-wider uppercase whitespace-nowrap">
+          {celebration.detail}
+        </span>
+      </div>
+    </div>
+  ) : null;
+
   if (mode === "ai_custom") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <AiCustomWindowScene
           spec={aiWindowSpec}
           matches={matches}
@@ -322,6 +369,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "wagon_wheel") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <WagonWheelBroadcastScene
           match={featuredMatch}
           innings={innings}
@@ -336,6 +384,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "manhattan_graph") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <ManhattanGraphScene
           match={featuredMatch}
           innings={innings}
@@ -350,6 +399,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "worm_graph") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <WormGraphScene
           match={featuredMatch}
           innings={innings}
@@ -364,6 +414,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "match_scorecard") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <FullScorecardScene
           match={featuredMatch}
           innings={innings}
@@ -379,6 +430,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "batting_stats") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <BattingStatsScene
           match={featuredMatch}
           activeInnings={activeInnings}
@@ -394,6 +446,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "bowling_stats") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <BowlingStatsScene
           match={featuredMatch}
           activeInnings={activeInnings}
@@ -409,6 +462,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "points_table") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <PointsTableScene
           matches={matches}
           innings={innings}
@@ -423,6 +477,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "most_runs" || mode === "leaderboards") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <MostRunsScene
           balls={balls}
           teams={teams}
@@ -436,6 +491,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "most_wickets") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <MostWicketsScene
           balls={balls}
           teams={teams}
@@ -449,6 +505,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "mvp_leaderboard") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <MvpLeaderboardScene
           matches={matches}
           balls={balls}
@@ -463,6 +520,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "player_card") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <PlayerCardBroadcastScene
           featuredPlayerId={featuredPlayerId}
           featuredPlayerRole={featuredPlayerRole}
@@ -480,6 +538,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "player_records") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <PlayerRecordsScene
           featuredMatch={featuredMatch}
           activeInnings={activeInnings}
@@ -495,6 +554,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "match_results") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <MatchResultsScene
           matches={matches}
           innings={innings}
@@ -510,6 +570,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "historical_stats") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <HistoricalStatsScene
           matches={matches}
           innings={innings}
@@ -525,6 +586,7 @@ export default function CricketScoringBroadcastLayer({
   if (mode === "match_summary") {
     return (
       <div className="absolute inset-0 pointer-events-none">
+        {celebrationStinger}
         <MatchSummaryAndResultsScene
           featuredMatch={featuredMatch}
           matches={matches}
@@ -539,9 +601,6 @@ export default function CricketScoringBroadcastLayer({
   }
 
   // 'live_scoring' or 'commentary_feed': Scorebug Lower-Third (+ commentary stream when mode === 'commentary_feed')
-  const teamA = featuredMatch ? teamMap.get(featuredMatch.team_a_id) : undefined;
-  const teamB = featuredMatch ? teamMap.get(featuredMatch.team_b_id) : undefined;
-
   return (
     <div className="absolute inset-0 pointer-events-none">
       {/* Top-Left Match Info Chip beside Brand */}
@@ -588,40 +647,8 @@ export default function CricketScoringBroadcastLayer({
           />
         )}
 
-      {/* Animated 4 / 6 / Wicket Stinger */}
-      {celebration && (
-        <div
-          className="absolute left-1/2 -translate-x-1/2 z-30 animate-slide-up"
-          style={{ bottom: bottomPx + 132 }}
-        >
-          <div
-            className={clsx(
-              "px-9 py-4 rounded-2xl border-2 shadow-2xl flex items-center gap-4",
-              celebration.kind === "WICKET"
-                ? "bg-red-950/95 border-red-400 text-white"
-                : celebration.kind === "SIX"
-                  ? "bg-purple-950/95 border-purple-400 text-white"
-                  : "bg-blue-950/95 border-sky-400 text-white"
-            )}
-          >
-            <span
-              className={clsx(
-                "px-4 py-1 rounded-xl font-display text-4xl tracking-wider",
-                celebration.kind === "WICKET"
-                  ? "bg-red-600 text-white"
-                  : celebration.kind === "SIX"
-                    ? "bg-purple-600 text-white"
-                    : "bg-sky-500 text-slate-950"
-              )}
-            >
-              {celebration.kind}
-            </span>
-            <span className="font-display text-4xl tracking-wider uppercase">
-              {celebration.detail}
-            </span>
-          </div>
-        </div>
-      )}
+      {/* Animated 2s 4 / 6 / Wicket Stinger */}
+      {celebrationStinger}
 
       {/* Live Ball Commentary Pill above Scorebug */}
       {mode === "live_scoring" &&
