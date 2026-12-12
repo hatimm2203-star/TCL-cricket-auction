@@ -124,41 +124,7 @@ export default function GroundScorecardView({
     [balls, activeInnings]
   );
 
-  const lastBallIdRef = useRef<string | null>(null);
-  const [celebration, setCelebration] = useState<{
-    id: string;
-    kind: "SIX" | "FOUR" | "WICKET";
-    headline: string;
-    detail: string;
-  } | null>(null);
-
   const latestBall = innBalls.length > 0 ? innBalls[innBalls.length - 1] : null;
-
-  useEffect(() => {
-    if (!latestBall) return;
-    if (lastBallIdRef.current === null) {
-      lastBallIdRef.current = latestBall.id;
-      return;
-    }
-    if (lastBallIdRef.current === latestBall.id) return;
-    lastBallIdRef.current = latestBall.id;
-
-    const batterName =
-      allPlayers.find((p) => p.id === (latestBall.dismissed_player_id || latestBall.striker_id))
-        ?.name ?? "Batter";
-
-    if (latestBall.is_wicket) {
-      setCelebration({ id: latestBall.id, kind: "WICKET", headline: "WICKET!", detail: `${batterName} OUT!` });
-    } else if (latestBall.is_six) {
-      setCelebration({ id: latestBall.id, kind: "SIX", headline: "MAXIMUM!", detail: `${batterName} • 6 RUNS!` });
-    } else if (latestBall.is_four) {
-      setCelebration({ id: latestBall.id, kind: "FOUR", headline: "WHAT A BOUNDARY!", detail: `${batterName} • 4 RUNS!` });
-    } else {
-      return;
-    }
-    const timer = setTimeout(() => setCelebration(null), 2000);
-    return () => clearTimeout(timer);
-  }, [latestBall, allPlayers]);
 
   const battingCard = activeInnings
     ? computeBattingCard(
@@ -218,11 +184,11 @@ export default function GroundScorecardView({
           top: viewport.top,
           transform: `scale(${viewport.scale})`,
           transformOrigin: "top left",
-          padding: "12px 16px",
+          padding: "10px 14px",
         }}
       >
         {/* Top Stadium Header */}
-        <header className="flex items-center justify-between gap-3 border-b-2 border-slate-200 pb-2 shrink-0">
+        <header className="flex items-center justify-between gap-3 border-b-2 border-slate-200 pb-1.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-600 text-white text-sm font-extrabold tracking-wider shrink-0 shadow-sm">
               <Radio size={14} className="animate-pulse" /> LIVE
@@ -263,43 +229,8 @@ export default function GroundScorecardView({
           </div>
         </header>
 
-        {/* Non-blocking 2-Second Animated Bottom Celebration Banner */}
-        {celebration && (
-          <div
-            key={celebration.id}
-            className="absolute inset-x-4 bottom-2 z-30 flex justify-center pointer-events-none animate-stinger-2s"
-          >
-            <div
-              className={clsx(
-                "w-full px-5 py-2.5 rounded-xl border-2 shadow-2xl flex items-center justify-center gap-3.5 text-white",
-                celebration.kind === "WICKET"
-                  ? "bg-gradient-to-r from-red-800 via-red-700 to-rose-800 border-red-950"
-                  : celebration.kind === "SIX"
-                    ? "bg-gradient-to-r from-purple-900 via-fuchsia-800 to-amber-700 border-purple-950"
-                    : "bg-gradient-to-r from-sky-800 via-sky-700 to-cyan-700 border-sky-950"
-              )}
-            >
-              <span
-                className={clsx(
-                  "px-3.5 py-0.5 rounded-lg font-display text-2xl tracking-wider shrink-0",
-                  celebration.kind === "WICKET"
-                    ? "bg-red-950 text-white"
-                    : celebration.kind === "SIX"
-                      ? "bg-amber-400 text-slate-950"
-                      : "bg-white text-sky-900"
-                )}
-              >
-                {celebration.headline}
-              </span>
-              <span className="font-display text-2xl tracking-wider uppercase text-white truncate">
-                {celebration.detail}
-              </span>
-            </div>
-          </div>
-        )}
-
         {/* Main Screen Content */}
-        <div className="flex-1 min-h-0 py-3 flex flex-col justify-between gap-3">
+        <div className="flex-1 min-h-0 py-2 flex flex-col justify-between gap-2">
           {groundMode === "points_table" ? (
             <div className="flex-1 rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 flex flex-col justify-between overflow-hidden">
               <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2 mb-2">
@@ -574,7 +505,7 @@ export default function GroundScorecardView({
                       </p>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-mono text-2xl font-extrabold shrink-0">
+                  <span className="px-3.5 py-1 rounded-lg bg-slate-950 text-amber-300 font-mono text-3xl font-extrabold leading-none shrink-0">
                     {activeInnings.total_runs}/{activeInnings.wickets}
                   </span>
                 </div>
@@ -620,41 +551,57 @@ export default function GroundScorecardView({
               </div>
 
               {/* Giant Centerpiece Score & Overs Display (fills vertical middle completely) */}
-              <div className="flex-1 min-h-0 rounded-2xl border-2 border-slate-900 bg-white px-5 py-3 flex flex-col justify-between gap-2 shadow-md">
-                <div className="flex-1 min-h-0 flex items-center justify-between gap-4">
+              <div className="flex-1 min-h-0 rounded-2xl border-2 border-slate-900 bg-white px-4 py-2 flex flex-col justify-between gap-1.5 shadow-md">
+                <div className="flex-1 min-h-0 flex items-center justify-between gap-3">
                   <div className="flex flex-col justify-center min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-block px-3.5 py-1 rounded-md bg-slate-950 text-amber-300 text-sm font-mono font-extrabold uppercase tracking-[0.16em]">
+                      <span className="inline-block px-3.5 py-0.5 rounded-md bg-slate-950 text-amber-300 text-sm font-mono font-extrabold uppercase tracking-[0.16em]">
                         {batTeam?.name ?? "SCORE"} • LIVE SCORE
                       </span>
                       {activeInnings.is_free_hit && (
-                        <span className="inline-block px-3.5 py-1 rounded-md bg-amber-400 border-2 border-slate-950 text-slate-950 text-sm font-mono font-extrabold uppercase tracking-wider animate-pulse">
+                        <span className="inline-block px-3.5 py-0.5 rounded-md bg-amber-400 border-2 border-slate-950 text-slate-950 text-sm font-mono font-extrabold uppercase tracking-wider animate-pulse">
                           ★ FREE HIT
                         </span>
                       )}
                     </div>
-                    <div className="mt-2.5 flex items-baseline gap-2.5">
+                    <div className="mt-1.5 flex items-baseline gap-2">
                       <span
-                        className="px-6 py-1 rounded-2xl bg-amber-300 border-2 border-amber-500 font-mono font-extrabold text-slate-950 leading-none tracking-tight shadow-sm"
-                        style={{ fontSize: hasChaseOrResultBanner ? "116px" : "148px" }}
+                        className="px-5 py-1 rounded-2xl bg-amber-300 border-2 border-amber-500 font-mono font-extrabold text-slate-950 leading-[0.92] tracking-tight shadow-sm"
+                        style={{
+                          fontSize: hasChaseOrResultBanner
+                            ? activeInnings.total_runs >= 100
+                              ? "132px"
+                              : "156px"
+                            : activeInnings.total_runs >= 100
+                              ? "166px"
+                              : "198px",
+                        }}
                       >
                         {activeInnings.total_runs}
                       </span>
                       <span
-                        className="font-mono font-extrabold text-red-600 leading-none"
-                        style={{ fontSize: hasChaseOrResultBanner ? "96px" : "124px" }}
+                        className="font-mono font-extrabold text-red-600 leading-[0.92]"
+                        style={{
+                          fontSize: hasChaseOrResultBanner
+                            ? activeInnings.total_runs >= 100
+                              ? "104px"
+                              : "122px"
+                            : activeInnings.total_runs >= 100
+                              ? "130px"
+                              : "156px",
+                        }}
                       >
                         /{activeInnings.wickets}
                       </span>
                     </div>
                   </div>
 
-                  <div className="text-right space-y-2.5 shrink-0 flex flex-col justify-center">
-                    <div className="rounded-2xl bg-slate-950 px-5 py-3 text-white shadow-sm">
+                  <div className="text-right space-y-2 shrink-0 flex flex-col justify-center">
+                    <div className="rounded-2xl bg-slate-950 px-4 py-2.5 text-white shadow-sm">
                       <p className="text-xs font-mono font-bold uppercase tracking-widest text-amber-300">
                         OVERS
                       </p>
-                      <p className="font-mono text-5xl font-extrabold text-white leading-none mt-1">
+                      <p className="font-mono text-6xl font-extrabold text-white leading-none mt-1">
                         {formatOvers(activeInnings.legal_balls)}
                         <span className="text-2xl text-slate-300 font-bold">
                           /{featuredMatch.overs_limit}
@@ -662,7 +609,7 @@ export default function GroundScorecardView({
                       </p>
                     </div>
                     <div className="flex items-center justify-end gap-2">
-                      <div className="rounded-xl bg-emerald-700 px-4 py-2 text-white shadow-sm">
+                      <div className="rounded-xl bg-emerald-700 px-3.5 py-1.5 text-white shadow-sm">
                         <span className="text-xs font-mono font-bold text-emerald-100 mr-1.5">
                           CRR
                         </span>
@@ -670,7 +617,7 @@ export default function GroundScorecardView({
                           {computeRunRate(activeInnings.total_runs, activeInnings.legal_balls)}
                         </span>
                       </div>
-                      <div className="rounded-xl bg-slate-200 border-2 border-slate-400 px-4 py-2 text-slate-950">
+                      <div className="rounded-xl bg-slate-200 border-2 border-slate-400 px-3.5 py-1.5 text-slate-950">
                         <span className="text-xs font-mono font-bold text-slate-700 mr-1.5">
                           EXT
                         </span>
