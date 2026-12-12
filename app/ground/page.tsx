@@ -5,8 +5,19 @@ import { useSearchParams } from "next/navigation";
 import { Maximize2, Monitor } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useLiveMatches } from "@/lib/useLiveMatchData";
-import GroundScorecardView from "@/components/GroundScorecardView";
+import { useRealtime } from "@/lib/useRealtime";
+import GroundPresetStage from "@/components/ground-studio/GroundPresetStage";
+import {
+  DEFAULT_GROUND_STUDIO_STATE,
+  GROUND_STUDIO_LOCAL_CACHE_KEY,
+  createDefaultPresetConfig,
+  fetchGroundStudioLiveState,
+  publishGroundStudioState,
+  type GroundStudioLiveState,
+} from "@/lib/groundStudio";
 import type { GroundDisplayMode, Player, Team } from "@/types";
+
+const GROUND_HEARTBEAT_KEY = "ground_display_heartbeat";
 
 interface GroundSettingsPayload {
   ground_width: number;
@@ -49,7 +60,14 @@ function GroundScorecardInner() {
   );
   const [localMode, setLocalMode] = useState<GroundDisplayMode | null>(modeParam || null);
   const [showHoverControls, setShowHoverControls] = useState(false);
+  const [studioState, setStudioState] = useState<GroundStudioLiveState>(DEFAULT_GROUND_STUDIO_STATE);
+  const [connectionLost, setConnectionLost] = useState(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const studioStateRef = useRef<GroundStudioLiveState>(DEFAULT_GROUND_STUDIO_STATE);
+
+  useEffect(() => {
+    studioStateRef.current = studioState;
+  }, [studioState]);
 
   const revealHoverControls = useCallback(() => {
     setShowHoverControls(true);
@@ -66,23 +84,147 @@ function GroundScorecardInner() {
   }, []);
 
   const loadGroundData = useCallback(async () => {
-    const [{ data: teamRows }, { data: playerRows }, { data: cfgData }] =
-      await Promise.all([
-        supabase.from("teams").select("*").order("name"),
-        supabase
-          .from("players")
-          .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, stats"),
-        supabase.rpc("get_ground_display_settings"),
-      ]);
-    if (teamRows) setTeams(teamRows as Team[]);
-    if (playerRows) setPlayers(playerRows as Player[]);
-    if (cfgData) {
-      setGroundCfg({
-        ...DEFAULT_GROUND,
-        ...(cfgData as Partial<GroundSettingsPayload>),
-      });
+    try {
+      const [{ data: teamRows }, { data: playerRows }, { data: cfgData }] =
+        await Promise.all([
+          supabase.from("teams").select("*").order("name"),
+          supabase
+            .from("players")
+            .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, stats"),
+          supabase.rpc("get_ground_display_settings"),
+        ]);
+      if (teamRows) setTeams(teamRows as Team[]);
+      if (playerRows) setPlayers(playerRows as Player[]);
+      if (cfgData) {
+        setGroundCfg({
+          ...DEFAULT_GROUND,
+          ...(cfgData as Partial<GroundSettingsPayload>),
+        });
+      }
+      setConnectionLost(false);
+    } catch {
+      setConnectionLost(true);
     }
   }, []);
+
+  const syncStudioState = useCallback(async () => {
+    try {
+      const remote = await fetchGroundStudioLiveState();
+      if (
+        remote.activePresetId !== "default_display" &&
+        remote.returnBehavior === "auto" &&
+        remote.autoReturnAt &&
+        new Date(remote.autoReturnAt).getTime() <= Date.now()
+      ) {
+        const reverted: GroundStudioLiveState = {
+          activePresetId: "default_display",
+          activeSavedPresetId: null,
+          config: {
+            ...createDefaultPresetConfig("default_display"),
+            scoreStrip: remote.config.scoreStrip,
+          },
+          transitionId: `auto-expired-${Date.now()}`,
+          publishedAt: new Date().toISOString(),
+          autoReturnAt: null,
+          returnBehavior: "manual",
+        };
+        setStudioState(reverted);
+        try {
+          localStorage.setItem(GROUND_STUDIO_LOCAL_CACHE_KEY, JSON.stringify(reverted));
+        } catch {
+          // ignore storage quota errors
+        }
+        return;
+      }
+
+      setStudioState(remote);
+      setConnectionLost(false);
+      try {
+        localStorage.setItem(GROUND_STUDIO_LOCAL_CACHE_KEY, JSON.stringify(remote));
+      } catch {
+        // ignore storage quota errors
+      }
+    } catch {
+      setConnectionLost(true);
+    }
+  }, []);
+
+  // Restore last active studio state immediately from cache, then sync remote
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(GROUND_STUDIO_LOCAL_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as GroundStudioLiveState;
+        if (cached?.activePresetId && cached?.config) {
+          setStudioState(cached);
+        }
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+    syncStudioState();
+  }, [syncStudioState]);
+
+  // Realtime instant updates whenever Ground Studio publishes a preset
+  useRealtime("app_config", syncStudioState);
+
+  // Recover automatically when browser regains network connectivity
+  useEffect(() => {
+    const handleOnline = () => {
+      setConnectionLost(false);
+      loadGroundData();
+      syncStudioState();
+    };
+    const handleOffline = () => setConnectionLost(true);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [loadGroundData, syncStudioState]);
+
+  // Auto-return timer when a special preset has duration expiry enabled
+  useEffect(() => {
+    if (
+      studioState.activePresetId === "default_display" ||
+      studioState.returnBehavior !== "auto" ||
+      !studioState.autoReturnAt
+    ) {
+      return;
+    }
+
+    const msLeft = new Date(studioState.autoReturnAt).getTime() - Date.now();
+    const delay = Math.max(0, msLeft);
+    const timer = setTimeout(async () => {
+      const reverted: GroundStudioLiveState = {
+        activePresetId: "default_display",
+        activeSavedPresetId: null,
+        config: {
+          ...createDefaultPresetConfig("default_display"),
+          scoreStrip: studioStateRef.current.config.scoreStrip,
+        },
+        transitionId: `auto-return-${Date.now()}`,
+        publishedAt: new Date().toISOString(),
+        autoReturnAt: null,
+        returnBehavior: "manual",
+      };
+      setStudioState(reverted);
+      try {
+        localStorage.setItem(GROUND_STUDIO_LOCAL_CACHE_KEY, JSON.stringify(reverted));
+      } catch {
+        // ignore
+      }
+      await publishGroundStudioState(reverted);
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [
+    studioState.activePresetId,
+    studioState.returnBehavior,
+    studioState.autoReturnAt,
+    studioState.transitionId,
+  ]);
 
   useEffect(() => {
     loadGroundData();
@@ -94,6 +236,36 @@ function GroundScorecardInner() {
   const effectiveH = localHeight ?? groundCfg.ground_height ?? 600;
   const effectiveMode = localMode ?? groundCfg.ground_mode ?? "stadium_scorecard";
 
+  // Broadcast Ground Display presence heartbeat so Ground Studio knows display is connected
+  useEffect(() => {
+    let active = true;
+    const sendHeartbeat = async () => {
+      if (!active) return;
+      try {
+        await supabase.from("app_config").upsert(
+          {
+            key: GROUND_HEARTBEAT_KEY,
+            value: JSON.stringify({
+              lastSeenAt: new Date().toISOString(),
+              width: effectiveW,
+              height: effectiveH,
+              activePresetId: studioStateRef.current.activePresetId,
+            }),
+          },
+          { onConflict: "key" }
+        );
+      } catch {
+        // ignore transient errors
+      }
+    };
+    sendHeartbeat();
+    const beat = setInterval(sendHeartbeat, 12000);
+    return () => {
+      active = false;
+      clearInterval(beat);
+    };
+  }, [effectiveW, effectiveH]);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.().catch(() => {});
@@ -104,11 +276,14 @@ function GroundScorecardInner() {
 
   return (
     <div
-      className="relative w-screen h-screen bg-white overflow-hidden"
+      className={`relative w-screen h-screen overflow-hidden ${
+        studioState.activePresetId === "default_display" ? "bg-white" : "bg-[#050c1d]"
+      }`}
       onMouseMove={revealHoverControls}
       onMouseLeave={() => setShowHoverControls(false)}
     >
-      <GroundScorecardView
+      <GroundPresetStage
+        studioState={studioState}
         width={effectiveW}
         height={effectiveH}
         groundMode={effectiveMode}
@@ -124,6 +299,12 @@ function GroundScorecardInner() {
         sponsorLogoUrl={groundCfg.sponsor_logo_url}
         tickerText={groundCfg.ticker_text}
       />
+
+      {connectionLost && (
+        <div className="fixed top-2 left-2 z-50 px-2.5 py-1 rounded-full bg-amber-950/90 border border-amber-400/50 text-amber-200 font-mono text-[10px] font-bold">
+          RECONNECTING... SHOWING CACHED DISPLAY
+        </div>
+      )}
 
       {/* Discreet Bottom-Right Floating Ratio & Fullscreen Bar on Hover */}
       <div

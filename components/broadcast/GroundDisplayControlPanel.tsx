@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
-import { Copy, ExternalLink, Monitor } from "lucide-react";
+import { Copy, ExternalLink, Monitor, Sparkles } from "lucide-react";
 import type { BroadcastSettings, GroundDisplayMode } from "@/types";
 
 interface GroundDisplayControlPanelProps {
@@ -178,6 +179,12 @@ export default function GroundDisplayControlPanel({
 
       {/* Actions */}
       <div className="flex flex-wrap gap-2 pt-1">
+        <Link
+          href="/ground-studio"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-sm tracking-wider transition-colors shadow-sm"
+        >
+          <Sparkles size={15} /> GROUND DISPLAY STUDIO
+        </Link>
         <button
           type="button"
           onClick={handleOpenGroundWindow}

@@ -246,6 +246,74 @@ body::before {
   animation: flashHighlight 1s ease-out;
 }
 
+/* Ground Display Studio Transitions */
+@keyframes groundStudioFade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes groundStudioZoom {
+  0% { opacity: 0; transform: scale(0.84); }
+  70% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes groundStudioSlide {
+  0% { opacity: 0; transform: translateX(48px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes groundStudioWipe {
+  0% { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  100% { clip-path: inset(0 0% 0 0); opacity: 1; }
+}
+
+@keyframes groundStudioRadial {
+  0% { clip-path: circle(0% at 50% 50%); opacity: 0.3; transform: scale(0.95); }
+  100% { clip-path: circle(120% at 50% 50%); opacity: 1; transform: scale(1); }
+}
+
+@keyframes groundStudioFlashImpact {
+  0% { opacity: 0; transform: scale(1.16); filter: brightness(2); }
+  35% { opacity: 1; transform: scale(0.97); filter: brightness(1.15); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes groundStudioTextReveal {
+  0% { opacity: 0; letter-spacing: 0.35em; transform: translateY(16px); }
+  100% { opacity: 1; letter-spacing: 0.06em; transform: translateY(0); }
+}
+
+@keyframes groundStudioPulseGlow {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.45; }
+  50% { transform: scale(1.14) rotate(12deg); opacity: 0.72; }
+}
+
+.gs-anim-fade {
+  animation: groundStudioFade var(--gs-duration, 600ms) ease-out forwards;
+}
+.gs-anim-zoom {
+  animation: groundStudioZoom var(--gs-duration, 650ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gs-anim-slide {
+  animation: groundStudioSlide var(--gs-duration, 600ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gs-anim-wipe {
+  animation: groundStudioWipe var(--gs-duration, 700ms) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.gs-anim-radial {
+  animation: groundStudioRadial var(--gs-duration, 750ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gs-anim-flash {
+  animation: groundStudioFlashImpact var(--gs-duration, 650ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gs-anim-text {
+  animation: groundStudioTextReveal var(--gs-duration, 650ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gs-bg-wave {
+  animation: groundStudioPulseGlow 6s ease-in-out infinite;
+}
+
 .skeleton {
   background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-secondary) 50%, var(--bg-card) 75%);
   background-size: 200% 100%;

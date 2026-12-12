@@ -26,8 +26,14 @@ import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { CAMERA_SLOTS, getEffectiveIceServers } from "@/lib/cameraLayouts";
 import { useCameraViewer } from "@/lib/cameraWebRTC";
 import { useLiveMatches } from "@/lib/useLiveMatchData";
+import { useRealtime } from "@/lib/useRealtime";
+import {
+  DEFAULT_GROUND_STUDIO_STATE,
+  fetchGroundStudioLiveState,
+  type GroundStudioLiveState,
+} from "@/lib/groundStudio";
 import CombinedBroadcastStage from "@/components/CombinedBroadcastStage";
-import GroundScorecardView from "@/components/GroundScorecardView";
+import GroundPresetStage from "@/components/ground-studio/GroundPresetStage";
 import LiveCameraControlPanel from "@/components/LiveCameraControlPanel";
 import AiWindowGeneratorPanel from "@/components/broadcast/AiWindowGeneratorPanel";
 import GroundDisplayControlPanel from "@/components/broadcast/GroundDisplayControlPanel";
@@ -98,6 +104,21 @@ export default function LiveBroadcastControlPage() {
   const [cameraSlots, setCameraSlots] = useState<CameraSlotState[]>([]);
   const [cameraConfig, setCameraConfig] = useState<CameraBroadcastConfig | null>(null);
   const [savingCamera, setSavingCamera] = useState(false);
+  const [groundStudioState, setGroundStudioState] = useState<GroundStudioLiveState>(
+    DEFAULT_GROUND_STUDIO_STATE
+  );
+
+  const syncGroundStudio = useCallback(async () => {
+    const state = await fetchGroundStudioLiveState();
+    setGroundStudioState(state);
+  }, []);
+
+  useEffect(() => {
+    if (!authorized) return;
+    syncGroundStudio();
+  }, [authorized, syncGroundStudio]);
+
+  useRealtime("app_config", syncGroundStudio);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const { matches, innings, balls, featuredMatch } = useLiveMatches(2000);
@@ -505,6 +526,12 @@ export default function LiveBroadcastControlPage() {
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
+              <Link
+                href="/ground-studio"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors shadow-sm"
+              >
+                <Sparkles size={13} /> Ground Display Studio
+              </Link>
               <Link
                 href="/ground"
                 target="_blank"
@@ -1040,12 +1067,16 @@ export default function LiveBroadcastControlPage() {
 
             {previewMode === "ground_led" ? (
               <div
-                className="w-full mx-auto max-h-[540px] rounded-xl overflow-hidden border border-slate-300 shadow-2xl bg-white"
+                className={clsx(
+                  "w-full mx-auto max-h-[540px] rounded-xl overflow-hidden border border-slate-300 shadow-2xl",
+                  groundStudioState.activePresetId === "default_display" ? "bg-white" : "bg-[#050c1d]"
+                )}
                 style={{
                   aspectRatio: `${draft.ground_width ?? 800} / ${draft.ground_height ?? 600}`,
                 }}
               >
-                <GroundScorecardView
+                <GroundPresetStage
+                  studioState={groundStudioState}
                   width={draft.ground_width ?? 800}
                   height={draft.ground_height ?? 600}
                   groundMode={draft.ground_mode ?? "stadium_scorecard"}
