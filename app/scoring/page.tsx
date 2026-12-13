@@ -883,6 +883,44 @@ function LiveScorerPanel({
     setFinishModalOpen(true);
   };
 
+  const handleQuickCompleteMatch = async () => {
+    if (!selectedMatch || busy) return;
+    const batSquadSize = Math.min(
+      tclConfig.players_per_team || 8,
+      inn2 ? playersForTeam(inn2.batting_team_id).length : 8
+    );
+    const suggested = computeSuggestedMatchResult(
+      selectedMatch,
+      inn1,
+      inn2,
+      teams,
+      batSquadSize
+    );
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("scoring_complete_match", {
+        p_token: token,
+        p_match_id: selectedMatch.id,
+        p_winner_team_id: suggested?.winnerTeamId ?? null,
+        p_result_summary: suggested?.summary?.trim() || "Match Completed",
+        p_man_of_match_id: selectedMatch.man_of_the_match_player_id ?? null,
+      });
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || "Failed to complete match");
+        return;
+      }
+      toast.success(
+        suggested?.summary
+          ? `Match completed: ${suggested.summary}`
+          : "Match completed & Points Table updated!"
+      );
+      notifyLiveMatchSync("match_completed");
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCompleteMatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMatch || busy) return;
@@ -955,9 +993,12 @@ function LiveScorerPanel({
     ? getThisOverBalls(innBalls, activeInnings.legal_balls)
     : { overNumber: 0, balls: [] };
 
+  const bothInningsCompleted = Boolean(inn1?.is_completed && inn2?.is_completed);
+
   const needsInningsSetup = Boolean(
     selectedMatch &&
       selectedMatch.status !== "completed" &&
+      !bothInningsCompleted &&
       (!activeInnings || activeInnings.is_completed || selectedMatch.status === "innings_break")
   );
 
@@ -1014,6 +1055,16 @@ function LiveScorerPanel({
                 ? "ON AIR IN BROADCAST ✓"
                 : "SEND LIVE TO BROADCAST & OBS"}
             </button>
+            {selectedMatch.status !== "completed" && (bothInningsCompleted || inn2) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={openFinishModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-accent-green hover:bg-accent-green/85 text-white text-xs font-bold tracking-wide shadow transition-colors disabled:opacity-40"
+              >
+                <Trophy size={14} /> Complete Match
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -1026,6 +1077,72 @@ function LiveScorerPanel({
           </div>
         )}
       </div>
+
+      {selectedMatch && selectedMatch.status !== "completed" && bothInningsCompleted && (
+        <div className="bg-surface-card border-2 border-accent-green/60 rounded-2xl p-6 space-y-4 shadow-md">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-green/15 text-accent-green text-[11px] font-mono font-bold uppercase tracking-wider">
+                <CheckCircle2 size={12} /> 2 Innings Completed
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl tracking-wider text-txt-primary">
+                READY TO COMPLETE MATCH #{selectedMatch.match_number}
+              </h2>
+              {inn1 && inn2 && (
+                <p className="text-sm text-txt-secondary font-mono">
+                  {teamMap.get(inn1.batting_team_id)?.name ?? "1st Inn"}:{" "}
+                  <strong className="text-txt-primary">
+                    {inn1.total_runs}/{inn1.wickets}
+                  </strong>{" "}
+                  ({formatOvers(inn1.legal_balls)} ov) &nbsp;vs&nbsp;{" "}
+                  {teamMap.get(inn2.batting_team_id)?.name ?? "2nd Inn"}:{" "}
+                  <strong className="text-txt-primary">
+                    {inn2.total_runs}/{inn2.wickets}
+                  </strong>{" "}
+                  ({formatOvers(inn2.legal_balls)} ov)
+                </p>
+              )}
+              {(() => {
+                const batSquadSize = Math.min(
+                  tclConfig.players_per_team || 8,
+                  inn2 ? playersForTeam(inn2.batting_team_id).length : 8
+                );
+                const suggested = computeSuggestedMatchResult(
+                  selectedMatch,
+                  inn1,
+                  inn2,
+                  teams,
+                  batSquadSize
+                );
+                return suggested?.summary ? (
+                  <p className="text-sm font-bold text-accent-green pt-1">
+                    Result: {suggested.summary}
+                  </p>
+                ) : null;
+              })()}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleQuickCompleteMatch}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-accent-green hover:bg-accent-green/85 text-white font-display text-lg tracking-wider shadow-lg transition-colors disabled:opacity-50"
+              >
+                <Trophy size={18} /> {busy ? "COMPLETING..." : "COMPLETE MATCH"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={openFinishModal}
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-gold/60 text-gold hover:bg-gold/10 text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                Choose MOM / Edit Result
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedMatch && needsInningsSetup && (
         <div className="bg-surface-card border border-gold/40 rounded-2xl p-6 space-y-5">
