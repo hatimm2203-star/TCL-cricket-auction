@@ -264,6 +264,7 @@ export default function BallAuditModal({
                     <option value="no_ball_running_line">No-Ball – Running Line Violation</option>
                     <option value="no_ball_third_bounce">No-Ball – Third Bounce</option>
                     <option value="no_ball_outside_pitch">No-Ball – Outside Pitch Area</option>
+                    <option value="dead_ball">Dead Ball (0r, Not Counted)</option>
                     <option value="penalty_runs">Penalty Runs</option>
                   </select>
                 </div>

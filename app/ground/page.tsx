@@ -87,10 +87,10 @@ function GroundScorecardInner() {
     try {
       const [{ data: teamRows }, { data: playerRows }, { data: cfgData }] =
         await Promise.all([
-          supabase.from("teams").select("*").order("name"),
+          supabase.from("teams").select("id, name, primary_color, logo_url").order("name"),
           supabase
             .from("players")
-            .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, stats"),
+            .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url"),
           supabase.rpc("get_ground_display_settings"),
         ]);
       if (teamRows) setTeams(teamRows as Team[]);
@@ -226,9 +226,13 @@ function GroundScorecardInner() {
     studioState.transitionId,
   ]);
 
+  useRealtime("broadcast_settings", loadGroundData);
+  useRealtime("teams", loadGroundData);
+  useRealtime("players", loadGroundData);
+
   useEffect(() => {
     loadGroundData();
-    const interval = setInterval(loadGroundData, 2000);
+    const interval = setInterval(loadGroundData, 15000);
     return () => clearInterval(interval);
   }, [loadGroundData]);
 

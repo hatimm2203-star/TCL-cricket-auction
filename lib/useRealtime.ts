@@ -1,21 +1,33 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 
+let realtimeChannelSeq = 0;
+
 export function useRealtime(table: string, callback: () => void) {
+  const callbackRef = useRef(callback);
+
   useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
+
+  useEffect(() => {
+    realtimeChannelSeq += 1;
+    const channelName = `realtime:${table}:${realtimeChannelSeq}`;
     const channel = supabase
-      .channel(`realtime:${table}`)
+      .channel(channelName)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table },
-        callback
+        () => {
+          callbackRef.current();
+        }
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [table, callback]);
+  }, [table]);
 }

@@ -144,7 +144,8 @@ export type TclSpecialRule =
   | "no_ball_running_line"
   | "no_ball_third_bounce"
   | "no_ball_outside_pitch"
-  | "penalty_runs";
+  | "penalty_runs"
+  | "dead_ball";
 
 export type TclNoBallReason =
   | "front_foot"

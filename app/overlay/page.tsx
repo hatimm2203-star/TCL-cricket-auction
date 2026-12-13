@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import { ShieldAlert, Radio } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useRealtime } from "@/lib/useRealtime";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import BroadcastOverlayView from "@/components/BroadcastOverlayView";
@@ -70,27 +71,33 @@ function ObsOverlayInner() {
     setChecking(false);
   }, [token]);
 
+  useRealtime("broadcast_settings", verifyAndFetchOverlay);
+
   useEffect(() => {
     verifyAndFetchOverlay();
-    const interval = setInterval(verifyAndFetchOverlay, 3000);
+    const interval = setInterval(verifyAndFetchOverlay, 10000);
     return () => clearInterval(interval);
   }, [verifyAndFetchOverlay]);
 
-  useEffect(() => {
+  const fetchOverlayPlayers = useCallback(async () => {
     if (!authorized) {
       setAllPlayers([]);
       return;
     }
-    const fetchPlayers = async () => {
-      const { data } = await supabase
-        .from("players")
-        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
-      if (data) setAllPlayers(data as Player[]);
-    };
-    fetchPlayers();
-    const interval = setInterval(fetchPlayers, 2500);
-    return () => clearInterval(interval);
+    const { data } = await supabase
+      .from("players")
+      .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
+    if (data) setAllPlayers(data as Player[]);
   }, [authorized]);
+
+  useRealtime("players", fetchOverlayPlayers);
+
+  useEffect(() => {
+    fetchOverlayPlayers();
+    if (!authorized) return;
+    const interval = setInterval(fetchOverlayPlayers, 15000);
+    return () => clearInterval(interval);
+  }, [authorized, fetchOverlayPlayers]);
 
   if (checking) {
     return (

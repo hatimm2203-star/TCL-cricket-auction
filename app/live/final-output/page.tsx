@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } 
 import { useSearchParams } from "next/navigation";
 import { Radio, ShieldAlert } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useRealtime } from "@/lib/useRealtime";
 import { useAuctionState } from "@/lib/useAuctionState";
 import { useAuctionOutcome } from "@/lib/useAuctionOutcome";
 import { getEffectiveIceServers } from "@/lib/cameraLayouts";
@@ -82,27 +83,33 @@ function ObsFinalOutputInner() {
     setChecking(false);
   }, [token]);
 
+  useRealtime("broadcast_settings", fetchFinalState);
+
   useEffect(() => {
     fetchFinalState();
-    const interval = setInterval(fetchFinalState, 2000);
+    const interval = setInterval(fetchFinalState, 8000);
     return () => clearInterval(interval);
   }, [fetchFinalState]);
 
-  useEffect(() => {
+  const fetchFinalPlayers = useCallback(async () => {
     if (!authorized) {
       setAllPlayers([]);
       return;
     }
-    const fetchPlayers = async () => {
-      const { data } = await supabase
-        .from("players")
-        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
-      if (data) setAllPlayers(data as Player[]);
-    };
-    fetchPlayers();
-    const interval = setInterval(fetchPlayers, 2500);
-    return () => clearInterval(interval);
+    const { data } = await supabase
+      .from("players")
+      .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
+    if (data) setAllPlayers(data as Player[]);
   }, [authorized]);
+
+  useRealtime("players", fetchFinalPlayers);
+
+  useEffect(() => {
+    fetchFinalPlayers();
+    if (!authorized) return;
+    const interval = setInterval(fetchFinalPlayers, 15000);
+    return () => clearInterval(interval);
+  }, [authorized, fetchFinalPlayers]);
 
   const iceServers = useMemo(
     () => getEffectiveIceServers(cameraConfig?.ice_servers_json ?? null),

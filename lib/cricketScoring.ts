@@ -210,6 +210,9 @@ export function computeRequiredRate(
 }
 
 export function formatBallBadge(ball: BallEvent): string {
+  if (ball.special_rule === "dead_ball") {
+    return ball.is_wicket ? "DB+W" : "DB";
+  }
   if (ball.is_wicket) {
     if (ball.extra_type === "wide") return "Wd+W";
     if (ball.extra_type === "noball") return "Nb+W";
@@ -335,7 +338,7 @@ export function computeBattingCard(
 
     if (striker) {
       striker.runs += ball.runs_bat;
-      if (ball.extra_type !== "wide") {
+      if (ball.extra_type !== "wide" && ball.special_rule !== "dead_ball") {
         striker.balls += 1;
       }
       if (ball.is_four) striker.fours += 1;
@@ -1165,16 +1168,22 @@ export function buildAutoCommentary(params: {
   if (params.isWicket) {
     const wt = (params.wicketType || "out").replace(/_/g, " ");
     const extraPrefix =
-      params.extraType === "wide"
-        ? `WIDE${runsExtras > 1 ? ` + ${runsExtras - 1}` : ""}, `
-        : params.extraType === "noball"
-          ? `NO BALL${runsBat > 0 ? ` + ${runsBat}` : ""}, `
-          : params.extraType === "bye"
-            ? `${runsExtras} bye${runsExtras > 1 ? "s" : ""}, `
-            : params.extraType === "legbye"
-              ? `${runsExtras} leg bye${runsExtras > 1 ? "s" : ""}, `
-              : "";
+      params.specialRule === "dead_ball"
+        ? "DEAD BALL, "
+        : params.extraType === "wide"
+          ? `WIDE${runsExtras > 1 ? ` + ${runsExtras - 1}` : ""}, `
+          : params.extraType === "noball"
+            ? `NO BALL${runsBat > 0 ? ` + ${runsBat}` : ""}, `
+            : params.extraType === "bye"
+              ? `${runsExtras} bye${runsExtras > 1 ? "s" : ""}, `
+              : params.extraType === "legbye"
+                ? `${runsExtras} leg bye${runsExtras > 1 ? "s" : ""}, `
+                : "";
     return `${bowler} to ${batter}, ${extraPrefix}OUT (${wt})${zone ? ` near ${zone}` : ""}!`;
+  }
+
+  if (params.specialRule === "dead_ball") {
+    return `${bowler} to ${batter}, DEAD BALL (delivery not counted).`;
   }
 
   if (params.specialRule === "behind_curtain_bat") {

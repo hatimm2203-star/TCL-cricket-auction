@@ -85,6 +85,7 @@ export function formatTclSpecialRuleLabel(
     return "NO-BALL – OUTSIDE PITCH AREA";
   }
   if (specialRule === "penalty_runs") return "PENALTY RUNS";
+  if (specialRule === "dead_ball") return "DEAD BALL";
   if (noBallReason) {
     const found = TCL_NO_BALL_REASONS.find((r) => r.id === noBallReason);
     return found ? found.label.toUpperCase() : null;
@@ -94,9 +95,17 @@ export function formatTclSpecialRuleLabel(
 
 export function getPermittedDismissals(params: {
   extraType?: ExtraType | null;
+  specialRule?: TclSpecialRule | null;
   isFreeHit?: boolean;
 }): { allowed: WicketType[]; blockedReason: string | null } {
-  const { extraType, isFreeHit } = params;
+  const { extraType, specialRule, isFreeHit } = params;
+  if (specialRule === "dead_ball") {
+    return {
+      allowed: ["run_out", "hit_twice", "obstructing_field", "retired", "timed_out"],
+      blockedReason:
+        "Dead Ball: only Run Out, Hit Ball Twice, Obstructing Field, Retired/Timed Out apply (0 runs, not counted in over).",
+    };
+  }
   if (extraType === "noball") {
     return {
       allowed: ["run_out", "hit_twice", "obstructing_field", "retired", "timed_out"],
@@ -226,6 +235,12 @@ export function evaluateDeliveryOutcome(params: {
     runsBat = 0;
     runsExtras = Math.max(1, runsExtras);
     runsForStrikeRotation = 0;
+  } else if (specialRule === "dead_ball") {
+    extraType = null;
+    isLegalDelivery = false;
+    runsBat = 0;
+    runsExtras = 0;
+    runsForStrikeRotation = 0;
   } else {
     extraType = null;
     isLegalDelivery = true;
@@ -241,7 +256,10 @@ export function evaluateDeliveryOutcome(params: {
   if (overFinished) strikeRotates = !strikeRotates;
 
   let nextIsFreeHit = false;
-  if (params.isFreeHit && (extraType === "wide" || extraType === "noball")) {
+  if (
+    params.isFreeHit &&
+    (extraType === "wide" || extraType === "noball" || specialRule === "dead_ball")
+  ) {
     nextIsFreeHit = true;
   } else if (extraType === "noball" && doesNoBallTriggerFreeHit(config, noBallReason)) {
     nextIsFreeHit = true;
