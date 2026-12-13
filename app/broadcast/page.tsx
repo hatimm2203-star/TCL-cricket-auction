@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { toast } from "sonner";
@@ -76,10 +76,6 @@ const OVERLAY_THEMES: { id: OverlayTheme; label: string; desc: string }[] = [
 ];
 
 export default function LiveBroadcastControlPage() {
-  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
-    useAuctionState();
-  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
-
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [protectionEnabled, setProtectionEnabled] = useState(true);
@@ -104,6 +100,21 @@ export default function LiveBroadcastControlPage() {
   const [cameraSlots, setCameraSlots] = useState<CameraSlotState[]>([]);
   const [cameraConfig, setCameraConfig] = useState<CameraBroadcastConfig | null>(null);
   const [savingCamera, setSavingCamera] = useState(false);
+  const controlInFlightRef = useRef(false);
+
+  const effMode = draft?.broadcast_mode ?? broadcastSettings?.broadcast_mode;
+  const isAuctionMode =
+    effMode === "live_auction" ||
+    effMode === "intermission" ||
+    effMode === "squad_showcase" ||
+    effMode === "round_summary";
+
+  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
+    useAuctionState({ auctionActive: isAuctionMode });
+  const { outcome } = useAuctionOutcome(
+    isAuctionMode ? auctionState?.current_player_id : null,
+    teams
+  );
   const [groundStudioState, setGroundStudioState] = useState<GroundStudioLiveState>(
     DEFAULT_GROUND_STUDIO_STATE
   );
@@ -168,30 +179,36 @@ export default function LiveBroadcastControlPage() {
 
   const fetchControlRoomData = useCallback(
     async (token: string, syncDraft = false) => {
-      const { data, error } = await supabase.rpc("get_broadcast_control_settings", {
-        p_session_token: token,
-      });
+      if (controlInFlightRef.current && !syncDraft) return true;
+      controlInFlightRef.current = true;
+      try {
+        const { data, error } = await supabase.rpc("get_broadcast_control_settings", {
+          p_session_token: token,
+        });
 
-      if (error || !data?.authorized || !data?.settings) {
-        lockControlRoom(
-          data?.error || "Broadcast session expired or password was changed. Please sign in again."
-        );
-        return false;
-      }
+        if (error || !data?.authorized || !data?.settings) {
+          lockControlRoom(
+            data?.error || "Broadcast session expired or password was changed. Please sign in again."
+          );
+          return false;
+        }
 
-      const loaded = data.settings as BroadcastSettings;
-      setBroadcastSettings(loaded);
-      setObsStatus({
-        enabled: Boolean(data.obs_access_enabled),
-        hasToken: Boolean(data.has_obs_token),
-        hint: data.obs_token_hint ?? null,
-      });
-      setProtectionEnabled(Boolean(data.protection_enabled));
-      if (syncDraft) {
-        setDraft(loaded);
+        const loaded = data.settings as BroadcastSettings;
+        setBroadcastSettings(loaded);
+        setObsStatus({
+          enabled: Boolean(data.obs_access_enabled),
+          hasToken: Boolean(data.has_obs_token),
+          hint: data.obs_token_hint ?? null,
+        });
+        setProtectionEnabled(Boolean(data.protection_enabled));
+        if (syncDraft) {
+          setDraft(loaded);
+        }
+        await fetchCameraControl(token);
+        return true;
+      } finally {
+        controlInFlightRef.current = false;
       }
-      await fetchCameraControl(token);
-      return true;
     },
     [lockControlRoom, fetchCameraControl]
   );
@@ -303,12 +320,15 @@ export default function LiveBroadcastControlPage() {
     };
 
     loadPlayers();
-    const interval = setInterval(() => {
+    const controlTimer = setInterval(() => {
       fetchControlRoomData(sessionToken, false);
-      loadPlayers();
-    }, 3500);
+    }, 6000);
+    const playersTimer = setInterval(loadPlayers, 15000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(controlTimer);
+      clearInterval(playersTimer);
+    };
   }, [authorized, sessionToken, fetchControlRoomData]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {

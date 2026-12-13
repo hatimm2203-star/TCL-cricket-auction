@@ -2,9 +2,15 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabase";
+import { useRealtime } from "./useRealtime";
 import type { AuctionState, AuctionSettings, Player, Bid, Team } from "@/types";
 
-const POLL_INTERVAL_MS = 1000;
+const AUCTION_POLL_INTERVAL_MS = 2000;
+
+interface UseAuctionStateOptions {
+  /** Set false on cricket-only broadcast overlays so auction tables aren't polled every second */
+  auctionActive?: boolean;
+}
 
 interface UseAuctionStateReturn {
   auctionState: AuctionState | null;
@@ -16,7 +22,11 @@ interface UseAuctionStateReturn {
   refetch: () => void;
 }
 
-export function useAuctionState(): UseAuctionStateReturn {
+export function useAuctionState(
+  options?: UseAuctionStateOptions
+): UseAuctionStateReturn {
+  const auctionActive = options?.auctionActive ?? true;
+
   const [auctionState, setAuctionState] = useState<AuctionState | null>(null);
   const [settings, setSettings] = useState<AuctionSettings | null>(null);
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
@@ -26,26 +36,46 @@ export function useAuctionState(): UseAuctionStateReturn {
 
   const pollingRef = useRef(false);
 
+  const fetchTeams = useCallback(async () => {
+    const { data } = await supabase
+      .from("teams")
+      .select("id, name, primary_color, budget, budget_remaining, captain_name, logo_url, created_at")
+      .order("budget_remaining", { ascending: false });
+    if (data) setTeams(data as Team[]);
+  }, []);
+
   const pollAll = useCallback(async () => {
     if (pollingRef.current) return;
     pollingRef.current = true;
 
     try {
+      if (!auctionActive) {
+        await fetchTeams();
+        return;
+      }
+
       const [stateRes, settingsRes, teamsRes] = await Promise.all([
         supabase.from("auction_state").select("*").eq("id", 1).single(),
         supabase.from("auction_settings").select("*").eq("id", 1).single(),
-        supabase.from("teams").select("*").order("budget_remaining", { ascending: false }),
+        supabase
+          .from("teams")
+          .select("id, name, primary_color, budget, budget_remaining, captain_name, logo_url, created_at")
+          .order("budget_remaining", { ascending: false }),
       ]);
 
       if (stateRes.data) setAuctionState(stateRes.data);
       if (settingsRes.data) setSettings(settingsRes.data);
-      if (teamsRes.data) setTeams(teamsRes.data);
+      if (teamsRes.data) setTeams(teamsRes.data as Team[]);
 
       const playerId = stateRes.data?.current_player_id;
       if (playerId) {
         const [playerRes, bidsRes] = await Promise.all([
           supabase.from("players").select("*").eq("id", playerId).single(),
-          supabase.from("bids").select("*, team:teams(*)").eq("player_id", playerId).order("created_at", { ascending: false }),
+          supabase
+            .from("bids")
+            .select("*, team:teams(id, name, primary_color, logo_url)")
+            .eq("player_id", playerId)
+            .order("created_at", { ascending: false }),
         ]);
         if (playerRes.data) setCurrentPlayer(playerRes.data);
         if (bidsRes.data) setBids(bidsRes.data);
@@ -56,7 +86,7 @@ export function useAuctionState(): UseAuctionStateReturn {
     } finally {
       pollingRef.current = false;
     }
-  }, []);
+  }, [auctionActive, fetchTeams]);
 
   // Initial load
   useEffect(() => {
@@ -68,11 +98,15 @@ export function useAuctionState(): UseAuctionStateReturn {
     init();
   }, [pollAll]);
 
-  // Poll every 2 seconds unconditionally
+  // Keep teams fresh via Realtime even when auction polling is off
+  useRealtime("teams", fetchTeams);
+
+  // Poll auction state only when auction mode is active
   useEffect(() => {
-    const interval = setInterval(pollAll, POLL_INTERVAL_MS);
+    if (!auctionActive) return;
+    const interval = setInterval(pollAll, AUCTION_POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [pollAll]);
+  }, [auctionActive, pollAll]);
 
   return {
     auctionState,

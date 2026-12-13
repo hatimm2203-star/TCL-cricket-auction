@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Radio, ShieldAlert } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -24,10 +24,6 @@ function ObsFinalOutputInner() {
   const sceneOverride = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
   const aiIdParam = searchParams.get("aiId")?.trim() || "";
 
-  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
-    useAuctionState();
-  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
-
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -37,6 +33,21 @@ function ObsFinalOutputInner() {
   const [cameraSlots, setCameraSlots] = useState<CameraSlotState[]>([]);
   const [cameraConfig, setCameraConfig] = useState<CameraBroadcastConfig | null>(null);
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
+  const finalInFlightRef = useRef(false);
+
+  const effMode = sceneOverride || broadcastSettings?.broadcast_mode;
+  const isAuctionMode =
+    effMode === "live_auction" ||
+    effMode === "intermission" ||
+    effMode === "squad_showcase" ||
+    effMode === "round_summary";
+
+  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
+    useAuctionState({ auctionActive: isAuctionMode });
+  const { outcome } = useAuctionOutcome(
+    isAuctionMode ? auctionState?.current_player_id : null,
+    teams
+  );
 
   useLayoutEffect(() => {
     const html = document.documentElement;
@@ -58,29 +69,34 @@ function ObsFinalOutputInner() {
       setChecking(false);
       return;
     }
+    if (finalInFlightRef.current) return;
+    finalInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.rpc("get_obs_final_output_state", {
+        p_obs_token: token,
+      });
 
-    const { data, error } = await supabase.rpc("get_obs_final_output_state", {
-      p_obs_token: token,
-    });
+      if (error || !data?.authorized || !data?.broadcast_settings || !data?.camera_config) {
+        setAuthorized(false);
+        setBroadcastSettings(null);
+        setCameraSlots([]);
+        setCameraConfig(null);
+        setAuthError(
+          data?.error || error?.message || "OBS Final Output access denied or revoked"
+        );
+        setChecking(false);
+        return;
+      }
 
-    if (error || !data?.authorized || !data?.broadcast_settings || !data?.camera_config) {
-      setAuthorized(false);
-      setBroadcastSettings(null);
-      setCameraSlots([]);
-      setCameraConfig(null);
-      setAuthError(
-        data?.error || error?.message || "OBS Final Output access denied or revoked"
-      );
+      setAuthorized(true);
+      setAuthError(null);
+      setBroadcastSettings(data.broadcast_settings as BroadcastSettings);
+      setCameraSlots((data.camera_slots ?? []) as CameraSlotState[]);
+      setCameraConfig(data.camera_config as CameraBroadcastConfig);
       setChecking(false);
-      return;
+    } finally {
+      finalInFlightRef.current = false;
     }
-
-    setAuthorized(true);
-    setAuthError(null);
-    setBroadcastSettings(data.broadcast_settings as BroadcastSettings);
-    setCameraSlots((data.camera_slots ?? []) as CameraSlotState[]);
-    setCameraConfig(data.camera_config as CameraBroadcastConfig);
-    setChecking(false);
   }, [token]);
 
   useRealtime("broadcast_settings", fetchFinalState);

@@ -140,6 +140,8 @@ export default function MobileCameraConnectPage() {
   rawAudioModeRef.current = rawAudioMode;
   const localMicMutedRef = useRef<boolean>(false);
   localMicMutedRef.current = localMicMuted;
+  const heartbeatInFlightRef = useRef<boolean>(false);
+  const flushHeartbeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshAudioDevices = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
@@ -449,28 +451,37 @@ export default function MobileCameraConnectPage() {
       userTorchChanged?: boolean;
     }) => {
       if (!token) return;
-      const s = statsRef.current;
-      await supabase.rpc("heartbeat_camera_slot", {
-        p_token: token,
-        p_device_id: deviceId,
-        p_stats: {
-          facing_mode: facingModeRef.current,
-          resolution: resolutionRef.current,
-          fps: fpsRef.current,
-          zoom_level: overrides?.zoom ?? zoomLevelRef.current,
-          max_zoom: maxZoomRef.current,
-          hardware_max_zoom: hardwareMaxZoomRef.current,
-          night_boost: overrides?.night ?? nightBoostRef.current,
-          torch_enabled: overrides?.torch ?? torchEnabledRef.current,
-          user_zoom_changed: Boolean(overrides?.userZoomChanged),
-          user_night_changed: Boolean(overrides?.userNightChanged),
-          user_torch_changed: Boolean(overrides?.userTorchChanged),
-          network_quality: s.networkQuality,
-          bitrate_kbps: s.bitrateKbps,
-          packet_loss: s.packetLoss,
-          rtt_ms: s.rttMs,
-        },
-      });
+      if (flushHeartbeatTimerRef.current) clearTimeout(flushHeartbeatTimerRef.current);
+      flushHeartbeatTimerRef.current = setTimeout(async () => {
+        if (heartbeatInFlightRef.current) return;
+        heartbeatInFlightRef.current = true;
+        try {
+          const s = statsRef.current;
+          await supabase.rpc("heartbeat_camera_slot", {
+            p_token: token,
+            p_device_id: deviceId,
+            p_stats: {
+              facing_mode: facingModeRef.current,
+              resolution: resolutionRef.current,
+              fps: fpsRef.current,
+              zoom_level: overrides?.zoom ?? zoomLevelRef.current,
+              max_zoom: maxZoomRef.current,
+              hardware_max_zoom: hardwareMaxZoomRef.current,
+              night_boost: overrides?.night ?? nightBoostRef.current,
+              torch_enabled: overrides?.torch ?? torchEnabledRef.current,
+              user_zoom_changed: Boolean(overrides?.userZoomChanged),
+              user_night_changed: Boolean(overrides?.userNightChanged),
+              user_torch_changed: Boolean(overrides?.userTorchChanged),
+              network_quality: s.networkQuality,
+              bitrate_kbps: s.bitrateKbps,
+              packet_loss: s.packetLoss,
+              rtt_ms: s.rttMs,
+            },
+          });
+        } finally {
+          heartbeatInFlightRef.current = false;
+        }
+      }, 250);
     },
     [token, deviceId]
   );
@@ -849,99 +860,108 @@ export default function MobileCameraConnectPage() {
     onRemoteControl: handleRemoteControl,
   });
 
-  // Heartbeat loop every 5s while streaming (syncs telemetry + receives remote changes)
+  // Heartbeat loop every 8s while streaming (serialized to avoid connection storms)
   useEffect(() => {
     if (!streaming || !token) return;
 
     const sendHeartbeat = async () => {
-      const s = statsRef.current;
-      const flags = pendingUserFlagsRef.current;
-      pendingUserFlagsRef.current = {};
+      if (heartbeatInFlightRef.current) return;
+      heartbeatInFlightRef.current = true;
+      try {
+        const s = statsRef.current;
+        const flags = pendingUserFlagsRef.current;
+        pendingUserFlagsRef.current = {};
 
-      const { data } = await supabase.rpc("heartbeat_camera_slot", {
-        p_token: token,
-        p_device_id: deviceId,
-        p_stats: {
-          facing_mode: facingMode,
-          resolution,
-          fps,
-          zoom_level: zoomLevelRef.current,
-          max_zoom: maxZoomRef.current,
-          hardware_max_zoom: hardwareMaxZoomRef.current,
-          night_boost: nightBoostRef.current,
-          torch_enabled: torchEnabledRef.current,
-          user_zoom_changed: Boolean(flags.zoom),
-          user_night_changed: Boolean(flags.night),
-          user_torch_changed: Boolean(flags.torch),
-          network_quality: s.networkQuality,
-          bitrate_kbps: s.bitrateKbps,
-          packet_loss: s.packetLoss,
-          rtt_ms: s.rttMs,
-        },
-      });
+        const { data } = await supabase.rpc("heartbeat_camera_slot", {
+          p_token: token,
+          p_device_id: deviceId,
+          p_stats: {
+            facing_mode: facingMode,
+            resolution,
+            fps,
+            zoom_level: zoomLevelRef.current,
+            max_zoom: maxZoomRef.current,
+            hardware_max_zoom: hardwareMaxZoomRef.current,
+            night_boost: nightBoostRef.current,
+            torch_enabled: torchEnabledRef.current,
+            user_zoom_changed: Boolean(flags.zoom),
+            user_night_changed: Boolean(flags.night),
+            user_torch_changed: Boolean(flags.torch),
+            network_quality: s.networkQuality,
+            bitrate_kbps: s.bitrateKbps,
+            packet_loss: s.packetLoss,
+            rtt_ms: s.rttMs,
+          },
+        });
 
-      if (data && data.active === false) {
-        setCameraError(data.error || "Session disconnected by admin");
-        await stopCamera();
-        return;
-      }
-
-      if (typeof data?.enabled === "boolean") {
-        setSlotEnabled(data.enabled);
-      }
-
-      // Apply any remote updates made from Camera Control / Studio
-      const targetRes = data?.target_resolution as CameraResolution | undefined;
-      const targetFps = data?.target_fps as CameraFps | undefined;
-      const targetZoom =
-        typeof data?.target_zoom === "number" ? Number(data.target_zoom) : undefined;
-      const targetNight =
-        typeof data?.target_night_boost === "boolean"
-          ? Boolean(data.target_night_boost)
-          : undefined;
-      const targetTorch =
-        typeof data?.target_torch_enabled === "boolean"
-          ? Boolean(data.target_torch_enabled)
-          : undefined;
-
-      if (
-        (targetRes && targetRes !== resolutionRef.current) ||
-        (targetFps && targetFps !== fpsRef.current)
-      ) {
-        await swapStreamLive(
-          targetRes ?? resolutionRef.current,
-          targetFps ?? fpsRef.current,
-          facingModeRef.current
-        );
-      } else {
-        let shouldSync = false;
-        let z = zoomLevelRef.current;
-        let nb = nightBoostRef.current;
-        let tr = torchEnabledRef.current;
-        if (!flags.zoom && targetZoom !== undefined && Math.abs(targetZoom - z) > 0.05) {
-          z = targetZoom;
-          setZoomLevel(z);
-          shouldSync = true;
+        if (data && data.active === false) {
+          setCameraError(data.error || "Session disconnected by admin");
+          await stopCamera();
+          return;
         }
-        if (!flags.night && targetNight !== undefined && targetNight !== nb) {
-          nb = targetNight;
-          setNightBoost(nb);
-          shouldSync = true;
+
+        if (typeof data?.enabled === "boolean") {
+          setSlotEnabled(data.enabled);
         }
-        if (!flags.torch && targetTorch !== undefined && targetTorch !== tr) {
-          tr = targetTorch;
-          setTorchEnabled(tr);
-          shouldSync = true;
+
+        // Apply any remote updates made from Camera Control / Studio
+        const targetRes = data?.target_resolution as CameraResolution | undefined;
+        const targetFps = data?.target_fps as CameraFps | undefined;
+        const targetZoom =
+          typeof data?.target_zoom === "number" ? Number(data.target_zoom) : undefined;
+        const targetNight =
+          typeof data?.target_night_boost === "boolean"
+            ? Boolean(data.target_night_boost)
+            : undefined;
+        const targetTorch =
+          typeof data?.target_torch_enabled === "boolean"
+            ? Boolean(data.target_torch_enabled)
+            : undefined;
+
+        if (
+          (targetRes && targetRes !== resolutionRef.current) ||
+          (targetFps && targetFps !== fpsRef.current)
+        ) {
+          await swapStreamLive(
+            targetRes ?? resolutionRef.current,
+            targetFps ?? fpsRef.current,
+            facingModeRef.current
+          );
+        } else {
+          let shouldSync = false;
+          let z = zoomLevelRef.current;
+          let nb = nightBoostRef.current;
+          let tr = torchEnabledRef.current;
+          if (!flags.zoom && targetZoom !== undefined && Math.abs(targetZoom - z) > 0.05) {
+            z = targetZoom;
+            setZoomLevel(z);
+            shouldSync = true;
+          }
+          if (!flags.night && targetNight !== undefined && targetNight !== nb) {
+            nb = targetNight;
+            setNightBoost(nb);
+            shouldSync = true;
+          }
+          if (!flags.torch && targetTorch !== undefined && targetTorch !== tr) {
+            tr = targetTorch;
+            setTorchEnabled(tr);
+            shouldSync = true;
+          }
+          if (shouldSync) {
+            await syncTrackControls(streamRef.current, z, nb, tr);
+          }
         }
-        if (shouldSync) {
-          await syncTrackControls(streamRef.current, z, nb, tr);
-        }
+      } finally {
+        heartbeatInFlightRef.current = false;
       }
     };
 
     sendHeartbeat();
-    const timer = setInterval(sendHeartbeat, 5000);
-    return () => clearInterval(timer);
+    const timer = setInterval(sendHeartbeat, 8000);
+    return () => {
+      clearInterval(timer);
+      if (flushHeartbeatTimerRef.current) clearTimeout(flushHeartbeatTimerRef.current);
+    };
   }, [
     streaming,
     token,

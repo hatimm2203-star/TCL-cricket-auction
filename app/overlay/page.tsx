@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ShieldAlert, Radio } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -16,10 +16,6 @@ function ObsOverlayInner() {
   const sceneOverride = (searchParams.get("scene")?.trim() || "") as BroadcastMode | "";
   const aiIdParam = searchParams.get("aiId")?.trim() || "";
 
-  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
-    useAuctionState();
-  const { outcome } = useAuctionOutcome(auctionState?.current_player_id, teams);
-
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -27,6 +23,21 @@ function ObsOverlayInner() {
     null
   );
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
+  const overlayInFlightRef = useRef(false);
+
+  const effMode = sceneOverride || broadcastSettings?.broadcast_mode;
+  const isAuctionMode =
+    effMode === "live_auction" ||
+    effMode === "intermission" ||
+    effMode === "squad_showcase" ||
+    effMode === "round_summary";
+
+  const { auctionState, settings: auctionSettings, currentPlayer, bids, teams } =
+    useAuctionState({ auctionActive: isAuctionMode });
+  const { outcome } = useAuctionOutcome(
+    isAuctionMode ? auctionState?.current_player_id : null,
+    teams
+  );
 
   // Enforce 100% transparent html & body for OBS Browser Source
   useLayoutEffect(() => {
@@ -50,25 +61,30 @@ function ObsOverlayInner() {
       setChecking(false);
       return;
     }
+    if (overlayInFlightRef.current) return;
+    overlayInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.rpc("get_obs_overlay_payload", {
+        p_token: token,
+      });
 
-    const { data, error } = await supabase.rpc("get_obs_overlay_payload", {
-      p_token: token,
-    });
+      if (error || !data?.authorized || !data?.settings) {
+        setAuthorized(false);
+        setBroadcastSettings(null);
+        setAuthError(
+          data?.error || error?.message || "OBS Overlay access denied or revoked"
+        );
+        setChecking(false);
+        return;
+      }
 
-    if (error || !data?.authorized || !data?.settings) {
-      setAuthorized(false);
-      setBroadcastSettings(null);
-      setAuthError(
-        data?.error || error?.message || "OBS Overlay access denied or revoked"
-      );
+      setAuthorized(true);
+      setAuthError(null);
+      setBroadcastSettings(data.settings as BroadcastSettings);
       setChecking(false);
-      return;
+    } finally {
+      overlayInFlightRef.current = false;
     }
-
-    setAuthorized(true);
-    setAuthError(null);
-    setBroadcastSettings(data.settings as BroadcastSettings);
-    setChecking(false);
   }, [token]);
 
   useRealtime("broadcast_settings", verifyAndFetchOverlay);
