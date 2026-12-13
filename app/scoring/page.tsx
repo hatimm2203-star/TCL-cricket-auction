@@ -392,7 +392,7 @@ function LiveScorerPanel({
     | null
   >(null);
   const [noBallReasonDraft, setNoBallReasonDraft] = useState<TclNoBallReason>("front_foot");
-  const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [auditInningsId, setAuditInningsId] = useState<string | null>(null);
 
   // Staged score selection awaiting explicit Confirm
   const [pendingBall, setPendingBall] = useState<{
@@ -1381,7 +1381,7 @@ function LiveScorerPanel({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => setAuditModalOpen(true)}
+                  onClick={() => setAuditInningsId(activeInnings.id)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-txt-secondary hover:border-gold hover:text-gold transition-colors disabled:opacity-40"
                 >
                   <History size={13} /> Edit / Audit ({innBalls.length})
@@ -2252,15 +2252,35 @@ function LiveScorerPanel({
             <h3 className="font-display text-xl tracking-wider text-gold">
               LIVE SCORECARD PREVIEW
             </h3>
-            {selectedMatch.status === "completed" && (
-              <button
-                type="button"
-                onClick={openFinishModal}
-                className="text-xs text-txt-secondary hover:text-gold underline"
-              >
-                Edit Match Result / MOM
-              </button>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              {inn1 && (
+                <button
+                  type="button"
+                  onClick={() => setAuditInningsId(inn1.id)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-txt-secondary hover:border-gold hover:text-gold transition-colors"
+                >
+                  <History size={13} /> Edit 1st Innings Balls
+                </button>
+              )}
+              {inn2 && (
+                <button
+                  type="button"
+                  onClick={() => setAuditInningsId(inn2.id)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-txt-secondary hover:border-gold hover:text-gold transition-colors"
+                >
+                  <History size={13} /> Edit 2nd Innings Balls
+                </button>
+              )}
+              {selectedMatch.status === "completed" && (
+                <button
+                  type="button"
+                  onClick={openFinishModal}
+                  className="text-xs text-txt-secondary hover:text-gold underline ml-1"
+                >
+                  Edit Match Result / MOM
+                </button>
+              )}
+            </div>
           </div>
           <MatchScorecardView
             match={selectedMatch}
@@ -2586,14 +2606,19 @@ function LiveScorerPanel({
       )}
 
       {/* Delivery Audit & Correction Modal */}
-      {auditModalOpen && activeInnings && (
+      {auditInningsId && (
         <BallAuditModal
           token={token}
-          inningsId={activeInnings.id}
-          balls={innBalls}
+          inningsId={auditInningsId}
+          balls={balls
+            .filter((b) => b.innings_id === auditInningsId)
+            .sort((a, b) => a.sequence_number - b.sequence_number)}
           players={players}
-          onClose={() => setAuditModalOpen(false)}
-          onRefresh={onRefresh}
+          onClose={() => setAuditInningsId(null)}
+          onRefresh={async () => {
+            notifyLiveMatchSync("ball_edited");
+            await onRefresh();
+          }}
         />
       )}
 
