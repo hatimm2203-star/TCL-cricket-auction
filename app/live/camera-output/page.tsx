@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ShieldAlert, Video } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +18,7 @@ function ObsCameraOutputInner() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [slots, setSlots] = useState<CameraSlotState[]>([]);
   const [config, setConfig] = useState<CameraBroadcastConfig | null>(null);
+  const camOutInFlightRef = useRef(false);
 
   useLayoutEffect(() => {
     const html = document.documentElement;
@@ -39,33 +40,38 @@ function ObsCameraOutputInner() {
       setChecking(false);
       return;
     }
+    if (camOutInFlightRef.current) return;
+    camOutInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.rpc("get_obs_camera_output_state", {
+        p_obs_token: token,
+      });
 
-    const { data, error } = await supabase.rpc("get_obs_camera_output_state", {
-      p_obs_token: token,
-    });
+      if (error || !data?.authorized || !data?.config) {
+        setAuthorized(false);
+        setSlots([]);
+        setConfig(null);
+        setAuthError(
+          data?.error || error?.message || "OBS Camera Output access denied or revoked"
+        );
+        setChecking(false);
+        return;
+      }
 
-    if (error || !data?.authorized || !data?.config) {
-      setAuthorized(false);
-      setSlots([]);
-      setConfig(null);
-      setAuthError(
-        data?.error || error?.message || "OBS Camera Output access denied or revoked"
-      );
+      setAuthorized(true);
+      setAuthError(null);
+      setSlots((data.slots ?? []) as CameraSlotState[]);
+      setConfig(data.config as CameraBroadcastConfig);
       setChecking(false);
-      return;
+    } finally {
+      camOutInFlightRef.current = false;
     }
-
-    setAuthorized(true);
-    setAuthError(null);
-    setSlots((data.slots ?? []) as CameraSlotState[]);
-    setConfig(data.config as CameraBroadcastConfig);
-    setChecking(false);
   }, [token]);
 
-  // Poll every 2s so layout & camera switches happen immediately without restarting OBS
+  // Poll every 4s with overlap guard so layout & camera switches happen smoothly without saturating PostgREST
   useEffect(() => {
     fetchCameraOutputState();
-    const interval = setInterval(fetchCameraOutputState, 2000);
+    const interval = setInterval(fetchCameraOutputState, 4000);
     return () => clearInterval(interval);
   }, [fetchCameraOutputState]);
 

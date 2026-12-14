@@ -56,6 +56,8 @@ export function useLiveMatches(pollMs = 2500) {
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const realtimeSubscribedRef = useRef(false);
+  const lastRealtimeEventAtRef = useRef(0);
 
   const fetchAll = useCallback(async () => {
     if (inFlightRef.current) {
@@ -93,10 +95,17 @@ export function useLiveMatches(pollMs = 2500) {
   }, []);
 
   const scheduleReconcile = useCallback(
-    (delayMs = 120) => {
+    (delayMs = 120, skipIfRealtimeFresh = false) => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
+        if (
+          skipIfRealtimeFresh &&
+          realtimeSubscribedRef.current &&
+          Date.now() - lastRealtimeEventAtRef.current < 1600
+        ) {
+          return;
+        }
         fetchAll();
       }, delayMs);
     },
@@ -119,6 +128,7 @@ export function useLiveMatches(pollMs = 2500) {
         "postgres_changes",
         { event: "*", schema: "public", table: "matches" },
         (payload) => {
+          lastRealtimeEventAtRef.current = Date.now();
           if (payload.eventType === "DELETE") {
             const oldId = (payload.old as { id?: string } | null)?.id;
             if (oldId) setMatches((prev) => prev.filter((m) => m.id !== oldId));
@@ -134,6 +144,7 @@ export function useLiveMatches(pollMs = 2500) {
         "postgres_changes",
         { event: "*", schema: "public", table: "match_innings" },
         (payload) => {
+          lastRealtimeEventAtRef.current = Date.now();
           if (payload.eventType === "DELETE") {
             const oldId = (payload.old as { id?: string } | null)?.id;
             if (oldId) setInnings((prev) => prev.filter((i) => i.id !== oldId));
@@ -149,6 +160,7 @@ export function useLiveMatches(pollMs = 2500) {
         "postgres_changes",
         { event: "*", schema: "public", table: "ball_events" },
         (payload) => {
+          lastRealtimeEventAtRef.current = Date.now();
           if (payload.eventType === "DELETE") {
             const oldId = (payload.old as { id?: string } | null)?.id;
             if (oldId) setBalls((prev) => prev.filter((b) => b.id !== oldId));
@@ -160,12 +172,15 @@ export function useLiveMatches(pollMs = 2500) {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        realtimeSubscribedRef.current = status === "SUBSCRIBED";
+      });
 
     const broadcastChannel = supabase
       .channel(LIVE_BROADCAST_TOPIC)
       .on("broadcast", { event: "live_sync" }, () => {
-        scheduleReconcile(40);
+        // Jittered fallback reconcile only if postgres_changes didn't already push the event
+        scheduleReconcile(650 + Math.floor(Math.random() * 550), true);
       })
       .subscribe();
 
@@ -174,7 +189,7 @@ export function useLiveMatches(pollMs = 2500) {
       try {
         bc = new BroadcastChannel(LIVE_SYNC_CHANNEL_NAME);
         bc.onmessage = () => {
-          scheduleReconcile(20);
+          scheduleReconcile(30, false);
         };
       } catch {
         bc = null;
@@ -182,17 +197,49 @@ export function useLiveMatches(pollMs = 2500) {
     }
 
     return () => {
+      realtimeSubscribedRef.current = false;
       supabase.removeChannel(channel);
       supabase.removeChannel(broadcastChannel);
       if (bc) bc.close();
     };
   }, [scheduleReconcile]);
 
-  // Safety-net fallback poll (realtime handles instant delivery updates)
+  // Adaptive safety-net poll: 20s when Realtime is healthy, 6s if disconnected; pauses on hidden tabs
   useEffect(() => {
-    const safeMs = Math.max(pollMs, 4500);
-    const interval = setInterval(fetchAll, safeMs);
-    return () => clearInterval(interval);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offlineFallbackMs = Math.max(pollMs, 6000);
+
+    const scheduleNext = () => {
+      if (!active) return;
+      const delay = realtimeSubscribedRef.current ? 20000 : offlineFallbackMs;
+      timer = setTimeout(() => {
+        if (!active) return;
+        if (typeof document === "undefined" || !document.hidden) {
+          fetchAll();
+        }
+        scheduleNext();
+      }, delay);
+    };
+
+    scheduleNext();
+
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchAll();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+    };
   }, [fetchAll, pollMs]);
 
   const featuredMatch =

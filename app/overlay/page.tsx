@@ -24,6 +24,7 @@ function ObsOverlayInner() {
   );
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const overlayInFlightRef = useRef(false);
+  const overlayPlayersInFlightRef = useRef(false);
 
   const effMode = sceneOverride || broadcastSettings?.broadcast_mode;
   const isAuctionMode =
@@ -100,10 +101,16 @@ function ObsOverlayInner() {
       setAllPlayers([]);
       return;
     }
-    const { data } = await supabase
-      .from("players")
-      .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
-    if (data) setAllPlayers(data as Player[]);
+    if (overlayPlayersInFlightRef.current) return;
+    overlayPlayersInFlightRef.current = true;
+    try {
+      const { data } = await supabase
+        .from("players")
+        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
+      if (data) setAllPlayers(data as Player[]);
+    } finally {
+      overlayPlayersInFlightRef.current = false;
+    }
   }, [authorized]);
 
   useRealtime("players", fetchOverlayPlayers);
@@ -111,7 +118,7 @@ function ObsOverlayInner() {
   useEffect(() => {
     fetchOverlayPlayers();
     if (!authorized) return;
-    const interval = setInterval(fetchOverlayPlayers, 15000);
+    const interval = setInterval(fetchOverlayPlayers, 30000);
     return () => clearInterval(interval);
   }, [authorized, fetchOverlayPlayers]);
 

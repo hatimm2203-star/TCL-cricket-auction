@@ -321,9 +321,15 @@ export default function LiveBroadcastControlPage() {
 
     loadPlayers();
     const controlTimer = setInterval(() => {
-      fetchControlRoomData(sessionToken, false);
-    }, 6000);
-    const playersTimer = setInterval(loadPlayers, 15000);
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchControlRoomData(sessionToken, false);
+      }
+    }, 10000);
+    const playersTimer = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadPlayers();
+      }
+    }, 30000);
 
     return () => {
       clearInterval(controlTimer);

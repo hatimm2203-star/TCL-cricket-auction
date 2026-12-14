@@ -64,6 +64,7 @@ function GroundScorecardInner() {
   const [connectionLost, setConnectionLost] = useState(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const studioStateRef = useRef<GroundStudioLiveState>(DEFAULT_GROUND_STUDIO_STATE);
+  const groundInFlightRef = useRef(false);
 
   useEffect(() => {
     studioStateRef.current = studioState;
@@ -84,6 +85,8 @@ function GroundScorecardInner() {
   }, []);
 
   const loadGroundData = useCallback(async () => {
+    if (groundInFlightRef.current) return;
+    groundInFlightRef.current = true;
     try {
       const [{ data: teamRows }, { data: playerRows }, { data: cfgData }] =
         await Promise.all([
@@ -104,6 +107,8 @@ function GroundScorecardInner() {
       setConnectionLost(false);
     } catch {
       setConnectionLost(true);
+    } finally {
+      groundInFlightRef.current = false;
     }
   }, []);
 
@@ -232,7 +237,11 @@ function GroundScorecardInner() {
 
   useEffect(() => {
     loadGroundData();
-    const interval = setInterval(loadGroundData, 15000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadGroundData();
+      }
+    }, 25000);
     return () => clearInterval(interval);
   }, [loadGroundData]);
 
@@ -244,7 +253,7 @@ function GroundScorecardInner() {
   useEffect(() => {
     let active = true;
     const sendHeartbeat = async () => {
-      if (!active) return;
+      if (!active || (typeof document !== "undefined" && document.hidden)) return;
       try {
         await supabase.from("app_config").upsert(
           {
@@ -263,7 +272,7 @@ function GroundScorecardInner() {
       }
     };
     sendHeartbeat();
-    const beat = setInterval(sendHeartbeat, 12000);
+    const beat = setInterval(sendHeartbeat, 25000);
     return () => {
       active = false;
       clearInterval(beat);

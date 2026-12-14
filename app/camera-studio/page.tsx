@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -80,6 +80,7 @@ export default function CameraStudioPage() {
   const [turnCredential, setTurnCredential] = useState("");
   const [savingTurn, setSavingTurn] = useState(false);
   const [bandwidthSaver, setBandwidthSaver] = useState(false);
+  const studioInFlightRef = useRef(false);
 
   useEffect(() => {
     const session = getSession();
@@ -92,28 +93,46 @@ export default function CameraStudioPage() {
   }, [router]);
 
   const fetchStudioState = useCallback(async () => {
-    if (!adminToken) return;
-    const { data, error } = await supabase.rpc("get_camera_studio_state", {
-      p_admin_token: adminToken,
-    });
+    if (!adminToken || studioInFlightRef.current) return;
+    studioInFlightRef.current = true;
+    try {
+      const { data, error } = await supabase.rpc("get_camera_studio_state", {
+        p_admin_token: adminToken,
+      });
 
-    if (error || !data?.authorized) {
-      toast.error(data?.error || error?.message || "Admin authentication expired");
-      clearSession();
-      router.push("/");
-      return;
+      if (error || !data?.authorized) {
+        toast.error(data?.error || error?.message || "Admin authentication expired");
+        clearSession();
+        router.push("/");
+        return;
+      }
+
+      setSlots((data.slots ?? []) as CameraSlotState[]);
+      setConfig(data.config as CameraBroadcastConfig);
+      setLoading(false);
+    } finally {
+      studioInFlightRef.current = false;
     }
-
-    setSlots((data.slots ?? []) as CameraSlotState[]);
-    setConfig(data.config as CameraBroadcastConfig);
-    setLoading(false);
   }, [adminToken, router]);
 
   useEffect(() => {
     if (!adminToken) return;
     fetchStudioState();
-    const timer = setInterval(fetchStudioState, 3000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchStudioState();
+      }
+    }, 5000);
+    const onVis = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchStudioState();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [adminToken, fetchStudioState]);
 
   const iceServers = useMemo(

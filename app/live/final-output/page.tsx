@@ -34,6 +34,7 @@ function ObsFinalOutputInner() {
   const [cameraConfig, setCameraConfig] = useState<CameraBroadcastConfig | null>(null);
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const finalInFlightRef = useRef(false);
+  const finalPlayersInFlightRef = useRef(false);
 
   const effMode = sceneOverride || broadcastSettings?.broadcast_mode;
   const isAuctionMode =
@@ -103,7 +104,7 @@ function ObsFinalOutputInner() {
 
   useEffect(() => {
     fetchFinalState();
-    const interval = setInterval(fetchFinalState, 8000);
+    const interval = setInterval(fetchFinalState, 6000);
     return () => clearInterval(interval);
   }, [fetchFinalState]);
 
@@ -112,10 +113,16 @@ function ObsFinalOutputInner() {
       setAllPlayers([]);
       return;
     }
-    const { data } = await supabase
-      .from("players")
-      .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
-    if (data) setAllPlayers(data as Player[]);
+    if (finalPlayersInFlightRef.current) return;
+    finalPlayersInFlightRef.current = true;
+    try {
+      const { data } = await supabase
+        .from("players")
+        .select("id, name, role, status, sold_to, sold_price, auction_round, photo_url, batting_style, bowling_style, stats");
+      if (data) setAllPlayers(data as Player[]);
+    } finally {
+      finalPlayersInFlightRef.current = false;
+    }
   }, [authorized]);
 
   useRealtime("players", fetchFinalPlayers);
@@ -123,7 +130,7 @@ function ObsFinalOutputInner() {
   useEffect(() => {
     fetchFinalPlayers();
     if (!authorized) return;
-    const interval = setInterval(fetchFinalPlayers, 15000);
+    const interval = setInterval(fetchFinalPlayers, 30000);
     return () => clearInterval(interval);
   }, [authorized, fetchFinalPlayers]);
 

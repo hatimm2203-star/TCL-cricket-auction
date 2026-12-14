@@ -106,35 +106,55 @@ function TeamPortalInner() {
 
   const currentTabLabelRef = useRef("My Team & Squad");
   const currentViewLabelRef = useRef("Team Dashboard");
+  const staticInFlightRef = useRef(false);
 
   const loadStaticData = useCallback(async () => {
-    const [{ data: teamRows }, { data: playerRows }, snap] = await Promise.all([
-      // Never select passcodes on the public Team Portal client
-      supabase
-        .from("teams")
-        .select("id, name, primary_color, budget, budget_remaining, captain_name, logo_url, created_at")
-        .order("name"),
-      supabase.from("players").select("*").order("name"),
-      fetchSavedAuctionSnapshot(),
-    ]);
+    if (staticInFlightRef.current) return;
+    staticInFlightRef.current = true;
+    try {
+      const [{ data: teamRows }, { data: playerRows }, snap] = await Promise.all([
+        // Never select passcodes on the public Team Portal client
+        supabase
+          .from("teams")
+          .select("id, name, primary_color, budget, budget_remaining, captain_name, logo_url, created_at")
+          .order("name"),
+        supabase.from("players").select("*").order("name"),
+        fetchSavedAuctionSnapshot(),
+      ]);
 
-    if (teamRows) {
-      setTeams(
-        (teamRows as Omit<Team, "passcode">[]).map((t) => ({
-          ...t,
-          passcode: "",
-        }))
-      );
+      if (teamRows) {
+        setTeams(
+          (teamRows as Omit<Team, "passcode">[]).map((t) => ({
+            ...t,
+            passcode: "",
+          }))
+        );
+      }
+      if (playerRows) setPlayers(playerRows as Player[]);
+      setSavedSnapshot(snap);
+      setDataLoading(false);
+    } finally {
+      staticInFlightRef.current = false;
     }
-    if (playerRows) setPlayers(playerRows as Player[]);
-    setSavedSnapshot(snap);
-    setDataLoading(false);
   }, []);
 
   useEffect(() => {
     loadStaticData();
-    const interval = setInterval(loadStaticData, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadStaticData();
+      }
+    }, 30000);
+    const onVis = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        loadStaticData();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [loadStaticData]);
 
   // Restore saved team portal session
@@ -201,6 +221,7 @@ function TeamPortalInner() {
     }).catch(() => {});
 
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       upsertTeamActivityRecord({
         teamId: auth.teamId,
         teamName: auth.teamName,
@@ -209,7 +230,7 @@ function TeamPortalInner() {
         online: true,
         deviceLabel: detectDeviceSummary(),
       }).catch(() => {});
-    }, 12000);
+    }, 25000);
 
     const onHide = () => {
       sendTeamOfflineBeacon({
