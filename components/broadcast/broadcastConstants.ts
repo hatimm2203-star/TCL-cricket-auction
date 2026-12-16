@@ -1,7 +1,7 @@
 import type { BallEvent } from "@/types";
 
-export const PANEL_BG = "rgba(11, 18, 34, 0.94)";
-export const INNER_TILE_BG = "rgba(20, 29, 49, 0.96)";
+export const PANEL_BG = "rgba(6, 12, 26, 0.96)";
+export const INNER_TILE_BG = "rgba(14, 24, 46, 0.98)";
 
 export function getBallBadgeClass(ball: BallEvent): string {
   if (ball.is_wicket) return "bg-red-600 text-white border border-red-400";

@@ -40,15 +40,21 @@ export default function PersistentLiveScoreStrip({
   return (
     <div
       className={clsx(
-        "w-full shrink-0 border-2 flex items-center justify-between gap-3 shadow-xl transition-colors duration-300",
+        "relative w-full shrink-0 border-2 flex items-center justify-between gap-3 shadow-xl transition-colors duration-300 overflow-hidden",
         isCompact ? "px-3.5 py-1.5 rounded-xl" : isLarge ? "px-5 py-3 rounded-2xl" : "px-4 py-2 rounded-xl",
         isLight
-          ? "bg-white border-slate-900 text-slate-950"
+          ? "bg-white border-amber-500 text-slate-950"
           : isEmerald
-            ? "bg-[#007a5e] border-emerald-300 text-white"
-            : "bg-[#050C1C]/95 border-amber-400/75 text-white"
+            ? "bg-[#007a5e] border-amber-300 text-white"
+            : "bg-[#050C1C]/95 border-amber-400 text-white shadow-[0_0_24px_rgba(251,191,36,0.25)]"
       )}
     >
+      <div
+        className="absolute top-0 inset-x-0 h-[2px] pointer-events-none"
+        style={{
+          backgroundImage: "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #fbbf24, #b45309)",
+        }}
+      />
       {/* Left: Live Badge + Match Teams */}
       <div className="flex items-center gap-2.5 min-w-0">
         <span
@@ -118,7 +124,7 @@ export default function PersistentLiveScoreStrip({
           )}
         >
           {/* 1. RUNS */}
-          <div className={clsx("text-center", isCompact ? "px-3 py-1" : isLarge ? "px-5 py-1.5" : "px-4 py-1")}>
+          <div className={clsx("text-center bg-gradient-to-b from-amber-400/20 to-transparent", isCompact ? "px-3 py-1" : isLarge ? "px-5 py-1.5" : "px-4 py-1")}>
             <p className="text-[9px] font-mono font-bold uppercase tracking-widest text-amber-300 leading-none">
               RUNS
             </p>

@@ -232,11 +232,11 @@ export default function LiveBroadcastSecurityPanel() {
   };
 
   return (
-    <section className="bg-surface-card border border-border rounded-xl p-6 space-y-6">
+    <section className="bg-surface-card border border-amber-400/50 border-t-4 border-t-amber-400 rounded-xl p-6 space-y-6 shadow-[0_4px_20px_rgba(245,158,11,0.08)]">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h3 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
-            <Shield size={20} /> LIVE BROADCAST SECURITY
+          <h3 className="font-display text-xl tracking-wider text-amber-600 flex items-center gap-2">
+            <Shield size={20} className="text-amber-500" /> LIVE BROADCAST &amp; OBS SECURITY
           </h3>
           <p className="text-xs text-txt-secondary mt-1">
             Protect the Live Broadcast Control Room with a hashed password and manage separate revocable OBS Overlay access tokens.

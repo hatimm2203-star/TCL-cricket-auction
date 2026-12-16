@@ -206,11 +206,17 @@ export function PlayerCardBroadcastScene({
     >
       <div
         className={clsx(
-          "w-[1180px] rounded-3xl border-2 p-7 shadow-2xl space-y-6",
+          "relative w-[1180px] rounded-3xl border-2 p-7 shadow-[0_14px_48px_rgba(251,191,36,0.2)] space-y-6 overflow-hidden",
           roleMeta.borderClass
         )}
         style={{ backgroundColor: PANEL_BG }}
       >
+        <div
+          className="absolute top-0 inset-x-0 h-1 animate-knockout-shimmer"
+          style={{
+            backgroundImage: "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)",
+          }}
+        />
         {/* Header Bar */}
         <div className="flex items-center justify-between gap-4 border-b border-border/70 pb-4">
           <div className="flex items-center gap-3">
@@ -381,11 +387,17 @@ export function IncomingPlayerPopupCard({
     >
       <div
         className={clsx(
-          "rounded-2xl border-2 shadow-2xl overflow-hidden w-[860px]",
+          "relative rounded-2xl border-2 shadow-[0_12px_40px_rgba(251,191,36,0.22)] overflow-hidden w-[860px]",
           roleMeta.borderClass
         )}
         style={{ backgroundColor: PANEL_BG }}
       >
+        <div
+          className="h-[3px] w-full animate-knockout-shimmer"
+          style={{
+            backgroundImage: "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)",
+          }}
+        />
         <div
           className="px-4 py-1.5 flex items-center justify-between border-b border-border/70"
           style={{ backgroundColor: INNER_TILE_BG }}

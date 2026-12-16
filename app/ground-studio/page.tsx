@@ -757,12 +757,12 @@ export default function GroundDisplayStudioPage() {
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
       {/* Header — Cricbuzz Emerald */}
-      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
-        <div className="bg-[#009270] text-white">
+      <header className="sticky top-0 z-40 bg-surface-card border-b-4 border-amber-400 shadow-md">
+        <div className="bg-gradient-to-r from-[#007e60] via-[#009270] to-[#007e60] text-white">
           <div className="max-w-[1680px] mx-auto px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="font-display text-2xl sm:text-3xl text-white tracking-wider flex items-center gap-2">
-                <Monitor size={22} className="text-white" /> GROUND DISPLAY STUDIO
+              <h1 className="font-display text-2xl sm:text-3xl text-amber-200 tracking-wider flex items-center gap-2 drop-shadow-sm">
+                <Monitor size={22} className="text-amber-300" /> GROUND DISPLAY STUDIO
               </h1>
               <span
                 className={clsx(

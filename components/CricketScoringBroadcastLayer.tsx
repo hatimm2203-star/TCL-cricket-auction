@@ -897,35 +897,36 @@ export default function CricketScoringBroadcastLayer({
           </div>
         )}
 
-      {/* TV Lower-Third Live Scorebug — Enlarged High-Contrast Readable Edition */}
+      {/* TV Lower-Third Live Scorebug — Enlarged High-Contrast Championship Gold Edition */}
       {!showScorebug ? null : featuredMatch && activeInnings ? (
         <div
           className={clsx(
             "absolute left-6 right-6 z-20 rounded-2xl border-2 overflow-hidden",
             knockout.isKnockout
               ? knockout.kind === "final"
-                ? "border-amber-300 shadow-[0_14px_50px_rgba(251,191,36,0.35)]"
-                : "border-orange-400 shadow-[0_14px_50px_rgba(249,115,22,0.35)]"
-              : "border-amber-400/80 shadow-[0_14px_44px_rgba(0,0,0,0.9)]"
+                ? "border-amber-300 shadow-[0_14px_54px_rgba(251,191,36,0.42)]"
+                : "border-orange-400 shadow-[0_14px_54px_rgba(249,115,22,0.4)]"
+              : "border-amber-400/90 shadow-[0_14px_48px_rgba(251,191,36,0.24)]"
           )}
           style={{ bottom: bottomPx, backgroundColor: "rgba(5, 11, 24, 0.97)" }}
         >
-          {knockout.isKnockout && (
-            <div
-              className="h-1.5 w-full animate-knockout-shimmer"
-              style={{
-                backgroundImage:
-                  knockout.kind === "final"
-                    ? "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)"
-                    : "linear-gradient(90deg, #9a3412, #f97316, #fbbf24, #ea580c, #9a3412)",
-              }}
-            />
-          )}
+          <div
+            className={clsx(
+              "w-full",
+              knockout.isKnockout ? "h-1.5 animate-knockout-shimmer" : "h-1"
+            )}
+            style={{
+              backgroundImage:
+                knockout.kind === "semi_final"
+                  ? "linear-gradient(90deg, #9a3412, #f97316, #fbbf24, #ea580c, #9a3412)"
+                  : "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)",
+            }}
+          />
 
           <div className="grid grid-cols-12">
             {/* Left: Batting Team + High-Contrast Score */}
             <div
-              className="col-span-4 px-5 py-3 flex items-center justify-between gap-3 border-r-2 border-slate-700/80"
+              className="col-span-4 px-5 py-3 flex items-center justify-between gap-3 border-r-2 border-amber-400/30"
               style={{ backgroundColor: "rgba(13, 23, 44, 0.98)" }}
             >
               <div className="flex items-center gap-3.5 min-w-0">
@@ -949,7 +950,7 @@ export default function CricketScoringBroadcastLayer({
               </div>
 
               <div className="text-right shrink-0">
-                <span className="inline-block px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-mono text-5xl font-extrabold leading-none tracking-tight shadow-md">
+                <span className="inline-block px-4 py-1.5 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 border border-yellow-200 text-slate-950 font-mono text-5xl font-extrabold leading-none tracking-tight shadow-[0_4px_18px_rgba(251,191,36,0.45)]">
                   {activeInnings.total_runs}/{activeInnings.wickets}
                 </span>
                 <p className="font-mono text-base font-extrabold text-white mt-1.5 tracking-wide">
@@ -962,7 +963,7 @@ export default function CricketScoringBroadcastLayer({
             </div>
 
             {/* Center-Left: Active Batters (Big & Crisp) */}
-            <div className="col-span-3 px-5 py-3 flex flex-col justify-center gap-2 border-r-2 border-slate-700/80">
+            <div className="col-span-3 px-5 py-3 flex flex-col justify-center gap-2 border-r-2 border-amber-400/30">
               {[
                 { stat: striker, isStriker: true },
                 { stat: nonStriker, isStriker: false },
@@ -988,7 +989,7 @@ export default function CricketScoringBroadcastLayer({
             </div>
 
             {/* Center-Right: Bowler + Large This Over Balls */}
-            <div className="col-span-3 px-5 py-3 flex flex-col justify-center gap-2 border-r-2 border-slate-700/80">
+            <div className="col-span-3 px-5 py-3 flex flex-col justify-center gap-2 border-r-2 border-amber-400/30">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="truncate text-xl font-extrabold text-emerald-300">
                   {bowler?.name ?? "Select Bowler"}

@@ -200,13 +200,20 @@ export default function BroadcastOverlayView({
         {/* TOP-LEFT WIDGET: Live Bug + Brand + Round Badge */}
         <div className="absolute top-6 left-7 z-20 flex items-center gap-3.5">
           <div
-            className="flex items-center gap-3.5 px-5 py-2.5 rounded-2xl border-2 border-amber-400/75 shadow-2xl"
-            style={{ backgroundColor: "rgba(5, 11, 24, 0.96)" }}
+            className="relative flex items-center gap-3.5 px-5 py-2.5 rounded-2xl border-2 border-amber-400/90 shadow-[0_8px_30px_rgba(251,191,36,0.22)] overflow-hidden"
+            style={{ backgroundColor: "rgba(5, 11, 24, 0.97)" }}
           >
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-red-600 text-white text-sm font-bold tracking-wider">
-              <Radio size={15} /> LIVE
+            <div
+              className="absolute top-0 inset-x-0 h-[3px] animate-knockout-shimmer"
+              style={{
+                backgroundImage:
+                  "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)",
+              }}
+            />
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-red-600 border border-amber-300/60 text-white text-sm font-bold tracking-wider">
+              <Radio size={15} className="animate-pulse" /> LIVE
             </span>
-            <h1 className="font-display text-3xl tracking-wider text-gold leading-none">
+            <h1 className="font-display text-3xl tracking-wider text-amber-300 leading-none drop-shadow-sm">
               TCL ALIRAJPUR
             </h1>
             {!isScoringBroadcast && broadcastSettings.show_round_banner && (
@@ -241,9 +248,16 @@ export default function BroadcastOverlayView({
         <div className="absolute top-7 right-9 z-20 flex items-start gap-4">
           {showSponsorCard && (
             <div
-              className="flex items-center gap-3 px-4 py-2.5 rounded-2xl border border-gold/50 shadow-2xl"
-              style={{ backgroundColor: PANEL_BG }}
+              className="relative flex items-center gap-3 px-4 py-2.5 rounded-2xl border-2 border-amber-400/85 shadow-[0_8px_28px_rgba(251,191,36,0.18)] overflow-hidden"
+              style={{ backgroundColor: "rgba(5, 11, 24, 0.97)" }}
             >
+              <div
+                className="absolute top-0 inset-x-0 h-[2px]"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #fbbf24, #b45309)",
+                }}
+              />
               {sponsorLogo && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -735,11 +749,17 @@ export default function BroadcastOverlayView({
         {/* BOTTOM TICKER BAR */}
         {hasTicker && (
           <div
-            className="absolute left-6 right-6 z-20 px-6 py-2.5 rounded-xl border-2 border-amber-400/75 text-amber-300 text-lg font-extrabold tracking-wider uppercase flex items-center justify-between shadow-2xl"
-            style={{ bottom: tickerBottomPx, backgroundColor: "rgba(5, 11, 24, 0.97)" }}
+            className="absolute left-6 right-6 z-20 px-6 py-2.5 rounded-xl border-2 border-amber-400/90 text-amber-300 text-lg font-extrabold tracking-wider uppercase flex items-center justify-between shadow-[0_8px_30px_rgba(251,191,36,0.2)] overflow-hidden"
+            style={{
+              bottom: tickerBottomPx,
+              backgroundImage: "linear-gradient(90deg, rgba(5,11,24,0.98), rgba(14,24,46,0.98), rgba(5,11,24,0.98))",
+            }}
           >
-            <span className="truncate drop-shadow-sm">{broadcastSettings.ticker_text}</span>
-            <span className="text-white font-mono text-sm font-bold shrink-0 ml-6">
+            <span className="truncate drop-shadow-sm flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+              {broadcastSettings.ticker_text}
+            </span>
+            <span className="text-white font-mono text-sm font-bold shrink-0 ml-6 px-2.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-amber-200">
               {isScoringBroadcast ? "LIVE CRICKET" : roundInfo.shortTitle}
             </span>
           </div>

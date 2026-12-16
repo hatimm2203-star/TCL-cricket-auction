@@ -250,7 +250,7 @@ export default function GroundPresetStage({
       style={{ backgroundColor: cfg.bgColor || "#071126", color: cfg.textColor || "#ffffff" }}
     >
       <div
-        className="absolute flex flex-col justify-between overflow-hidden"
+        className="absolute flex flex-col justify-between overflow-hidden border-2 border-amber-400/65 shadow-[0_0_40px_rgba(251,191,36,0.22)]"
         style={{
           width: virtualW,
           height: virtualH,
@@ -263,6 +263,12 @@ export default function GroundPresetStage({
           color: cfg.textColor || "#ffffff",
         }}
       >
+        <div
+          className="absolute top-0 inset-x-0 h-1 animate-knockout-shimmer pointer-events-none z-40"
+          style={{
+            backgroundImage: "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)",
+          }}
+        />
         {/* Optional Background Image */}
         {cfg.bgImageUrl && (
           // eslint-disable-next-line @next/next/no-img-element

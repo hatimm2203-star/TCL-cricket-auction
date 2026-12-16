@@ -518,13 +518,13 @@ export default function LiveBroadcastControlPage() {
 
   return (
     <div className="min-h-screen bg-surface-primary text-txt-primary relative z-10">
-      {/* Control Room Header — Cricbuzz Emerald */}
-      <header className="sticky top-0 z-40 bg-surface-card border-b border-border shadow-sm">
-        <div className="bg-[#009270] text-white">
+      {/* Control Room Header — Cricbuzz Emerald + Championship Gold Trim */}
+      <header className="sticky top-0 z-40 bg-surface-card border-b-4 border-amber-400 shadow-md">
+        <div className="bg-gradient-to-r from-[#007e60] via-[#009270] to-[#007e60] text-white">
           <div className="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="font-display text-2xl sm:text-3xl text-white tracking-wider flex items-center gap-2">
-                <Radio size={22} className="text-white" /> LIVE BROADCAST CONTROL ROOM
+              <h1 className="font-display text-2xl sm:text-3xl text-amber-200 tracking-wider flex items-center gap-2 drop-shadow-sm">
+                <Radio size={22} className="text-amber-300 animate-pulse" /> LIVE BROADCAST CONTROL ROOM
               </h1>
               <span
                 className={clsx(
@@ -712,7 +712,7 @@ export default function LiveBroadcastControlPage() {
           />
 
           {/* Broadcast Mode Controls */}
-          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+          <section className="bg-surface-card border border-amber-400/50 border-t-4 border-t-amber-400 rounded-2xl p-5 space-y-4 shadow-[0_6px_24px_rgba(245,158,11,0.08)]">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
                 <Tv size={18} /> BROADCAST MODE &amp; SEPARATE WINDOWS
@@ -833,7 +833,7 @@ export default function LiveBroadcastControlPage() {
           </section>
 
           {/* Overlay Configuration */}
-          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+          <section className="bg-surface-card border border-amber-400/50 border-t-4 border-t-amber-400 rounded-2xl p-5 space-y-4 shadow-[0_6px_24px_rgba(245,158,11,0.08)]">
             <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
               <Sliders size={18} /> OVERLAY CONFIGURATION
             </h2>
@@ -935,7 +935,7 @@ export default function LiveBroadcastControlPage() {
           </section>
 
           {/* Sponsor Settings */}
-          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+          <section className="bg-surface-card border border-amber-400/50 border-t-4 border-t-amber-400 rounded-2xl p-5 space-y-4 shadow-[0_6px_24px_rgba(245,158,11,0.08)]">
             <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
               <Sparkles size={18} /> SPONSOR SETTINGS
             </h2>
@@ -998,7 +998,7 @@ export default function LiveBroadcastControlPage() {
                   standby_title: draft.standby_title,
                 })
               }
-              className="w-full py-2.5 bg-gold hover:bg-gold-dim text-surface-primary font-display text-lg tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-2.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-display text-lg font-bold tracking-wider rounded-lg transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Save size={16} /> {saving ? "SAVING..." : "SAVE BROADCAST & SPONSOR SETTINGS"}
             </button>
@@ -1007,7 +1007,7 @@ export default function LiveBroadcastControlPage() {
 
         {/* Right: Live 16:9 Broadcast Preview */}
         <div className="xl:col-span-7 space-y-4">
-          <section className="bg-surface-card border border-border rounded-2xl p-5 space-y-4">
+          <section className="bg-surface-card border border-amber-400/55 border-t-4 border-t-amber-400 rounded-2xl p-5 space-y-4 shadow-[0_6px_28px_rgba(245,158,11,0.1)]">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-2">
                 <Eye size={18} className="text-gold" />

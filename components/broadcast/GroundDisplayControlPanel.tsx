@@ -70,12 +70,12 @@ export default function GroundDisplayControlPanel({
   };
 
   return (
-    <section className="bg-surface-card border border-accent-green/45 rounded-2xl p-5 space-y-4">
+    <section className="bg-surface-card border border-amber-400/55 border-t-4 border-t-amber-400 rounded-2xl p-5 space-y-4 shadow-[0_6px_24px_rgba(245,158,11,0.08)]">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="font-display text-xl tracking-wider text-accent-green flex items-center gap-2">
-          <Monitor size={18} /> LIVE GROUND SCORECARD &amp; RATIO
+        <h2 className="font-display text-xl tracking-wider text-gold flex items-center gap-2">
+          <Monitor size={18} className="text-amber-500" /> LIVE GROUND SCORECARD &amp; RATIO
         </h2>
-        <span className="px-2.5 py-0.5 rounded-full bg-accent-green/15 border border-accent-green/35 text-[11px] font-mono font-bold text-accent-green">
+        <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-500/50 text-[11px] font-mono font-extrabold text-amber-700">
           {groundWidth}×{groundHeight} PX
         </span>
       </div>
@@ -171,7 +171,7 @@ export default function GroundDisplayControlPanel({
           type="button"
           disabled={saving}
           onClick={applyCustomSize}
-          className="px-4 py-1.5 rounded-lg bg-gold hover:bg-gold-dim text-surface-primary font-display text-sm tracking-wider transition-colors disabled:opacity-50"
+          className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-display text-sm font-bold tracking-wider transition-colors shadow-sm disabled:opacity-50"
         >
           APPLY
         </button>
