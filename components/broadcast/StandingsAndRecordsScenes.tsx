@@ -15,6 +15,7 @@ import {
   formatOvers,
 } from "@/lib/cricketScoring";
 import { INNER_TILE_BG, PANEL_BG } from "@/components/broadcast/broadcastConstants";
+import { getKnockoutStageMeta } from "@/lib/knockoutStage";
 import type { BallEvent, CricketMatch, MatchInnings, Player, Team } from "@/types";
 
 interface CommonSceneProps {
@@ -1003,9 +1004,32 @@ export function MatchSummaryAndResultsScene({
           </div>
 
           {featuredMatch.result_summary ? (
-            <div className="px-5 py-3 rounded-xl bg-accent-green/15 border border-accent-green/45 flex items-center gap-3 text-accent-green font-display text-2xl tracking-wider">
-              <Trophy size={22} /> {featuredMatch.result_summary}
-            </div>
+            (() => {
+              const ko = getKnockoutStageMeta(featuredMatch);
+              return (
+                <div
+                  className={clsx(
+                    "px-6 py-3.5 rounded-xl border-2 flex items-center justify-between gap-4 font-display text-3xl tracking-wider shadow-xl",
+                    ko.isKnockout
+                      ? "border-amber-300 bg-gradient-to-r from-amber-500/25 via-amber-400/20 to-amber-500/25 text-amber-200 animate-knockout-shimmer"
+                      : "bg-accent-green/15 border-accent-green/45 text-accent-green"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <Trophy
+                      size={28}
+                      className={ko.isKnockout ? "text-amber-300 animate-trophy-float" : ""}
+                    />
+                    <span>{featuredMatch.result_summary}</span>
+                  </div>
+                  {ko.isKnockout && (
+                    <span className="px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-mono text-sm font-extrabold uppercase tracking-wider shrink-0">
+                      {ko.resultHeadline}
+                    </span>
+                  )}
+                </div>
+              );
+            })()
           ) : inn2 && !inn2.is_completed && inn2.target_runs ? (
             (() => {
               const eq = computeRequiredRate(

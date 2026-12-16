@@ -449,6 +449,88 @@ export default function GroundPresetStage({
             </div>
           )}
 
+          {/* D.2. SEMI-FINAL KNOCKOUT & GRAND FINAL SHOWTIME PRESETS */}
+          {(studioState.activePresetId === "knockout_semi" ||
+            studioState.activePresetId === "knockout_final") && (
+            <div className={clsx("w-full flex flex-col gap-3.5 relative", alignCls)}>
+              {/* Floating Sparkle Particles */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                {[10, 24, 38, 54, 68, 82, 92].map((pct, idx) => (
+                  <span
+                    key={pct}
+                    className="absolute top-1 w-2.5 h-2.5 rounded-full animate-knockout-sparkle"
+                    style={{
+                      left: `${pct}%`,
+                      backgroundColor: idx % 2 === 0 ? cfg.accentColor : "#ffffff",
+                      animationDelay: `${idx * 0.4}s`,
+                    }}
+                  />
+                ))}
+              </div>
+
+              <div
+                className="relative z-10 inline-flex items-center gap-2.5 px-5 py-1.5 rounded-full font-mono text-xs font-extrabold uppercase tracking-[0.26em] text-slate-950 shadow-xl animate-knockout-shimmer"
+                style={{
+                  backgroundImage:
+                    studioState.activePresetId === "knockout_final"
+                      ? "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)"
+                      : "linear-gradient(90deg, #9a3412, #f97316, #fbbf24, #ea580c, #9a3412)",
+                }}
+              >
+                {studioState.activePresetId === "knockout_final" ? (
+                  <Trophy size={15} className="animate-trophy-float" />
+                ) : (
+                  <Flame size={15} className="animate-pulse" />
+                )}
+                <span>{cfg.subtitle}</span>
+              </div>
+
+              <h1
+                className={clsx(fontCls, "relative z-10 tracking-[0.14em] uppercase leading-none drop-shadow-xl")}
+                style={{ fontSize: `${Math.round(78 * sizeMultiplier)}px`, color: cfg.accentColor }}
+              >
+                {cfg.heading ||
+                  (studioState.activePresetId === "knockout_final" ? "GRAND FINAL" : "SEMI-FINAL")}
+              </h1>
+
+              <div className="relative z-10 flex items-center justify-center gap-4 flex-wrap">
+                <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-black/55 border-2 border-white/25 shadow-lg">
+                  {teamA && (
+                    <TeamLogo src={teamA.logo_url} name={teamA.name} color={teamA.primary_color} size="md" />
+                  )}
+                  <span className="font-display text-3xl tracking-wider text-white">
+                    {cfg.teamName}
+                  </span>
+                </div>
+                <span className="flex flex-col items-center justify-center px-2">
+                  <Trophy
+                    size={28}
+                    className="animate-trophy-float"
+                    style={{ color: cfg.accentColor }}
+                  />
+                  <span className="font-display text-xl tracking-widest opacity-85">VS</span>
+                </span>
+                <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-black/55 border-2 border-white/25 shadow-lg">
+                  {teamB && (
+                    <TeamLogo src={teamB.logo_url} name={teamB.name} color={teamB.primary_color} size="md" />
+                  )}
+                  <span className="font-display text-3xl tracking-wider text-white">
+                    {cfg.opponentName}
+                  </span>
+                </div>
+              </div>
+
+              {cfg.customText && (
+                <div
+                  className="relative z-10 px-6 py-2 rounded-xl bg-black/50 border font-mono text-sm font-extrabold uppercase tracking-[0.18em]"
+                  style={{ borderColor: cfg.accentColor, color: cfg.accentColor }}
+                >
+                  {cfg.customText}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* E. BIG SIX CELEBRATION */}
           {studioState.activePresetId === "big_six" && (
             <div className={clsx("w-full flex flex-col gap-3", alignCls)}>
@@ -553,14 +635,16 @@ export default function GroundPresetStage({
           {studioState.activePresetId === "match_result" && (
             <div className={clsx("w-full flex flex-col gap-3", alignCls)}>
               <div
-                className="inline-flex items-center gap-2 px-5 py-1 rounded-full font-mono text-xs font-extrabold uppercase tracking-[0.25em] text-slate-950 shadow"
-                style={{ backgroundColor: cfg.accentColor }}
+                className="inline-flex items-center gap-2 px-5 py-1 rounded-full font-mono text-xs font-extrabold uppercase tracking-[0.25em] text-slate-950 shadow animate-knockout-shimmer"
+                style={{
+                  backgroundImage: `linear-gradient(90deg, ${cfg.accentColor}, #fef08a, ${cfg.accentColor})`,
+                }}
               >
-                <Trophy size={14} /> OFFICIAL RESULT
+                <Trophy size={15} className="animate-trophy-float" /> OFFICIAL RESULT
               </div>
               <h1
-                className={clsx(fontCls, "tracking-[0.16em] uppercase leading-none")}
-                style={{ fontSize: `${Math.round(64 * sizeMultiplier)}px`, color: cfg.accentColor }}
+                className={clsx(fontCls, "tracking-[0.16em] uppercase leading-none drop-shadow-lg")}
+                style={{ fontSize: `${Math.round(68 * sizeMultiplier)}px`, color: cfg.accentColor }}
               >
                 {cfg.heading || "WINNER"}
               </h1>

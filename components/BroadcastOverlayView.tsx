@@ -41,6 +41,7 @@ const SCORING_BROADCAST_MODES: ReadonlySet<string> = new Set<ScoringBroadcastMod
   "wagon_wheel",
   "manhattan_graph",
   "worm_graph",
+  "knockout_banner",
   "ai_custom",
 ]);
 
@@ -167,12 +168,12 @@ export default function BroadcastOverlayView({
     broadcastSettings.show_team_strip &&
     teams.length > 0;
 
-  const tickerBottomPx = 22;
-  const teamStripBottomPx = hasTicker ? 78 : 24;
+  const tickerBottomPx = 18;
+  const teamStripBottomPx = hasTicker ? 82 : 24;
   const lowerThirdBottomPx = hasTeamStrip
     ? teamStripBottomPx + 96
     : hasTicker
-      ? 84
+      ? 86
       : 28;
 
   return (
@@ -197,10 +198,10 @@ export default function BroadcastOverlayView({
         <AuctionOutcomeOverlay outcome={outcome} transparentBackdrop />
 
         {/* TOP-LEFT WIDGET: Live Bug + Brand + Round Badge */}
-        <div className="absolute top-7 left-9 z-20 flex items-center gap-3.5">
+        <div className="absolute top-6 left-7 z-20 flex items-center gap-3.5">
           <div
-            className="flex items-center gap-3.5 px-5 py-2.5 rounded-2xl border border-gold/50 shadow-2xl"
-            style={{ backgroundColor: PANEL_BG }}
+            className="flex items-center gap-3.5 px-5 py-2.5 rounded-2xl border-2 border-amber-400/75 shadow-2xl"
+            style={{ backgroundColor: "rgba(5, 11, 24, 0.96)" }}
           >
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-red-600 text-white text-sm font-bold tracking-wider">
               <Radio size={15} /> LIVE
@@ -734,11 +735,11 @@ export default function BroadcastOverlayView({
         {/* BOTTOM TICKER BAR */}
         {hasTicker && (
           <div
-            className="absolute left-9 right-9 z-20 px-6 py-2.5 rounded-xl border border-gold/45 text-gold text-sm font-bold tracking-wider uppercase flex items-center justify-between shadow-xl"
-            style={{ bottom: tickerBottomPx, backgroundColor: PANEL_BG }}
+            className="absolute left-6 right-6 z-20 px-6 py-2.5 rounded-xl border-2 border-amber-400/75 text-amber-300 text-lg font-extrabold tracking-wider uppercase flex items-center justify-between shadow-2xl"
+            style={{ bottom: tickerBottomPx, backgroundColor: "rgba(5, 11, 24, 0.97)" }}
           >
-            <span className="truncate">{broadcastSettings.ticker_text}</span>
-            <span className="text-slate-200 font-mono text-xs shrink-0 ml-6">
+            <span className="truncate drop-shadow-sm">{broadcastSettings.ticker_text}</span>
+            <span className="text-white font-mono text-sm font-bold shrink-0 ml-6">
               {isScoringBroadcast ? "LIVE CRICKET" : roundInfo.shortTitle}
             </span>
           </div>

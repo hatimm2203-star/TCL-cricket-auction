@@ -50,6 +50,7 @@ import type {
 
 const BROADCAST_MODES: { id: BroadcastMode; label: string; desc: string }[] = [
   { id: "live_scoring", label: "Live Cricket Scorebug", desc: "Live score, batters, bowler, this over & alerts" },
+  { id: "knockout_banner", label: "Semi-Final / Final Showtime", desc: "Animated knockout matchup intro & championship trophy card" },
   { id: "player_card", label: "Player Card Spotlight", desc: "Incoming & spotlight player card with photo & career stats" },
   { id: "match_scorecard", label: "Full Match Scorecard", desc: "1st & 2nd innings batting, bowling & FoW" },
   { id: "batting_stats", label: "Batting Statistics", desc: "Dedicated batting card, dismissals & strike rates" },

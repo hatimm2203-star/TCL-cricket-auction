@@ -660,8 +660,8 @@ export function CommentaryFeedScene({
 }: CommentaryFeedSceneProps) {
   const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
   const teamMap = new Map(teams.map((t) => [t.id, t]));
-  const scorebugHeightOffset = showScorebug ? 128 : 0;
-  const bottomPx = (hasTicker ? 82 : 28) + scorebugHeightOffset;
+  const scorebugHeightOffset = showScorebug ? 156 : 0;
+  const bottomPx = (hasTicker ? 86 : 28) + scorebugHeightOffset;
   const recentBalls = [...innBalls].reverse().slice(0, 7);
   const batTeam = activeInnings ? teamMap.get(activeInnings.batting_team_id) : undefined;
 

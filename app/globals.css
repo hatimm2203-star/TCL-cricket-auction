@@ -314,6 +314,84 @@ body::before {
   animation: groundStudioPulseGlow 6s ease-in-out infinite;
 }
 
+/* Semi-Final & Grand Final Championship Broadcast / Ground Animations */
+@keyframes knockoutShimmerSweep {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes knockoutEntranceBanner {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.92);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+}
+
+@keyframes knockoutTrophyFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.55));
+  }
+  50% {
+    transform: translateY(-5px) scale(1.08);
+    filter: drop-shadow(0 0 22px rgba(251, 191, 36, 0.9));
+  }
+}
+
+@keyframes knockoutSparkleDrift {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) rotate(0deg) scale(0.75);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(68px) rotate(140deg) scale(1.05);
+  }
+}
+
+.animate-knockout-shimmer {
+  background-size: 220% 100%;
+  animation: knockoutShimmerSweep 2.8s linear infinite;
+}
+
+.animate-knockout-intro {
+  animation: knockoutEntranceBanner 4.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-trophy-float {
+  animation: knockoutTrophyFloat 2.4s ease-in-out infinite;
+}
+
+.animate-knockout-sparkle {
+  animation: knockoutSparkleDrift 3.6s ease-in-out infinite;
+}
+
 .skeleton {
   background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-secondary) 50%, var(--bg-card) 75%);
   background-size: 200% 100%;

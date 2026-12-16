@@ -1,9 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { Radio } from "lucide-react";
+import { Radio, Trophy } from "lucide-react";
 import { TeamLogo } from "@/components/AvatarMedia";
 import { computeRunRate, formatOvers } from "@/lib/cricketScoring";
+import { getKnockoutStageMeta } from "@/lib/knockoutStage";
 import type { LiveScoreStripConfig } from "@/lib/groundStudio";
 import type { CricketMatch, MatchInnings, Team } from "@/types";
 
@@ -34,6 +35,7 @@ export default function PersistentLiveScoreStrip({
   const isEmerald = config.theme === "cricbuzz_emerald";
   const isCompact = config.size === "compact";
   const isLarge = config.size === "large";
+  const knockout = getKnockoutStageMeta(match);
 
   return (
     <div
@@ -87,11 +89,18 @@ export default function PersistentLiveScoreStrip({
           </p>
           <p
             className={clsx(
-              "text-[10px] font-mono uppercase tracking-wider truncate",
+              "text-[10px] font-mono uppercase tracking-wider truncate flex items-center gap-1.5",
               isLight ? "text-slate-600" : isEmerald ? "text-emerald-100" : "text-slate-400"
             )}
           >
-            {innings ? (innings.innings_number === 2 ? "2ND INNINGS" : "1ST INNINGS") : "MATCH"} • CRR {crr}
+            {knockout.isKnockout && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold text-[9px] shrink-0">
+                <Trophy size={9} /> {knockout.shortLabel}
+              </span>
+            )}
+            <span>
+              {innings ? (innings.innings_number === 2 ? "2ND INNINGS" : "1ST INNINGS") : "MATCH"} • CRR {crr}
+            </span>
           </p>
         </div>
       </div>

@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { Radio, Trophy } from "lucide-react";
+import { Flame, Radio, Trophy } from "lucide-react";
 import { TeamLogo } from "@/components/AvatarMedia";
 import { normalizeImageUrl } from "@/lib/imageUrl";
+import { getKnockoutStageMeta } from "@/lib/knockoutStage";
 import {
   computeBattingCard,
   computeBowlingCard,
@@ -169,6 +170,7 @@ export default function GroundScorecardView({
   const hasChaseOrResultBanner = Boolean(
     featuredMatch?.result_summary || (activeInnings?.target_runs && chaseEq)
   );
+  const knockout = useMemo(() => getKnockoutStageMeta(featuredMatch), [featuredMatch]);
 
   return (
     <div
@@ -176,7 +178,14 @@ export default function GroundScorecardView({
       className="relative w-full h-full overflow-hidden bg-white select-none text-slate-950"
     >
       <div
-        className="absolute flex flex-col justify-between bg-white border-2 border-slate-300 overflow-hidden"
+        className={clsx(
+          "absolute flex flex-col justify-between bg-white border-2 overflow-hidden",
+          knockout.isKnockout
+            ? knockout.kind === "final"
+              ? "border-amber-500"
+              : "border-orange-500"
+            : "border-slate-300"
+        )}
         style={{
           width: virtualW,
           height: virtualH,
@@ -187,6 +196,19 @@ export default function GroundScorecardView({
           padding: "10px 14px",
         }}
       >
+        {/* Subtle Animated Knockout Top Shimmer Strip for Semi-Final & Final */}
+        {knockout.isKnockout && (
+          <div
+            className="absolute top-0 inset-x-0 h-1.5 animate-knockout-shimmer pointer-events-none"
+            style={{
+              backgroundImage:
+                knockout.kind === "final"
+                  ? "linear-gradient(90deg, #b45309, #fbbf24, #fef08a, #f59e0b, #b45309)"
+                  : "linear-gradient(90deg, #c2410c, #f97316, #fbbf24, #ea580c, #c2410c)",
+            }}
+          />
+        )}
+
         {/* Top Stadium Header */}
         <header className="flex items-center justify-between gap-3 border-b-2 border-slate-200 pb-1.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -197,9 +219,23 @@ export default function GroundScorecardView({
               TCL ALIRAJPUR
             </span>
             {featuredMatch && (
-              <span className="text-sm font-mono font-extrabold text-amber-300 bg-slate-900 px-3 py-1 rounded-md shrink-0">
-                MATCH #{featuredMatch.match_number} • {featuredMatch.stage}
-              </span>
+              knockout.isKnockout ? (
+                <span
+                  className={clsx(
+                    "inline-flex items-center gap-1.5 text-sm font-mono font-extrabold px-3 py-1 rounded-md shrink-0 shadow animate-knockout-shimmer border",
+                    knockout.kind === "final"
+                      ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 text-slate-950 border-amber-600"
+                      : "bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500 text-slate-950 border-orange-700"
+                  )}
+                >
+                  {knockout.kind === "final" ? <Trophy size={14} /> : <Flame size={14} />}
+                  {knockout.shortLabel} • #{featuredMatch.match_number}
+                </span>
+              ) : (
+                <span className="text-sm font-mono font-extrabold text-amber-300 bg-slate-900 px-3 py-1 rounded-md shrink-0">
+                  MATCH #{featuredMatch.match_number} • {featuredMatch.stage}
+                </span>
+              )
             )}
           </div>
 
@@ -635,8 +671,25 @@ export default function GroundScorecardView({
 
                 {/* High-Visibility Target / Result Command Strip on White Canvas */}
                 {featuredMatch.result_summary ? (
-                  <div className="rounded-xl bg-emerald-700 px-5 py-2.5 flex items-center justify-center gap-2.5 text-white font-display text-3xl tracking-wider shadow-sm shrink-0">
-                    <Trophy size={24} className="text-amber-300 shrink-0" /> {featuredMatch.result_summary}
+                  <div
+                    className={clsx(
+                      "rounded-xl px-5 py-2.5 flex items-center justify-center gap-3 font-display text-3xl tracking-wider shadow-md shrink-0 border-2",
+                      knockout.isKnockout
+                        ? "bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 border-slate-950 text-slate-950 animate-knockout-shimmer"
+                        : "bg-emerald-700 border-emerald-800 text-white"
+                    )}
+                  >
+                    <Trophy
+                      size={26}
+                      className={clsx(
+                        "shrink-0",
+                        knockout.isKnockout ? "text-slate-950 animate-trophy-float" : "text-amber-300"
+                      )}
+                    />
+                    <span>
+                      {knockout.isKnockout ? `${knockout.resultHeadline} • ` : ""}
+                      {featuredMatch.result_summary}
+                    </span>
                   </div>
                 ) : activeInnings.target_runs && chaseEq ? (
                   <div className="rounded-xl bg-slate-950 border-2 border-amber-400 px-4 py-2.5 flex items-center justify-between gap-3 text-white shadow-md shrink-0">

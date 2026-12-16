@@ -114,6 +114,7 @@ export type ScoringBroadcastMode =
   | "wagon_wheel"
   | "manhattan_graph"
   | "worm_graph"
+  | "knockout_banner"
   | "ai_custom";
 
 export type BroadcastMode =

@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { computeRequiredRate, formatOvers, computeBattingCard, computeBowlingCard } from "@/lib/cricketScoring";
+import { getKnockoutStageMeta } from "@/lib/knockoutStage";
 import type { BallEvent, CricketMatch, MatchInnings, Player, Team } from "@/types";
 
 export const GROUND_STUDIO_LIVE_KEY = "ground_studio_live_state";
@@ -11,6 +12,8 @@ export type GroundPresetId =
   | "match_target"
   | "innings_break"
   | "starting_soon"
+  | "knockout_semi"
+  | "knockout_final"
   | "big_six"
   | "wicket"
   | "milestone"
@@ -141,6 +144,20 @@ export const GROUND_PRESET_GALLERY: PresetGalleryItem[] = [
     defaultDurationSec: 60,
   },
   {
+    id: "knockout_semi",
+    title: "Semi-Final Knockout",
+    shortDesc: "Animated Semi-Final showdown banner with team logos & flame glow",
+    badge: "SEMI-FINAL",
+    defaultDurationSec: 20,
+  },
+  {
+    id: "knockout_final",
+    title: "Grand Final Showtime",
+    shortDesc: "Animated Championship Final trophy reveal with gold shimmer",
+    badge: "FINAL",
+    defaultDurationSec: 25,
+  },
+  {
     id: "big_six",
     title: "Big Six",
     shortDesc: "Explosive MASSIVE SIX! impact stinger with team accent colors",
@@ -269,6 +286,30 @@ export function createDefaultPresetConfig(presetId: GroundPresetId): GroundPrese
         animation: "fade",
         countdownSeconds: 180,
         autoReturnSeconds: 60,
+      };
+    case "knockout_semi":
+      return {
+        ...base,
+        heading: "SEMI-FINAL",
+        subtitle: "DO-OR-DIE KNOCKOUT CLASH",
+        customText: "WINNER ADVANCES TO THE GRAND FINAL",
+        bgColor: "#1f0904",
+        textColor: "#ffffff",
+        accentColor: "#f97316",
+        animation: "radial_reveal",
+        autoReturnSeconds: 20,
+      };
+    case "knockout_final":
+      return {
+        ...base,
+        heading: "GRAND FINAL",
+        subtitle: "TCL ALIRAJPUR CHAMPIONSHIP DECIDER",
+        customText: "ONE MATCH • ONE TROPHY • TCL CHAMPIONS",
+        bgColor: "#160d02",
+        textColor: "#ffffff",
+        accentColor: "#fbbf24",
+        animation: "zoom",
+        autoReturnSeconds: 25,
       };
     case "big_six":
       return {
@@ -428,13 +469,40 @@ export function buildPresetWithLiveMatchData(params: {
   }
 
   if (params.presetId === "starting_soon") {
+    const ko = getKnockoutStageMeta(match);
     return {
       ...base,
-      heading: "MATCH STARTING SOON",
+      heading: ko.isKnockout ? `${ko.shortLabel} STARTING SOON` : "MATCH STARTING SOON",
       subtitle: `MATCH #${match.match_number} • ${match.stage.toUpperCase()} • ${match.overs_limit} OVERS`,
       teamName: teamA?.name ?? "Team A",
       opponentName: teamB?.name ?? "Team B",
-      customText: match.venue || "TCL Stadium Alirajpur",
+      customText: ko.isKnockout ? ko.tagline : match.venue || "TCL Stadium Alirajpur",
+      accentColor: ko.isKnockout ? ko.accentHex : base.accentColor,
+      logoUrl: teamA?.logo_url ?? null,
+    };
+  }
+
+  if (params.presetId === "knockout_semi") {
+    const ko = getKnockoutStageMeta(match);
+    return {
+      ...base,
+      heading: ko.kind === "semi_final" ? ko.shortLabel : "SEMI-FINAL",
+      subtitle: `MATCH #${match.match_number} • ${ko.kind === "semi_final" ? ko.kicker : "DO-OR-DIE KNOCKOUT CLASH"}`,
+      teamName: teamA?.name ?? "Team A",
+      opponentName: teamB?.name ?? "Team B",
+      customText: "WINNER ADVANCES TO THE GRAND FINAL",
+      logoUrl: teamA?.logo_url ?? null,
+    };
+  }
+
+  if (params.presetId === "knockout_final") {
+    return {
+      ...base,
+      heading: "GRAND FINAL",
+      subtitle: `MATCH #${match.match_number} • TCL CHAMPIONSHIP DECIDER`,
+      teamName: teamA?.name ?? "Finalist 1",
+      opponentName: teamB?.name ?? "Finalist 2",
+      customText: "ONE MATCH • ONE TROPHY • TCL CHAMPIONS",
       logoUrl: teamA?.logo_url ?? null,
     };
   }
@@ -490,12 +558,13 @@ export function buildPresetWithLiveMatchData(params: {
   }
 
   if (params.presetId === "match_result") {
+    const ko = getKnockoutStageMeta(match);
     const winner = match.winner_team_id ? teamMap.get(match.winner_team_id) : undefined;
     const runnerUp =
       winner?.id === teamA?.id ? teamB : winner?.id === teamB?.id ? teamA : undefined;
     return {
       ...base,
-      heading: "WINNER",
+      heading: ko.isKnockout ? ko.resultHeadline : "WINNER",
       subtitle: match.result_summary || `MATCH #${match.match_number} CHAMPION`,
       teamName: winner?.name ?? teamA?.name ?? "Winning Team",
       opponentName: runnerUp?.name ?? teamB?.name ?? "Opponent",
@@ -503,6 +572,7 @@ export function buildPresetWithLiveMatchData(params: {
         inn1 && inn2
           ? `${teamMap.get(inn1.batting_team_id)?.name ?? "Inn 1"}: ${inn1.total_runs}/${inn1.wickets} vs ${teamMap.get(inn2.batting_team_id)?.name ?? "Inn 2"}: ${inn2.total_runs}/${inn2.wickets}`
           : match.title,
+      accentColor: ko.isKnockout ? ko.accentHex : base.accentColor,
       logoUrl: winner?.logo_url ?? null,
     };
   }
