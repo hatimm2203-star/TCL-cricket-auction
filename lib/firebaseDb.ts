@@ -320,16 +320,9 @@ export class FirebaseRealtimeChannel {
     for (const listener of this.tableListeners) {
       let seenInitial = false;
       let prevMap = new Map<string, Record<string, unknown>>();
-      const unsub = onValue(rtdbRef(db, listener.table), (snap) => {
-        const val = snap.val();
-        const nextMap = new Map<string, Record<string, unknown>>();
-        if (val && typeof val === "object") {
-          for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-            if (v && typeof v === "object") {
-              nextMap.set(k, v as Record<string, unknown>);
-            }
-          }
-        }
+      let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+
+      const emitDiff = (nextMap: Map<string, Record<string, unknown>>) => {
         if (!seenInitial) {
           seenInitial = true;
           prevMap = nextMap;
@@ -349,8 +342,64 @@ export class FirebaseRealtimeChannel {
           }
         });
         prevMap = nextMap;
+      };
+
+      const startRestrictedTablePoll = () => {
+        if (fallbackTimer) return;
+        const pollOnce = async () => {
+          if (typeof document !== "undefined" && document.hidden) return;
+          try {
+            const res = await runClientOrServerDbOp<Record<string, unknown>[]>({
+              table: listener.table,
+              op: "select",
+              select: "*",
+            });
+            if (res.error || !Array.isArray(res.data)) return;
+            const nextMap = new Map<string, Record<string, unknown>>();
+            res.data.forEach((row, idx) => {
+              if (row && typeof row === "object") {
+                const k = String(row.key ?? row.id ?? row.slot_number ?? idx);
+                nextMap.set(k, row);
+              }
+            });
+            emitDiff(nextMap);
+          } catch {
+            // ignore transient fallback errors
+          }
+        };
+        const pollMs = listener.table === "app_config" ? 3000 : 12000;
+        void pollOnce();
+        fallbackTimer = setInterval(() => void pollOnce(), pollMs);
+      };
+
+      const unsub = onValue(
+        rtdbRef(db, listener.table),
+        (snap) => {
+          const val = snap.val();
+          const nextMap = new Map<string, Record<string, unknown>>();
+          if (val && typeof val === "object") {
+            for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+              if (v && typeof v === "object") {
+                nextMap.set(k, v as Record<string, unknown>);
+              }
+            }
+          }
+          emitDiff(nextMap);
+        },
+        () => {
+          // RTDB rules restrict direct client reads on sensitive tables (e.g. app_config, teams);
+          // gracefully fall back to authenticated/filtered /api/db diff polling.
+          startRestrictedTablePoll();
+        }
+      );
+
+      this.unsubscribers.push(() => {
+        unsub();
+        if (fallbackTimer) {
+          clearInterval(fallbackTimer);
+          fallbackTimer = null;
+        }
       });
-      this.unsubscribers.push(unsub);
     }
 
     if (this.broadcastListeners.length > 0) {

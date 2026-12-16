@@ -171,7 +171,9 @@ function GroundScorecardInner() {
   }, [syncStudioState]);
 
   // Realtime instant updates whenever Ground Studio publishes a preset
+  // (listens to both app_config and broadcast_settings mirror signal for <100ms WebSocket updates)
   useRealtime("app_config", syncStudioState);
+  useRealtime("broadcast_settings", syncStudioState);
 
   // Recover automatically when browser regains network connectivity
   useEffect(() => {
@@ -237,13 +239,23 @@ function GroundScorecardInner() {
 
   useEffect(() => {
     loadGroundData();
+    syncStudioState();
+    const handleFocus = () => {
+      loadGroundData();
+      syncStudioState();
+    };
+    window.addEventListener("focus", handleFocus);
     const interval = setInterval(() => {
       if (typeof document === "undefined" || !document.hidden) {
         loadGroundData();
+        syncStudioState();
       }
-    }, 25000);
-    return () => clearInterval(interval);
-  }, [loadGroundData]);
+    }, 15000);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      clearInterval(interval);
+    };
+  }, [loadGroundData, syncStudioState]);
 
   const effectiveW = localWidth ?? groundCfg.ground_width ?? 800;
   const effectiveH = localHeight ?? groundCfg.ground_height ?? 600;
@@ -272,12 +284,12 @@ function GroundScorecardInner() {
       }
     };
     sendHeartbeat();
-    const beat = setInterval(sendHeartbeat, 25000);
+    const beat = setInterval(sendHeartbeat, 15000);
     return () => {
       active = false;
       clearInterval(beat);
     };
-  }, [effectiveW, effectiveH]);
+  }, [effectiveW, effectiveH, studioState.activePresetId]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {

@@ -299,6 +299,10 @@ export default function GroundDisplayStudioPage() {
   }, [authorized, loadStudioMeta]);
 
   useRealtime("app_config", syncLiveOnly);
+  useRealtime("broadcast_settings", () => {
+    syncLiveOnly();
+    loadStudioMeta();
+  });
 
   // Sync live score summary for display strip clarity
   const activeInnings = useMemo(() => {

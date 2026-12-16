@@ -118,6 +118,17 @@ export async function executeServerDbOp(
           await db.ref(`${table}/${key}`).set(item);
           written.push(item);
         }
+
+        // Notify public WebSocket listeners (e.g. /ground) instantly when Ground Studio state changes,
+        // since direct client RTDB reads on app_config may be restricted by database rules.
+        if (
+          table === "app_config" &&
+          (item.key === "ground_studio_live_state" || item.key === "ground_studio_saved_presets")
+        ) {
+          db.ref("broadcast_settings/1")
+            .update({ ground_studio_sync_at: now })
+            .catch(() => {});
+        }
       }
 
       if (!select) {
