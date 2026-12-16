@@ -465,6 +465,17 @@ export default function GroundDisplayStudioPage() {
         toast.error(res.error || "Failed to restore Default Display");
         return;
       }
+      // Also ensure default Ground LED mode isn't left stuck on a secondary table (e.g. full_bowling)
+      if (groundCfg.ground_mode !== "stadium_scorecard") {
+        const bToken = getSession()?.broadcastToken ?? "";
+        if (bToken) {
+          await supabase.rpc("update_broadcast_settings", {
+            p_session_token: bToken,
+            p_settings: { ground_mode: "stadium_scorecard" },
+          });
+          setGroundCfg((prev) => ({ ...prev, ground_mode: "stadium_scorecard" }));
+        }
+      }
       setLiveState(nextLive);
       try {
         localStorage.setItem(GROUND_STUDIO_LOCAL_CACHE_KEY, JSON.stringify(nextLive));
@@ -1135,6 +1146,7 @@ export default function GroundDisplayStudioPage() {
               className="w-full mx-auto rounded-xl overflow-hidden border border-slate-300/30 shadow-2xl bg-[#050c1d]"
               style={{
                 aspectRatio: `${effectiveW} / ${effectiveH}`,
+                maxWidth: effectiveW <= effectiveH ? `${Math.max(320, Math.round(460 * (effectiveW / Math.max(1, effectiveH))))}px` : undefined,
               }}
             >
               <GroundPresetStage

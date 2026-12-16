@@ -316,8 +316,8 @@ export default function GroundScorecardView({
               </table>
             </div>
           ) : groundMode === "full_batting" && activeInnings ? (
-            <div className="flex-1 rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 flex flex-col justify-between overflow-hidden">
-              <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2 gap-2">
+            <div className="flex-1 rounded-2xl border-2 border-amber-400 bg-slate-50 p-4 flex flex-col justify-start gap-3 overflow-hidden">
+              <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2 gap-2 shrink-0">
                 <div>
                   <span className="px-2 py-0.5 rounded bg-amber-300 text-slate-950 text-[10px] font-mono font-extrabold uppercase">
                     {batTeam?.name ?? "BATTING"} • BATTING SCORECARD
@@ -340,7 +340,7 @@ export default function GroundScorecardView({
                   </span>
                 </div>
               </div>
-              <table className="w-full text-sm my-auto">
+              <table className="w-full text-base">
                 <thead>
                   <tr className="border-b-2 border-slate-300 text-[11px] uppercase font-extrabold text-slate-600">
                     <th className="py-1.5 text-left">Batter</th>
@@ -375,8 +375,8 @@ export default function GroundScorecardView({
               </table>
             </div>
           ) : groundMode === "full_bowling" && activeInnings ? (
-            <div className="flex-1 rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 flex flex-col justify-between overflow-hidden">
-              <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2 gap-2">
+            <div className="flex-1 rounded-2xl border-2 border-amber-400 bg-slate-50 p-4 flex flex-col justify-start gap-3 overflow-hidden">
+              <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2 gap-2 shrink-0">
                 <div>
                   <span className="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-mono font-extrabold uppercase">
                     {bowlTeam?.name ?? "BOWLING"} • BOWLING FIGURES
@@ -396,7 +396,7 @@ export default function GroundScorecardView({
                   </span>
                 </div>
               </div>
-              <table className="w-full text-sm my-auto">
+              <table className="w-full text-base">
                 <thead>
                   <tr className="border-b-2 border-slate-300 text-[11px] uppercase font-extrabold text-slate-600">
                     <th className="py-1.5 text-left">Bowler</th>
