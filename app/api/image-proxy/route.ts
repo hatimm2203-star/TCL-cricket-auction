@@ -9,6 +9,8 @@ const ALLOWED_EXACT_HOSTS = new Set([
 function isAllowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   if (ALLOWED_EXACT_HOSTS.has(host)) return true;
+  if (host === "firebasestorage.googleapis.com") return true;
+  if (host.endsWith(".firebasestorage.app")) return true;
   if (host.endsWith(".supabase.co")) return true;
   if (host.endsWith(".googleusercontent.com")) return true;
   return false;

@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "matches": { ".read": true },
+    "match_innings": { ".read": true },
+    "ball_events": { ".read": true },
+    "players": { ".read": true },
+    "bids": { ".read": true },
+    "auction_state": { ".read": true },
+    "auction_settings": { ".read": true },
+    "broadcast_settings": { ".read": true },
+    "tcl_rule_config": { ".read": true },
+    "camera_slots": { ".read": true },
+    "camera_broadcast_config": { ".read": true },
+    "player_categories": { ".read": true },
+    "_signals": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}

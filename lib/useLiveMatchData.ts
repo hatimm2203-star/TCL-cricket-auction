@@ -36,7 +36,9 @@ export function notifyLiveMatchSync(reason = "update") {
     }
   }
   try {
-    const ch = supabase.channel(LIVE_BROADCAST_TOPIC);
+    const topicFull = `realtime:${LIVE_BROADCAST_TOPIC}`;
+    const existing = supabase.getChannels().find((c) => c.topic === topicFull);
+    const ch = existing ?? supabase.channel(LIVE_BROADCAST_TOPIC);
     ch.send({
       type: "broadcast",
       event: "live_sync",
