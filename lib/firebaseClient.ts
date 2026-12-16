@@ -7,7 +7,7 @@ const firebaseConfig = {
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   databaseURL:
     process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-    "https://tcl-cricket-codes-default-rtdb.firebaseio.com",
+    "https://tcl-cricket-codes-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "tcl-cricket-codes",
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,

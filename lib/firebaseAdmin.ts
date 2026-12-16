@@ -7,7 +7,7 @@ function resolveDatabaseUrl(): string {
   return (
     process.env.FIREBASE_DATABASE_URL ||
     process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-    "https://tcl-cricket-codes-default-rtdb.firebaseio.com"
+    "https://tcl-cricket-codes-default-rtdb.asia-southeast1.firebasedatabase.app"
   );
 }
 
